@@ -1,5 +1,5 @@
 ---
-description: SQL Server and PostgreSQL dialect changes, identifier quoting, and optional integration tests
+description: SQL Server and PostgreSQL dialect changes, identifier quoting, insert-if-missing, and optional integration tests
 globs: src/WorkerKit.Sql/**, tests/WorkerKit.Sql.Tests/**
 alwaysApply: false
 ---
@@ -9,5 +9,7 @@ alwaysApply: false
 `SqlServerDialect` and `PostgreSqlDialect` share `WorkerKitSqlDialect`. Change both providers together. Quote identifiers with `QuoteIdentifier`. `QuoteAlias` calls it. SQL Server uses `[` and `]`. PostgreSQL uses `"`. Do not concatenate a raw name into SQL.
 
 Put syntax that differs in the dialect (`IsSqlServer` in `WorkerKitSqlDialect`): list predicates are `IN` versus `= ANY(...)`, counts are `CAST(COUNT_BIG(*) AS int)` versus `COUNT(*)::int`, claims are `READPAST` / `UPDLOCK` / `OUTPUT` versus `FOR UPDATE SKIP LOCKED` / `RETURNING`, and schema scripts split on a `GO` line only for SQL Server. Unit tests in `tests/WorkerKit.Sql.Tests` assert both dialects and do not need Docker.
+
+`WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. PostgreSQL renders `ON CONFLICT DO NOTHING` and re-reads when the insert returns no id. `RequiresDuplicateKeyRetry` is true only for SQL Server, whose statement is a plain `INSERT` ... `OUTPUT`. On unique-violation errors 2601 or 2627 with `transaction` null, that path re-reads the existing id through `BuildSelectIdByKeySql`. Pass `transaction: null` on SQL Server. A duplicate key aborts the transaction that contained the insert. When the call passes a transaction, `InsertIfMissingAsync` throws `InvalidOperationException`, and the caller rolls that transaction back before calling again without one.
 
 `SqlIntegrationTests` is skipped unless `WORKERKIT_INTEGRATION` is `1`. Those facts start Testcontainers and need Docker. The default `dotnet test` run does not start a container.

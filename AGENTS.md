@@ -1,6 +1,6 @@
 # WorkerKit repository
 
-This file is for agents changing https://github.com/pkolasin/WorkerKit. A generated connector has its own `AGENTS.md`. Narrative docs are indexed in [llms.txt](llms.txt).
+This file is for agents changing https://github.com/pkolasin/WorkerKit. It is the repo-wide source for principles, the build and test commands, and the core contracts. Detailed rules for matching paths live in `.cursor/rules/`. Pull request review checks live in `.cursor/BUGBOT.md`. A generated connector has its own `AGENTS.md`. Narrative docs are indexed in [llms.txt](llms.txt).
 
 ## Build and test
 
@@ -20,14 +20,22 @@ Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.So
 
 ## Public API and XML docs
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing set `GenerateDocumentationFile` and treat CS1591 as an error. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
-Those projects also run `Microsoft.CodeAnalysis.PublicApiAnalyzers`. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Do not edit `PublicAPI.Shipped.txt` for an unreleased change. The template package turns the analyzer off. Samples, tests, and ExampleHost do not ship XML docs.
+Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
+
+## CLI output
+
+`--json` is a recursive global option. Success writes one document, `{ "ok": true, "data": ... }`. Failure writes `{ "ok": false, "error": { "code": "...", "message": "..." } }`. The stable `error.code` values are `invalid_configuration` and `command_failed` (`CommandErrorCodes`). `run` accepts the flag and ignores it. Its console logs stay on standard output, and a host failure is written to standard error. Every other command sends console logs to standard error, so standard output stays the command result.
+
+Handlers write through `ICommandOutput` in `WorkerKit.Abstractions.Commands`. `WriteResult<T>` serializes with a `JsonTypeInfo<T>`. `CommandOutputScope` is an `AsyncLocal` scope: a singleton handler writes into whichever scope is active on the calling flow. `IRedactor` in `WorkerKit.Abstractions.Security` masks secret configuration in that output and in exception text.
+
+`CommandJsonTests`, `ConsoleLogRoutingTests`, and `RedactorTests` in `tests/WorkerKit.Hosting.Tests/CliOutputContractTests.cs` cover the envelope, the log streams, and redaction.
 
 ## Do not
 
 - Edit `.github/workflows`. Action versions and release publishing are maintained outside agent changes.
-- Add Creditcheck, DataOr, or other private product names. Sample names in this repo are ExampleHost, VIES, Open-Meteo, and Outbound.
+- Add private product names. Sample names in this repo are ExampleHost, VIES, Open-Meteo, and Outbound.
 - Clear the NuGet global packages folder. Template tests and documentation pack tests use a private `NUGET_PACKAGES` directory and `WorkerKitIsolatedIntermediate`.
 - Invent host behavior. `README.md` and the XML docs describe the commands, the instance lock, telemetry opt-in, and `IsEnabled`.
 
@@ -48,23 +56,13 @@ dotnet tool install --global dotnet-svcutil --version 8.0.0
 ./samples/Vies/regenerate-vies.sh
 ```
 
-The script writes `samples/Vies/Generated/CheckVatService.cs`. It also removes the net6-era `CloseAsync` `#if` block: a `#if` in a file later copied into the template is consumed by the template engine.
+The script writes `samples/Vies/Generated/CheckVatService.cs` and removes the net6-era `CloseAsync` `#if` block, because `ClientBase<T>` already provides `CloseAsync`.
 
-## Deploy scripts
+## Paths with their own rules
 
-`src/WorkerKit.Hosting/build/deploy/` is what `dotnet publish` copies to `<publish>/deploy/`. Read the service name, environment prefix, executable, and install paths from `workerkit.app.json` next to the published app (`Get-WorkerKitApp` in `windows/WorkerKitApp.ps1`, `workerkit_manifest_get` in `systemd/workerkit-app.sh`).
-
-PowerShell under `windows/` must parse on Windows PowerShell 5.1. Do not use the ternary operator (`? :`), `&&`, `||`, or `??`. `PowerShell_scripts_parse_and_url_acl_checks_pass` rejects those syntax trees.
-
-Bash under `systemd/` must pass `shellcheck -x`. `install.sh` and `update.sh` source `workerkit-app.sh`. When `shellcheck` is on `PATH`, the publish test runs:
-
-```bash
-shellcheck -x -P src/WorkerKit.Hosting/build/deploy/systemd src/WorkerKit.Hosting/build/deploy/systemd/*.sh
-```
-
-## Template
-
-`src/WorkerKit.Templates/content/workerkit-connector/` is the `dotnet new workerkit-connector` content. Its `AGENTS.md` is copied into every generated connector. `skills/workerkit-connector/SKILL.md` tells agents to follow that file. When host behavior or a connector convention changes, update the template and `src/WorkerKit.Templates/content/workerkit-connector/AGENTS.md` in the same change.
+- Deploy scripts under `src/WorkerKit.Hosting/build/deploy/` read the service name, environment prefix, executable, and install paths from `workerkit.app.json`. PowerShell 5.1 syntax, `shellcheck`, and line endings are in `.cursor/rules/deploy-scripts.mdc`.
+- SQL dialect changes cover both SQL Server and PostgreSQL. Quoting, insert-if-missing, and the integration-test skip are in `.cursor/rules/sql-dialects.mdc`.
+- When host behavior or a connector convention changes, update `src/WorkerKit.Templates/content/workerkit-connector/` and its `AGENTS.md` in the same change. Tokens and `dotnet new` conditionals are in `.cursor/rules/template.mdc`.
 
 ## Optional integration tests
 

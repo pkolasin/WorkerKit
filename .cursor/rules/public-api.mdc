@@ -1,14 +1,16 @@
 ---
-description: XML documentation and PublicAPI.Unshipped.txt for the WorkerKit library projects
-globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**/*.cs, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
+description: XML documentation, PublicAPI files, and AOT-compatible public APIs for the WorkerKit library projects
+globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
 alwaysApply: false
 ---
 
 # Public API and XML docs
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing set `GenerateDocumentationFile` and add CS1591 to `WarningsAsErrors` in `Directory.Build.props`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
+`Directory.Build.props` sets `GenerateDocumentationFile` and adds CS1591 to `WarningsAsErrors` for WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing. The SDK reads `GenerateDocumentationFile` before `Directory.Build.targets`, so the property is set in the props file and the compiler receives `/doc`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
 
-Those projects run `Microsoft.CodeAnalysis.PublicApiAnalyzers`. Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
+`Directory.Build.targets` adds the Roslyn `Microsoft.CodeAnalysis.PublicApiAnalyzers` package for packable projects (`IsPackable == 'true'`), unless `WorkerKitPublicApiAnalyzers` is `false`. `WorkerKit.Templates` sets that property to false and opts out. Samples, tests, and ExampleHost are not packable and do not ship XML docs.
+
+Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
 
 - `src/WorkerKit.Abstractions/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Hosting/PublicAPI.Unshipped.txt`
@@ -16,4 +18,6 @@ Those projects run `Microsoft.CodeAnalysis.PublicApiAnalyzers`. Record a new or 
 - `src/WorkerKit.Sql/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Testing/PublicAPI.Unshipped.txt`
 
-Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API. The template package sets `WorkerKitPublicApiAnalyzers` to false. Samples, tests, and ExampleHost do not ship XML docs.
+Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
+
+`WorkerKit.Abstractions` and `WorkerKit.Testing` set `IsAotCompatible`. Public APIs in those packages stay reflection-free and AOT-compatible. Serialize a command result with the `JsonTypeInfo<T>` argument of `ICommandOutput.WriteResult<T>`.
