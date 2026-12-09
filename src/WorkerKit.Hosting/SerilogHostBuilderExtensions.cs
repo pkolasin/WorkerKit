@@ -1,7 +1,10 @@
+using Microsoft.Extensions.Logging.Console;
 using Serilog;
+using Serilog.Events;
 using Serilog.Formatting.Compact;
 using Serilog.Sinks.OpenTelemetry;
 using WorkerKit.Abstractions.Identity;
+using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Telemetry;
 
 using WorkerKit.Abstractions.Instances;
@@ -29,6 +32,8 @@ public static class SerilogHostBuilderExtensions
     /// and <c>LogFile:FlushIntervalSeconds</c> to 1. The file sink flushes at least once per second.
     /// OTLP export is skipped when <paramref name="enableTelemetry"/> is false or
     /// <see cref="OtlpLogExportSettings.FromConfiguration"/> returns null.
+    /// <c>run</c> writes the console sink to standard output. Every other command writes it to standard error,
+    /// including a console sink declared in the Serilog configuration section, so standard output stays the command result.
     /// </remarks>
     public static void AddWorkerSerilog(
         this IHostApplicationBuilder builder,
@@ -57,6 +62,12 @@ public static class SerilogHostBuilderExtensions
         var retained = builder.Configuration.GetValue(LogFileOptions.SectionName + ":RetainedFileCount", 14);
         var flushSeconds = builder.Configuration.GetValue(LogFileOptions.SectionName + ":FlushIntervalSeconds", 1);
         var hasSerilogSection = builder.Configuration.GetSection("Serilog").Exists();
+        if (ConsoleLogRouting.UseStandardError)
+        {
+            // The generic host console provider is separate from the Serilog sink. Both must leave standard output free.
+            builder.Services.Configure<ConsoleLoggerOptions>(options =>
+                options.LogToStandardErrorThreshold = LogLevel.Trace);
+        }
 
         builder.Services.AddSerilog((services, configuration) =>
         {
@@ -68,7 +79,18 @@ public static class SerilogHostBuilderExtensions
             if (!hasSerilogSection)
             {
                 configuration.MinimumLevel.Information();
-                configuration.WriteTo.Console();
+                if (ConsoleLogRouting.UseStandardError)
+                {
+                    configuration.WriteTo.Console(standardErrorFromLevel: LogEventLevel.Verbose);
+                }
+                else
+                {
+                    configuration.WriteTo.Console();
+                }
+            }
+            else if (ConsoleLogRouting.UseStandardError)
+            {
+                PreferConsoleStandardError(builder.Configuration);
             }
 
             configuration.WriteTo.File(
@@ -121,5 +143,27 @@ public static class SerilogHostBuilderExtensions
                 options.OnBeginSuppressInstrumentation = TelemetryExportSuppression.Begin;
             });
         });
+    }
+
+    private static void PreferConsoleStandardError(IConfiguration configuration)
+    {
+        if (configuration is not IConfigurationBuilder builder)
+        {
+            return;
+        }
+
+        var overrides = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sink in configuration.GetSection("Serilog:WriteTo").GetChildren())
+        {
+            if (string.Equals(sink["Name"], "Console", StringComparison.OrdinalIgnoreCase))
+            {
+                overrides[$"Serilog:WriteTo:{sink.Key}:Args:standardErrorFromLevel"] = "Verbose";
+            }
+        }
+
+        if (overrides.Count > 0)
+        {
+            builder.AddInMemoryCollection(overrides);
+        }
     }
 }

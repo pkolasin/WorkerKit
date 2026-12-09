@@ -1,5 +1,4 @@
 using WorkerKit.Abstractions.Identity;
-using WorkerKit.Hosting;
 using WorkerKit.Hosting.Telemetry;
 
 namespace WorkerKit.Hosting.Cli;
@@ -16,14 +15,29 @@ internal static class CommandHost
         Action<IHostApplicationBuilder>? configureHost = null,
         bool operatingSystemIntegration = true)
     {
+        IHost host;
         try
         {
-            using var host = WorkerHostBuilder.Create(
+            host = WorkerHostBuilder.Create(
                 args,
                 enableTelemetry: enableTelemetry,
                 identity: identity,
                 configureHost: configureHost,
                 operatingSystemIntegration: operatingSystemIntegration).Build();
+        }
+        catch (OptionsValidationException exception)
+        {
+            return WriteConfigurationErrors(exception.Failures);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return WriteException(exception);
+        }
+
+        using (host)
+        {
+            var redactor = host.Services.GetService<IRedactor>();
+            CommandOutputScope.Redactor = redactor;
             var telemetryStarted = false;
             try
             {
@@ -32,13 +46,7 @@ internal static class CommandHost
                     var failures = StartupValidation.GetFailures(host.Services);
                     if (failures.Count > 0)
                     {
-                        Console.Error.WriteLine("Configuration is invalid:");
-                        foreach (var failure in failures)
-                        {
-                            Console.Error.WriteLine("  " + failure);
-                        }
-
-                        return ExitCodes.Error;
+                        return WriteConfigurationErrors(failures);
                     }
                 }
 
@@ -53,6 +61,14 @@ internal static class CommandHost
                 await using var scope = host.Services.CreateAsyncScope();
                 return await action(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
             }
+            catch (OptionsValidationException exception)
+            {
+                return WriteConfigurationErrors(exception.Failures);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return WriteException(exception);
+            }
             finally
             {
                 if (telemetryStarted)
@@ -62,21 +78,47 @@ internal static class CommandHost
                 }
             }
         }
-        catch (OptionsValidationException exception)
-        {
-            Console.Error.WriteLine("Configuration is invalid:");
-            foreach (var failure in exception.Failures)
-            {
-                Console.Error.WriteLine("  " + failure);
-            }
+    }
 
-            return ExitCodes.Error;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+    internal static int WriteConfigurationErrors(IEnumerable<string> failures)
+    {
+        var lines = new List<string> { "Configuration is invalid:" };
+        foreach (var failure in failures)
         {
-            Console.Error.WriteLine(exception.Message);
-            return ExitCodes.Error;
+            lines.Add("  " + failure);
         }
+
+        return WriteFailure(CommandErrorCodes.InvalidConfiguration, lines);
+    }
+
+    internal static int WriteException(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return WriteFailure(CommandErrorCodes.CommandFailed, [exception.Message]);
+    }
+
+    private static int WriteFailure(string code, IReadOnlyList<string> lines)
+    {
+        if (CommandOutputScope.Current is JsonCommandOutput json)
+        {
+            json.SetCode(code);
+        }
+
+        var redactor = CommandOutputScope.Redactor;
+        foreach (var line in lines)
+        {
+            var text = redactor?.Redact(line) ?? line;
+            if (CommandOutputScope.Current is { } output)
+            {
+                output.WriteError(text);
+            }
+            else
+            {
+                Console.Error.WriteLine(text);
+            }
+        }
+
+        return ExitCodes.Error;
     }
 
     private static void FlushLogs(IServiceProvider services)

@@ -1,16 +1,28 @@
 #nullable enable
 WorkerKit.Hosting.AppIdentity
+WorkerKit.Hosting.Cli.CommandErrorCodes
 WorkerKit.Hosting.Cli.ConsoleCommandOutput
 WorkerKit.Hosting.Cli.ConsoleCommandOutput.ConsoleCommandOutput() -> void
+WorkerKit.Hosting.Cli.ConsoleCommandOutput.IsJson.get -> bool
 WorkerKit.Hosting.Cli.ConsoleCommandOutput.WriteError(string? value) -> void
 WorkerKit.Hosting.Cli.ConsoleCommandOutput.WriteLine(string? value) -> void
+WorkerKit.Hosting.Cli.ConsoleCommandOutput.WriteResult<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, string!>? text = null) -> void
+WorkerKit.Hosting.Cli.RoutingCommandOutput
+WorkerKit.Hosting.Cli.RoutingCommandOutput.IsJson.get -> bool
+WorkerKit.Hosting.Cli.RoutingCommandOutput.RoutingCommandOutput(WorkerKit.Abstractions.Commands.ICommandOutput! fallback) -> void
+WorkerKit.Hosting.Cli.RoutingCommandOutput.WriteError(string? value) -> void
+WorkerKit.Hosting.Cli.RoutingCommandOutput.WriteLine(string? value) -> void
+WorkerKit.Hosting.Cli.RoutingCommandOutput.WriteResult<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, string!>? text = null) -> void
+const WorkerKit.Hosting.Cli.CommandErrorCodes.CommandFailed = "command_failed" -> string!
+const WorkerKit.Hosting.Cli.CommandErrorCodes.InvalidConfiguration = "invalid_configuration" -> string!
 WorkerKit.Hosting.Cli.ExitCodes
 WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler
-WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.CheckConfigHandler(Microsoft.Extensions.Hosting.IHostEnvironment! environment, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.IServiceProvider! services, WorkerKit.Hosting.Cli.ICommandOutput! output, WorkerKit.Abstractions.Instances.IInstanceContext! instance, WorkerKit.Abstractions.Identity.WorkerAppIdentity! application, WorkerKit.Hosting.Configuration.OptionsSectionCatalog! sections) -> void
+WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.CheckConfigHandler(Microsoft.Extensions.Hosting.IHostEnvironment! environment, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.IServiceProvider! services, WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Instances.IInstanceContext! instance, WorkerKit.Abstractions.Identity.WorkerAppIdentity! application, WorkerKit.Hosting.Configuration.OptionsSectionCatalog! sections, WorkerKit.Abstractions.Security.IRedactor! redactor) -> void
 WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.Execute() -> int
 WorkerKit.Hosting.Cli.Handlers.VersionHandler
 WorkerKit.Hosting.Cli.Handlers.VersionHandler.Execute() -> int
-WorkerKit.Hosting.Cli.Handlers.VersionHandler.VersionHandler(WorkerKit.Hosting.Cli.ICommandOutput! output) -> void
+WorkerKit.Hosting.Cli.Handlers.VersionHandler.Execute(WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity) -> int
+WorkerKit.Hosting.Cli.Handlers.VersionHandler.VersionHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output) -> void
 WorkerKit.Hosting.Cli.Help.CliArgument
 WorkerKit.Hosting.Cli.Help.CliArgument.<Clone>$() -> WorkerKit.Hosting.Cli.Help.CliArgument!
 WorkerKit.Hosting.Cli.Help.CliArgument.CliArgument(string! Name, string? Description, int MinValues, int MaxValues, string? DefaultValue) -> void
@@ -70,9 +82,6 @@ WorkerKit.Hosting.Cli.Help.MarkdownCliWriter.Write(WorkerKit.Hosting.Cli.Help.Cl
 WorkerKit.Hosting.Cli.Help.TextCliWriter
 WorkerKit.Hosting.Cli.Help.TextCliWriter.TextCliWriter(WorkerKit.Abstractions.Identity.WorkerAppIdentity? identity = null) -> void
 WorkerKit.Hosting.Cli.Help.TextCliWriter.Write(WorkerKit.Hosting.Cli.Help.CliCommand! model, System.IO.TextWriter! output) -> void
-WorkerKit.Hosting.Cli.ICommandOutput
-WorkerKit.Hosting.Cli.ICommandOutput.WriteError(string? value) -> void
-WorkerKit.Hosting.Cli.ICommandOutput.WriteLine(string? value) -> void
 WorkerKit.Hosting.Configuration.OptionsSectionCatalog
 WorkerKit.Hosting.Configuration.OptionsSectionCatalog.LeafKeys(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Hosting.Configuration.OptionsSectionCatalog.OptionsSectionCatalog() -> void
@@ -360,6 +369,15 @@ static WorkerKit.Hosting.Cli.Help.CliOption.operator ==(WorkerKit.Hosting.Cli.He
 static WorkerKit.Hosting.Cli.Help.HostConfigurationNotes.For(WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity) -> string!
 static WorkerKit.Hosting.Configuration.OptionsSectionCatalog.GetOrCreate(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> WorkerKit.Hosting.Configuration.OptionsSectionCatalog!
 static WorkerKit.Hosting.Configuration.OptionsSectionCatalog.IsSecret(string! key) -> bool
+WorkerKit.Hosting.Configuration.OptionsSectionCatalog.IsSecretKey(string! key) -> bool
+WorkerKit.Hosting.Configuration.OptionsSectionCatalog.MarkSecret(string! key) -> void
+WorkerKit.Hosting.Security.ConfigurationRedactor
+WorkerKit.Hosting.Security.ConfigurationRedactor.ConfigurationRedactor(Microsoft.Extensions.Configuration.IConfiguration! configuration, WorkerKit.Hosting.Configuration.OptionsSectionCatalog! catalog) -> void
+WorkerKit.Hosting.Security.ConfigurationRedactor.IsSecretKey(string! key) -> bool
+WorkerKit.Hosting.Security.ConfigurationRedactor.MarkKey(string! key) -> void
+WorkerKit.Hosting.Security.ConfigurationRedactor.MarkValue(string! value) -> void
+WorkerKit.Hosting.Security.ConfigurationRedactor.Mask(string? value) -> string!
+WorkerKit.Hosting.Security.ConfigurationRedactor.Redact(string? text) -> string!
 static WorkerKit.Hosting.DependencyInjection.InfrastructureServiceCollectionExtensions.AddInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static WorkerKit.Hosting.DependencyInjection.OptionsRegistrationExtensions.AddValidatedOptions<TOptions>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.Options.OptionsBuilder<TOptions!>!
 static WorkerKit.Hosting.DependencyInjection.OptionsRegistrationExtensions.RememberSection(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! sectionPath) -> void

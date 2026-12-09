@@ -29,6 +29,7 @@ internal static class RunCommand
                 identity: plan.Identity,
                 configureHost: plan.HasConfiguration ? plan.Apply : null,
                 operatingSystemIntegration: plan.OperatingSystemIntegration).Build();
+            var redactor = host.Services.GetService<IRedactor>();
             var instance = host.Services.GetRequiredService<IInstanceContext>();
             var requireLock = host.Services.GetRequiredService<IOptions<InstanceOptions>>().Value.RequireLock;
             // Disposed before the host (reverse order of the using declarations). Connector commands and check-config do not lock.
@@ -53,30 +54,31 @@ internal static class RunCommand
             catch (Exception exception)
             {
                 logger.LogCritical(exception, "Worker host terminated");
-                WriteError(exception);
+                WriteError(exception, redactor);
                 return ExitCodes.Error;
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            WriteError(exception);
+            WriteError(exception, null);
             return ExitCodes.Error;
         }
     }
 
-    private static void WriteError(Exception exception)
+    private static void WriteError(Exception exception, IRedactor? redactor)
     {
+        string Redact(string text) => redactor?.Redact(text) ?? text;
         if (exception is OptionsValidationException options)
         {
-            Console.Error.WriteLine("Configuration is invalid:");
+            Console.Error.WriteLine(Redact("Configuration is invalid:"));
             foreach (var failure in options.Failures)
             {
-                Console.Error.WriteLine("  " + failure);
+                Console.Error.WriteLine(Redact("  " + failure));
             }
 
             return;
         }
 
-        Console.Error.WriteLine(exception.Message);
+        Console.Error.WriteLine(Redact(exception.Message));
     }
 }

@@ -5,6 +5,7 @@ Process host for a WorkerKit connector:
 - `WorkerApp.CreateBuilder<TProgram>` records commands and `ConfigureHost` delegates, and builds a host only for the command that runs
 - translates `IWorkerCommand.Spec` into System.CommandLine without constructing the command, then resolves the command from DI
 - built-in commands `run`, `check-config`, `version`, and `help`
+- recursive `--json` writes one document to standard output (`{"ok":true,"data":...}` or `{"ok":false,"error":{"code","message"}}`). `run` ignores it. Other commands send console logs to standard error. `ICommandOutput` is routed with `CommandOutputScope` so a singleton handler writes into the active call. `IRedactor` masks secret configuration in that output and in exception text
 - instance directories, single-instance lock, Windows Service and systemd hooks
 - Serilog, health checks, and the loopback health endpoint
 - OpenTelemetry traces and metrics (`ActivitySource` and `Meter` name `WorkerKit`)

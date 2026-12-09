@@ -240,3 +240,24 @@ static WorkerKit.Abstractions.Queues.WorkItem<T>.operator !=(WorkerKit.Abstracti
 static WorkerKit.Abstractions.Queues.WorkItem<T>.operator ==(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
+WorkerKit.Abstractions.Commands.CommandOutputScope
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Begin(WorkerKit.Abstractions.Commands.ICommandOutput! output) -> System.IDisposable!
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Current.get -> WorkerKit.Abstractions.Commands.ICommandOutput?
+static WorkerKit.Abstractions.Commands.CommandOutputScope.IsJson.get -> bool
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.get -> WorkerKit.Abstractions.Security.IRedactor?
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.set -> void
+WorkerKit.Abstractions.Commands.ICommandOutput
+WorkerKit.Abstractions.Commands.ICommandOutput.IsJson.get -> bool
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteError(string? value) -> void
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteLine(string? value) -> void
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteResult<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, string!>? text = null) -> void
+WorkerKit.Abstractions.Security.IRedactor
+WorkerKit.Abstractions.Security.IRedactor.IsSecretKey(string! key) -> bool
+WorkerKit.Abstractions.Security.IRedactor.MarkKey(string! key) -> void
+WorkerKit.Abstractions.Security.IRedactor.MarkValue(string! value) -> void
+WorkerKit.Abstractions.Security.IRedactor.Mask(string? value) -> string!
+WorkerKit.Abstractions.Security.IRedactor.Redact(string? text) -> string!
+WorkerKit.Abstractions.Security.SecretKeyRules
+static WorkerKit.Abstractions.Security.SecretKeyRules.IsSecret(string! key) -> bool
+WorkerKit.Abstractions.Security.SecretMask
+static WorkerKit.Abstractions.Security.SecretMask.Mask(string? value) -> string!

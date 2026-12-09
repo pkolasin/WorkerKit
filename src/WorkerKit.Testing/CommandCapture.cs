@@ -27,4 +27,11 @@ public sealed class CommandCapture
 
     /// <summary>Standard error stored for the command.</summary>
     public string StandardError { get; }
+
+    /// <summary>
+    /// Parses <see cref="StandardOutput"/> as one JSON envelope from <c>--json</c>.
+    /// </summary>
+    /// <returns>The parsed envelope.</returns>
+    /// <exception cref="WorkerKitAssertException">Standard output is not one JSON envelope with <c>ok</c>.</exception>
+    public CommandJsonDocument ReadJson() => CommandJsonDocument.Parse(StandardOutput);
 }

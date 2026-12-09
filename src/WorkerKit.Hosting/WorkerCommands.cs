@@ -7,7 +7,7 @@ namespace WorkerKit.Hosting;
 
 /// <summary>
 /// Command catalog. Built-in commands are <c>run</c> (also the default with no command), <c>check-config</c>,
-/// <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, and <c>--telemetry</c>.
+/// <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
 /// Connector commands are added with <see cref="Add{TCommand}"/> and <see cref="AddGroup"/>.
 /// <see cref="WorkerAppBuilder"/> exposes this object as <c>Commands</c>.
 /// </summary>
@@ -22,6 +22,11 @@ public sealed class WorkerCommands
     private readonly Option<bool> _telemetry = new("--telemetry")
     {
         Description = "Record traces and metrics for this connector command. Ignored by run, check-config, help, and version.",
+        Recursive = true,
+    };
+    private readonly Option<bool> _json = new("--json")
+    {
+        Description = "Write one JSON document to standard output. Ignored by run.",
         Recursive = true,
     };
     private RootCommand? _root;
@@ -69,7 +74,7 @@ public sealed class WorkerCommands
         where TCommand : class, IWorkerCommand
     {
         EnsureOpen();
-        var command = WorkerCommandBinding.Bind<TCommand>(_args, _telemetry, _plan);
+        var command = WorkerCommandBinding.Bind<TCommand>(_args, _telemetry, _json, _plan);
         WorkerCommandNames.Reserve(_rootNames, command, builtIn: true);
         _added.Add(command);
         return this;
@@ -88,7 +93,7 @@ public sealed class WorkerCommands
         EnsureOpen();
         var group = WorkerCommandNames.CreateGroup(name, description);
         WorkerCommandNames.Reserve(_rootNames, group, builtIn: true);
-        configure(new WorkerCommandGroup(group, _args, _telemetry, _plan));
+        configure(new WorkerCommandGroup(group, _args, _telemetry, _json, _plan));
         _added.Add(group);
         return this;
     }
@@ -99,8 +104,10 @@ public sealed class WorkerCommands
     /// </summary>
     /// <returns>The root command. With no command, it runs the host.</returns>
     /// <remarks>
-    /// <c>--instance-dir</c>, <c>--instance</c>, and <c>--telemetry</c> are recursive on the root.
-    /// <c>run</c> records telemetry on every invocation. <c>check-config</c>, <c>help</c>, and <c>version</c> ignore <c>--telemetry</c>.
+    /// <c>--instance-dir</c>, <c>--instance</c>, <c>--telemetry</c>, and <c>--json</c> are recursive on the root.
+    /// <c>run</c> records telemetry on every invocation and ignores <c>--json</c>.
+    /// <c>check-config</c>, <c>help</c>, and <c>version</c> ignore <c>--telemetry</c>.
+    /// <c>--json</c> writes one document for those commands and for connector commands.
     /// </remarks>
     public RootCommand Build()
     {
@@ -124,15 +131,16 @@ public sealed class WorkerCommands
             Recursive = true,
         });
         root.Add(_telemetry);
+        root.Add(_json);
         root.Add(RunCommand.Create(_plan));
-        root.Add(CheckConfigCommand.Create(_plan));
-        root.Add(VersionCommand.Create(_plan.Identity));
+        root.Add(CheckConfigCommand.Create(_plan, _json));
+        root.Add(VersionCommand.Create(_plan.Identity, _json));
         foreach (var command in _added)
         {
             root.Add(command);
         }
 
-        root.Add(HelpCommand.Create(() => root, identity));
+        root.Add(HelpCommand.Create(() => root, identity, _json));
         root.SetAction((_, cancellationToken) => RunCommand.ExecuteAsync(_plan, cancellationToken));
         _root = root;
         return root;

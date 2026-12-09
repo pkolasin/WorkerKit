@@ -8,7 +8,7 @@ A connector calls `WorkerApp.CreateBuilder<TProgram>`, registers `IWorkerCommand
 
 One install can run several processes. The instance directory holds that process's configuration, logs, and data. `dotnet publish` of a host that references WorkerKit.Hosting writes `deploy/` and `workerkit.app.json`. The service scripts read every name from that file. `-p:WorkerKitDeployScripts=false` skips the copy.
 
-`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `help` and `version` do not build a host.
+`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run`, which ignores the flag and keeps logs on standard output. Other commands send console logs to standard error.
 
 `WorkerKit.Testing` builds the same host in process. `RunIterationAsync` runs one periodic pass and does not sleep. `RunCommandAsync` invokes the command tree. `CliReference.AssertUpToDate` compares `help --markdown` with `doc/cli.md`.
 

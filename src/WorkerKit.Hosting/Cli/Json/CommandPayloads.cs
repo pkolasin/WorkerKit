@@ -1,0 +1,45 @@
+namespace WorkerKit.Hosting.Cli;
+
+/// <summary>JSON payload for <c>version</c>.</summary>
+internal sealed class VersionPayload
+{
+    public string Name { get; set; } = "";
+
+    public string Version { get; set; } = "";
+}
+
+/// <summary>JSON payload for a successful <c>check-config</c>.</summary>
+internal sealed class CheckConfigReport
+{
+    public string Environment { get; set; } = "";
+
+    public string ContentRoot { get; set; } = "";
+
+    public string Instance { get; set; } = "";
+
+    public string InstallDirectory { get; set; } = "";
+
+    public string InstanceDirectory { get; set; } = "";
+
+    public string LogDirectory { get; set; } = "";
+
+    public string DataDirectory { get; set; } = "";
+
+    public string TempDirectory { get; set; } = "";
+
+    public string LogFile { get; set; } = "";
+
+    public Dictionary<string, string> Settings { get; set; } = [];
+
+    public string TelemetryService { get; set; } = "";
+
+    public string TelemetryVersion { get; set; } = "";
+
+    public string TelemetryInstance { get; set; } = "";
+
+    public string OtlpExporter { get; set; } = "";
+
+    public string HealthEndpoints { get; set; } = "";
+
+    public List<string> Notes { get; set; } = [];
+}
