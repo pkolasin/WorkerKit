@@ -59,7 +59,9 @@ public sealed class CheckConfigHandler
     /// <returns><see cref="ExitCodes.Error"/> when validation fails; otherwise <see cref="ExitCodes.Success"/>.</returns>
     public int Execute()
     {
-        var failures = StartupValidation.GetFailures(_services);
+        var failures = new List<string>();
+        failures.AddRange(AgentCommandValidation.Failures(_services));
+        failures.AddRange(StartupValidation.GetFailures(_services));
         if (failures.Count > 0)
         {
             _output.WriteError(_redactor.Redact("Configuration is invalid:"));

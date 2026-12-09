@@ -82,33 +82,33 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
     {
         if (option.ReadTokens is { } read)
         {
-            return BuildOption(option, result => Read(result, read));
+            return BuildOption(option, result => Read(result, read, option.IsSensitive));
         }
 
         Option built = option switch
         {
             CommandOption<bool> value => BuildOption(value, parser: null),
-            CommandOption<string> value => BuildOption(value, result => One<string>(result, value.Name, Text)),
-            CommandOption<int> value => BuildOption(value, result => One<int>(result, value.Name, Int32)),
-            CommandOption<long> value => BuildOption(value, result => One<long>(result, value.Name, Int64)),
-            CommandOption<double> value => BuildOption(value, result => One<double>(result, value.Name, Double)),
-            CommandOption<decimal> value => BuildOption(value, result => One<decimal>(result, value.Name, Decimal)),
-            CommandOption<TimeSpan> value => BuildOption(value, result => One<TimeSpan>(result, value.Name, Time)),
-            CommandOption<DateOnly> value => BuildOption(value, result => One<DateOnly>(result, value.Name, Day)),
-            CommandOption<DateTimeOffset> value => BuildOption(value, result => One<DateTimeOffset>(result, value.Name, Instant)),
-            CommandOption<FileInfo> value => BuildOption(value, result => One<FileInfo>(result, value.Name, File)),
-            CommandOption<DirectoryInfo> value => BuildOption(value, result => One<DirectoryInfo>(result, value.Name, Directory)),
-            CommandOption<string[]> value => BuildOption(value, result => Many<string>(result, value.Name, Text)),
-            CommandOption<bool[]> value => BuildOption(value, result => Many<bool>(result, value.Name, Bool)),
-            CommandOption<int[]> value => BuildOption(value, result => Many<int>(result, value.Name, Int32)),
-            CommandOption<long[]> value => BuildOption(value, result => Many<long>(result, value.Name, Int64)),
-            CommandOption<double[]> value => BuildOption(value, result => Many<double>(result, value.Name, Double)),
-            CommandOption<decimal[]> value => BuildOption(value, result => Many<decimal>(result, value.Name, Decimal)),
-            CommandOption<TimeSpan[]> value => BuildOption(value, result => Many<TimeSpan>(result, value.Name, Time)),
-            CommandOption<DateOnly[]> value => BuildOption(value, result => Many<DateOnly>(result, value.Name, Day)),
-            CommandOption<DateTimeOffset[]> value => BuildOption(value, result => Many<DateTimeOffset>(result, value.Name, Instant)),
-            CommandOption<FileInfo[]> value => BuildOption(value, result => Many<FileInfo>(result, value.Name, File)),
-            CommandOption<DirectoryInfo[]> value => BuildOption(value, result => Many<DirectoryInfo>(result, value.Name, Directory)),
+            CommandOption<string> value => BuildOption(value, result => One<string>(result, value.Name, Text, value.IsSensitive)),
+            CommandOption<int> value => BuildOption(value, result => One<int>(result, value.Name, Int32, value.IsSensitive)),
+            CommandOption<long> value => BuildOption(value, result => One<long>(result, value.Name, Int64, value.IsSensitive)),
+            CommandOption<double> value => BuildOption(value, result => One<double>(result, value.Name, Double, value.IsSensitive)),
+            CommandOption<decimal> value => BuildOption(value, result => One<decimal>(result, value.Name, Decimal, value.IsSensitive)),
+            CommandOption<TimeSpan> value => BuildOption(value, result => One<TimeSpan>(result, value.Name, Time, value.IsSensitive)),
+            CommandOption<DateOnly> value => BuildOption(value, result => One<DateOnly>(result, value.Name, Day, value.IsSensitive)),
+            CommandOption<DateTimeOffset> value => BuildOption(value, result => One<DateTimeOffset>(result, value.Name, Instant, value.IsSensitive)),
+            CommandOption<FileInfo> value => BuildOption(value, result => One<FileInfo>(result, value.Name, File, value.IsSensitive)),
+            CommandOption<DirectoryInfo> value => BuildOption(value, result => One<DirectoryInfo>(result, value.Name, Directory, value.IsSensitive)),
+            CommandOption<string[]> value => BuildOption(value, result => Many<string>(result, value.Name, Text, value.IsSensitive)),
+            CommandOption<bool[]> value => BuildOption(value, result => Many<bool>(result, value.Name, Bool, value.IsSensitive)),
+            CommandOption<int[]> value => BuildOption(value, result => Many<int>(result, value.Name, Int32, value.IsSensitive)),
+            CommandOption<long[]> value => BuildOption(value, result => Many<long>(result, value.Name, Int64, value.IsSensitive)),
+            CommandOption<double[]> value => BuildOption(value, result => Many<double>(result, value.Name, Double, value.IsSensitive)),
+            CommandOption<decimal[]> value => BuildOption(value, result => Many<decimal>(result, value.Name, Decimal, value.IsSensitive)),
+            CommandOption<TimeSpan[]> value => BuildOption(value, result => Many<TimeSpan>(result, value.Name, Time, value.IsSensitive)),
+            CommandOption<DateOnly[]> value => BuildOption(value, result => Many<DateOnly>(result, value.Name, Day, value.IsSensitive)),
+            CommandOption<DateTimeOffset[]> value => BuildOption(value, result => Many<DateTimeOffset>(result, value.Name, Instant, value.IsSensitive)),
+            CommandOption<FileInfo[]> value => BuildOption(value, result => Many<FileInfo>(result, value.Name, File, value.IsSensitive)),
+            CommandOption<DirectoryInfo[]> value => BuildOption(value, result => Many<DirectoryInfo>(result, value.Name, Directory, value.IsSensitive)),
             _ => throw Unsupported("option", option.Name, typeof(T)),
         };
         return (Option<T>)built;
@@ -118,33 +118,33 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
     {
         if (argument.ReadTokens is { } read)
         {
-            return BuildArgument(argument, result => Read(result, read));
+            return BuildArgument(argument, result => Read(result, read, argument.IsSensitive));
         }
 
         Argument built = argument switch
         {
-            CommandArgument<string> value => BuildArgument(value, result => One<string>(result, value.Name, Text)),
-            CommandArgument<bool> value => BuildArgument(value, result => One<bool>(result, value.Name, Bool)),
-            CommandArgument<int> value => BuildArgument(value, result => One<int>(result, value.Name, Int32)),
-            CommandArgument<long> value => BuildArgument(value, result => One<long>(result, value.Name, Int64)),
-            CommandArgument<double> value => BuildArgument(value, result => One<double>(result, value.Name, Double)),
-            CommandArgument<decimal> value => BuildArgument(value, result => One<decimal>(result, value.Name, Decimal)),
-            CommandArgument<TimeSpan> value => BuildArgument(value, result => One<TimeSpan>(result, value.Name, Time)),
-            CommandArgument<DateOnly> value => BuildArgument(value, result => One<DateOnly>(result, value.Name, Day)),
-            CommandArgument<DateTimeOffset> value => BuildArgument(value, result => One<DateTimeOffset>(result, value.Name, Instant)),
-            CommandArgument<FileInfo> value => BuildArgument(value, result => One<FileInfo>(result, value.Name, File)),
-            CommandArgument<DirectoryInfo> value => BuildArgument(value, result => One<DirectoryInfo>(result, value.Name, Directory)),
-            CommandArgument<string[]> value => BuildArgument(value, result => Many<string>(result, value.Name, Text)),
-            CommandArgument<bool[]> value => BuildArgument(value, result => Many<bool>(result, value.Name, Bool)),
-            CommandArgument<int[]> value => BuildArgument(value, result => Many<int>(result, value.Name, Int32)),
-            CommandArgument<long[]> value => BuildArgument(value, result => Many<long>(result, value.Name, Int64)),
-            CommandArgument<double[]> value => BuildArgument(value, result => Many<double>(result, value.Name, Double)),
-            CommandArgument<decimal[]> value => BuildArgument(value, result => Many<decimal>(result, value.Name, Decimal)),
-            CommandArgument<TimeSpan[]> value => BuildArgument(value, result => Many<TimeSpan>(result, value.Name, Time)),
-            CommandArgument<DateOnly[]> value => BuildArgument(value, result => Many<DateOnly>(result, value.Name, Day)),
-            CommandArgument<DateTimeOffset[]> value => BuildArgument(value, result => Many<DateTimeOffset>(result, value.Name, Instant)),
-            CommandArgument<FileInfo[]> value => BuildArgument(value, result => Many<FileInfo>(result, value.Name, File)),
-            CommandArgument<DirectoryInfo[]> value => BuildArgument(value, result => Many<DirectoryInfo>(result, value.Name, Directory)),
+            CommandArgument<string> value => BuildArgument(value, result => One<string>(result, value.Name, Text, value.IsSensitive)),
+            CommandArgument<bool> value => BuildArgument(value, result => One<bool>(result, value.Name, Bool, value.IsSensitive)),
+            CommandArgument<int> value => BuildArgument(value, result => One<int>(result, value.Name, Int32, value.IsSensitive)),
+            CommandArgument<long> value => BuildArgument(value, result => One<long>(result, value.Name, Int64, value.IsSensitive)),
+            CommandArgument<double> value => BuildArgument(value, result => One<double>(result, value.Name, Double, value.IsSensitive)),
+            CommandArgument<decimal> value => BuildArgument(value, result => One<decimal>(result, value.Name, Decimal, value.IsSensitive)),
+            CommandArgument<TimeSpan> value => BuildArgument(value, result => One<TimeSpan>(result, value.Name, Time, value.IsSensitive)),
+            CommandArgument<DateOnly> value => BuildArgument(value, result => One<DateOnly>(result, value.Name, Day, value.IsSensitive)),
+            CommandArgument<DateTimeOffset> value => BuildArgument(value, result => One<DateTimeOffset>(result, value.Name, Instant, value.IsSensitive)),
+            CommandArgument<FileInfo> value => BuildArgument(value, result => One<FileInfo>(result, value.Name, File, value.IsSensitive)),
+            CommandArgument<DirectoryInfo> value => BuildArgument(value, result => One<DirectoryInfo>(result, value.Name, Directory, value.IsSensitive)),
+            CommandArgument<string[]> value => BuildArgument(value, result => Many<string>(result, value.Name, Text, value.IsSensitive)),
+            CommandArgument<bool[]> value => BuildArgument(value, result => Many<bool>(result, value.Name, Bool, value.IsSensitive)),
+            CommandArgument<int[]> value => BuildArgument(value, result => Many<int>(result, value.Name, Int32, value.IsSensitive)),
+            CommandArgument<long[]> value => BuildArgument(value, result => Many<long>(result, value.Name, Int64, value.IsSensitive)),
+            CommandArgument<double[]> value => BuildArgument(value, result => Many<double>(result, value.Name, Double, value.IsSensitive)),
+            CommandArgument<decimal[]> value => BuildArgument(value, result => Many<decimal>(result, value.Name, Decimal, value.IsSensitive)),
+            CommandArgument<TimeSpan[]> value => BuildArgument(value, result => Many<TimeSpan>(result, value.Name, Time, value.IsSensitive)),
+            CommandArgument<DateOnly[]> value => BuildArgument(value, result => Many<DateOnly>(result, value.Name, Day, value.IsSensitive)),
+            CommandArgument<DateTimeOffset[]> value => BuildArgument(value, result => Many<DateTimeOffset>(result, value.Name, Instant, value.IsSensitive)),
+            CommandArgument<FileInfo[]> value => BuildArgument(value, result => Many<FileInfo>(result, value.Name, File, value.IsSensitive)),
+            CommandArgument<DirectoryInfo[]> value => BuildArgument(value, result => Many<DirectoryInfo>(result, value.Name, Directory, value.IsSensitive)),
             _ => throw Unsupported("argument", argument.Name, typeof(T)),
         };
         return (Argument<T>)built;
@@ -152,7 +152,7 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
 
     private static Option<T> BuildOption<T>(CommandOption<T> spec, Func<ArgumentResult, T>? parser)
     {
-        var option = new Option<T>(spec.Name, spec.Aliases.ToArray())
+        var option = new MaskingOption<T>(spec.Name, spec.IsSensitive, spec.Aliases.ToArray())
         {
             Description = spec.Description,
             Required = spec.Required,
@@ -168,7 +168,7 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
 
     private static Argument<T> BuildArgument<T>(CommandArgument<T> spec, Func<ArgumentResult, T> parser)
     {
-        var argument = new Argument<T>(spec.Name)
+        var argument = new MaskingArgument<T>(spec.Name, spec.IsSensitive)
         {
             Description = spec.Description,
             CustomParser = parser,
@@ -202,20 +202,21 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
         }
     }
 
-    private static T Read<T>(ArgumentResult result, Func<IReadOnlyList<string>, T> read)
+    private static T Read<T>(ArgumentResult result, Func<IReadOnlyList<string>, T> read, bool sensitive)
     {
+        var tokens = Values(result);
         try
         {
-            return read(Values(result));
+            return read(tokens);
         }
         catch (FormatException exception)
         {
-            result.AddError(exception.Message);
+            result.AddError(sensitive ? MaskTokens(exception.Message, tokens) : exception.Message);
             return default!;
         }
     }
 
-    private static T One<T>(ArgumentResult result, string name, TryParse<T> parse)
+    private static T One<T>(ArgumentResult result, string name, TryParse<T> parse, bool sensitive)
     {
         if (result.Tokens.Count == 0)
         {
@@ -226,14 +227,14 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
         var text = result.Tokens[0].Value;
         if (!parse(text, out var value, out var error))
         {
-            result.AddError(error ?? $"Invalid value '{text}' for {name}.");
+            result.AddError(Fail(name, text, error, sensitive));
             return default!;
         }
 
         return value;
     }
 
-    private static T[] Many<T>(ArgumentResult result, string name, TryParse<T> parse)
+    private static T[] Many<T>(ArgumentResult result, string name, TryParse<T> parse, bool sensitive)
     {
         var values = new T[result.Tokens.Count];
         for (var index = 0; index < result.Tokens.Count; index++)
@@ -241,7 +242,7 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
             var text = result.Tokens[index].Value;
             if (!parse(text, out var value, out var error))
             {
-                result.AddError(error ?? $"Invalid value '{text}' for {name}.");
+                result.AddError(Fail(name, text, error, sensitive));
                 return [];
             }
 
@@ -249,6 +250,28 @@ internal sealed class CommandSpecTranslator : CommandSymbolBinder
         }
 
         return values;
+    }
+
+    private static string Fail(string name, string text, string? error, bool sensitive)
+    {
+        var shown = sensitive ? SecretMask.Mask(text) : text;
+        if (string.IsNullOrEmpty(error))
+        {
+            return $"Invalid value '{shown}' for {name}.";
+        }
+
+        return sensitive ? error.Replace(text, shown, StringComparison.Ordinal) : error;
+    }
+
+    private static string MaskTokens(string message, IReadOnlyList<string> tokens)
+    {
+        var ordered = tokens.Where(token => token.Length > 0).OrderByDescending(token => token.Length);
+        foreach (var token in ordered)
+        {
+            message = message.Replace(token, SecretMask.Mask(token), StringComparison.Ordinal);
+        }
+
+        return message;
     }
 
     private static string[] Values(ArgumentResult result)

@@ -262,8 +262,27 @@ WorkerKit.Hosting.WorkerApplicationBuilderExtensions
 WorkerKit.Hosting.WorkerCommandGroup
 WorkerKit.Hosting.WorkerCommandGroup.Add<TCommand>() -> WorkerKit.Hosting.WorkerCommandGroup!
 WorkerKit.Hosting.WorkerCommandGroup.AddGroup(string! name, string! description, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommandGroup!
+WorkerKit.Hosting.WorkerCommandCatalog
+WorkerKit.Hosting.WorkerCommandCatalog.AgentMetadataFailures() -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.WorkerCommandCatalog.Commands.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.WorkerCommandRegistration!>!
+WorkerKit.Hosting.WorkerCommandCatalog.Find(params string![]! path) -> WorkerKit.Hosting.WorkerCommandRegistration?
+WorkerKit.Hosting.WorkerCommandCatalog.Groups.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.WorkerCommandGroupInfo!>!
+WorkerKit.Hosting.WorkerCommandGroupInfo
+WorkerKit.Hosting.WorkerCommandGroupInfo.Description.get -> string!
+WorkerKit.Hosting.WorkerCommandGroupInfo.Name.get -> string!
+WorkerKit.Hosting.WorkerCommandGroupInfo.Path.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.WorkerCommandRegistration
+WorkerKit.Hosting.WorkerCommandRegistration.EnableTelemetry.get -> bool
+WorkerKit.Hosting.WorkerCommandRegistration.GroupPath.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.WorkerCommandRegistration.InvokeAsync(Microsoft.Extensions.DependencyInjection.IServiceScope! scope, WorkerKit.Abstractions.Commands.ICommandArgs! args, WorkerKit.Abstractions.Commands.ICommandOutput! output, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.WorkerCommandRegistration.IsBuiltIn.get -> bool
+WorkerKit.Hosting.WorkerCommandRegistration.Path.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.WorkerCommandRegistration.PathText.get -> string!
+WorkerKit.Hosting.WorkerCommandRegistration.Spec.get -> WorkerKit.Abstractions.Commands.CommandSpec!
+WorkerKit.Hosting.WorkerCommandRegistration.ValidateOptions.get -> bool
 WorkerKit.Hosting.WorkerCommands
 WorkerKit.Hosting.WorkerCommands.Add<TCommand>() -> WorkerKit.Hosting.WorkerCommands!
+WorkerKit.Hosting.WorkerCommands.Catalog.get -> WorkerKit.Hosting.WorkerCommandCatalog!
 WorkerKit.Hosting.WorkerCommands.AddGroup(string! name, string! description, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommands!
 WorkerKit.Hosting.WorkerCommands.Build() -> System.CommandLine.RootCommand!
 WorkerKit.Hosting.WorkerCommands.Parse(string![]! args) -> System.CommandLine.ParseResult!

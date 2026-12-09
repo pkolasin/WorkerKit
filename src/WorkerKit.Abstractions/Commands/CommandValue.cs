@@ -17,6 +17,9 @@ public abstract class CommandValue<T> : CommandParameter
     {
     }
 
+    /// <summary>CLR type of <typeparamref name="T"/>.</summary>
+    public override Type ValueType => typeof(T);
+
     /// <summary>Value used when the option or argument is omitted.</summary>
     /// <remarks>
     /// The init accessor sets <see cref="HasDefault"/> to <see langword="true"/>, including when the assigned value is <see langword="null"/>.
