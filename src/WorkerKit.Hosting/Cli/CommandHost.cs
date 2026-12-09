@@ -41,13 +41,16 @@ internal static class CommandHost
             var telemetryStarted = false;
             try
             {
+                var failures = new List<string>();
+                failures.AddRange(AgentCommandValidation.Failures(host.Services));
                 if (validate)
                 {
-                    var failures = StartupValidation.GetFailures(host.Services);
-                    if (failures.Count > 0)
-                    {
-                        return WriteConfigurationErrors(failures);
-                    }
+                    failures.AddRange(StartupValidation.GetFailures(host.Services));
+                }
+
+                if (failures.Count > 0)
+                {
+                    return WriteConfigurationErrors(failures);
                 }
 
                 if (enableTelemetry)

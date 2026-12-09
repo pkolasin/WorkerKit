@@ -26,6 +26,9 @@ public class CommandArgument<T> : CommandValue<T>
     /// <remarks>The initializer is <see langword="true"/>.</remarks>
     public bool Required { get; init; } = true;
 
+    /// <summary>True when <see cref="Required"/> is true. An argument is required unless this is set to <see langword="false"/>.</summary>
+    public override bool IsRequired => Required;
+
     internal override void Bind(CommandSymbolBinder binder)
     {
         EnsureDefaults();

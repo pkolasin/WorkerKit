@@ -42,6 +42,9 @@ public class CommandOption<T> : CommandValue<T>
     /// <remarks>The property has no initializer, so the value is <see langword="false"/>.</remarks>
     public bool Required { get; init; }
 
+    /// <summary>True when <see cref="Required"/> is true.</summary>
+    public override bool IsRequired => Required;
+
     internal override void Bind(CommandSymbolBinder binder)
     {
         EnsureDefaults();

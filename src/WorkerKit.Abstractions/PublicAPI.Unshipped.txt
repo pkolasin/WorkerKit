@@ -3,24 +3,45 @@ WorkerKit.Abstractions.Commands.CommandArgument<T>
 WorkerKit.Abstractions.Commands.CommandArgument<T>.CommandArgument(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandArgument<T>.Required.get -> bool
 WorkerKit.Abstractions.Commands.CommandArgument<T>.Required.init -> void
+override WorkerKit.Abstractions.Commands.CommandArgument<T>.IsRequired.get -> bool
 WorkerKit.Abstractions.Commands.CommandOption<T>
 WorkerKit.Abstractions.Commands.CommandOption<T>.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Abstractions.Commands.CommandOption<T>.Aliases.init -> void
 WorkerKit.Abstractions.Commands.CommandOption<T>.CommandOption(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandOption<T>.Required.get -> bool
 WorkerKit.Abstractions.Commands.CommandOption<T>.Required.init -> void
+override WorkerKit.Abstractions.Commands.CommandOption<T>.IsRequired.get -> bool
 WorkerKit.Abstractions.Commands.CommandParameter
 WorkerKit.Abstractions.Commands.CommandParameter.CommandParameter(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandParameter.Description.get -> string!
+WorkerKit.Abstractions.Commands.CommandParameter.IsSensitive.get -> bool
+WorkerKit.Abstractions.Commands.CommandParameter.IsSensitive.init -> void
 WorkerKit.Abstractions.Commands.CommandParameter.Name.get -> string!
+abstract WorkerKit.Abstractions.Commands.CommandParameter.IsRequired.get -> bool
+abstract WorkerKit.Abstractions.Commands.CommandParameter.ValueType.get -> System.Type!
+virtual WorkerKit.Abstractions.Commands.CommandParameter.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.CommandSpec
 WorkerKit.Abstractions.Commands.CommandSpec.Add<T>(WorkerKit.Abstractions.Commands.CommandArgument<T>! argument) -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Add<T>(WorkerKit.Abstractions.Commands.CommandOption<T>! option) -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Abstractions.Commands.CommandSpec.Aliases.init -> void
+WorkerKit.Abstractions.Commands.CommandSpec.AgentVisible.get -> bool
+WorkerKit.Abstractions.Commands.CommandSpec.AgentVisible.set -> void
 WorkerKit.Abstractions.Commands.CommandSpec.CommandSpec(string! name, string! description, params string![]! aliases) -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Description.get -> string!
+WorkerKit.Abstractions.Commands.CommandSpec.ForAgents(WorkerKit.Abstractions.Commands.CommandRisk risk, bool idempotent = false, bool openWorld = false, bool dryRun = false) -> WorkerKit.Abstractions.Commands.CommandSpec!
+WorkerKit.Abstractions.Commands.CommandSpec.GetAgentMetadataErrors() -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Abstractions.Commands.CommandSpec.GetAgentMetadataErrors(string! commandPath) -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Abstractions.Commands.CommandSpec.Idempotent.get -> bool
+WorkerKit.Abstractions.Commands.CommandSpec.Idempotent.set -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Name.get -> string!
+WorkerKit.Abstractions.Commands.CommandSpec.OpenWorld.get -> bool
+WorkerKit.Abstractions.Commands.CommandSpec.OpenWorld.set -> void
+WorkerKit.Abstractions.Commands.CommandSpec.Parameters.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Commands.CommandParameter!>!
+WorkerKit.Abstractions.Commands.CommandSpec.Risk.get -> WorkerKit.Abstractions.Commands.CommandRisk?
+WorkerKit.Abstractions.Commands.CommandSpec.Risk.set -> void
+WorkerKit.Abstractions.Commands.CommandSpec.SupportsDryRun.get -> bool
+WorkerKit.Abstractions.Commands.CommandSpec.SupportsDryRun.set -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>
 WorkerKit.Abstractions.Commands.CommandValue<T>.CommandValue(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultFactory.get -> System.Func<T>?
@@ -29,14 +50,23 @@ WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.get -> T?
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.init -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.HasDefault.get -> bool
 WorkerKit.Abstractions.Commands.CommandValue<T>.TryGetDefault(out T value) -> bool
+override WorkerKit.Abstractions.Commands.CommandValue<T>.ValueType.get -> System.Type!
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.EnumArrayCommandArgument(string! name, string! description) -> void
+override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>
 WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.EnumArrayCommandOption(string! name, string! description) -> void
+override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>
 WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>.EnumCommandArgument(string! name, string! description) -> void
+override WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>
 WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>.EnumCommandOption(string! name, string! description) -> void
+override WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.Destructive = 2 -> WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.Mutating = 1 -> WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.ReadOnly = 0 -> WorkerKit.Abstractions.Commands.CommandRisk
 WorkerKit.Abstractions.Commands.ICommandArgs
 WorkerKit.Abstractions.Commands.ICommandArgs.Get<T>(WorkerKit.Abstractions.Commands.CommandArgument<T>! argument) -> T
 WorkerKit.Abstractions.Commands.ICommandArgs.Get<T>(WorkerKit.Abstractions.Commands.CommandOption<T>! option) -> T

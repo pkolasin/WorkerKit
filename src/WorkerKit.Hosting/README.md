@@ -3,7 +3,7 @@
 Process host for a WorkerKit connector:
 
 - `WorkerApp.CreateBuilder<TProgram>` records commands and `ConfigureHost` delegates, and builds a host only for the command that runs
-- translates `IWorkerCommand.Spec` into System.CommandLine without constructing the command, then resolves the command from DI
+- translates `IWorkerCommand.Spec` into System.CommandLine without constructing the command, then resolves the command from DI. `WorkerCommands.Catalog` lists the same commands with their path, group, `CommandSpec`, `ValidateOptions`, `EnableTelemetry`, and an `InvokeAsync` delegate that runs the handler in a DI scope through `CommandOutputScope`. `version` and `check-config` are in that catalog as read-only diagnostics. `run` and `help` stay on the CLI only: `run` starts the host and blocks, and `help` prints CLI text. Startup, `run`, and `check-config` reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`. `IsSensitive` values are masked in help, parse errors, and command output
 - built-in commands `run`, `check-config`, `version`, and `help`
 - recursive `--json` writes one document to standard output (`{"ok":true,"data":...}` or `{"ok":false,"error":{"code","message"}}`). `run` ignores it. Other commands send console logs to standard error. `ICommandOutput` is routed with `CommandOutputScope` so a singleton handler writes into the active call. `IRedactor` masks secret configuration in that output and in exception text
 - instance directories, single-instance lock, Windows Service and systemd hooks

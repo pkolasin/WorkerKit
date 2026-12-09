@@ -18,16 +18,22 @@ internal sealed class WriterCommandOutput : ICommandOutput
 
     public bool IsJson => false;
 
-    public void WriteLine(string? value) => _output.WriteLine(value);
+    public void WriteLine(string? value) => _output.WriteLine(Redact(value));
 
-    public void WriteError(string? value) => _error.WriteLine(value);
+    public void WriteError(string? value) => _error.WriteLine(Redact(value));
 
     public void WriteResult<T>(T value, JsonTypeInfo<T> typeInfo, Func<T, string>? text = null)
     {
         ArgumentNullException.ThrowIfNull(typeInfo);
         if (text is not null)
         {
-            _output.WriteLine(text(value));
+            _output.WriteLine(Redact(text(value)));
         }
+    }
+
+    private static string? Redact(string? value)
+    {
+        var redactor = CommandOutputScope.Redactor;
+        return redactor is null || value is null ? value : redactor.Redact(value);
     }
 }

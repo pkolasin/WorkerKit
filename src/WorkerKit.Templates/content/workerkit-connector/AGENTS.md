@@ -67,7 +67,8 @@ Commands and the host share one configuration stack and one DI container. The co
 4. Register it in `Program.cs` with `app.Commands.Add<MyCommand>()` or `app.Commands.AddGroup(...)`.
 5. A root name or alias of `run`, `check-config`, `version`, or `help` fails at startup. `run` is also the default when no command is given.
 6. Leave static `ValidateOptions` true unless the command reports configuration errors itself. Set static `EnableTelemetry` to record traces on every invocation. Otherwise the caller can pass `--telemetry`. `--json` writes one JSON document to standard output. `run` ignores it. Other commands send console logs to standard error.
-7. Update `doc/cli.md` in the same change. The test below fails when the file is stale.
+7. Agent exposure is opt-in. `CommandSpec.ForAgents(CommandRisk.ReadOnly)` marks the command `AgentVisible` and records its risk (`ReadOnly`, `Mutating`, or `Destructive`). Leave that call off unless an agent should run the command. Set `IsSensitive = true` on an option or argument whose value must be masked in diagnostics. `check-config` and startup reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`.
+8. Update `doc/cli.md` in the same change. The test below fails when the file is stale.
 
 `SampleCommand` is the copyable command. It delegates to `SampleHandler`.
 

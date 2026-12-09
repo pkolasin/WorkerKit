@@ -14,15 +14,30 @@ internal static class WorkerCommandBinding
         string[] args,
         Option<bool> telemetry,
         Option<bool> json,
-        WorkerHostPlan plan)
+        WorkerHostPlan plan,
+        IReadOnlyList<string> groupPath,
+        out WorkerCommandRegistration registration)
         where TCommand : class, IWorkerCommand
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(telemetry);
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(groupPath);
         var spec = TCommand.Spec ?? throw new InvalidOperationException("The command spec is missing.");
         var defined = CommandSpecTranslator.Translate(spec, out var symbols);
+        var commandRegistration = new WorkerCommandRegistration(
+            groupPath,
+            spec,
+            TCommand.ValidateOptions,
+            TCommand.EnableTelemetry,
+            isBuiltIn: false,
+            (services, commandArgs, cancellationToken) =>
+            {
+                var command = services.GetRequiredService<TCommand>();
+                return command.ExecuteAsync(commandArgs, cancellationToken);
+            });
+        registration = commandRegistration;
         plan.Add(static builder => builder.Services.AddScoped<TCommand>());
         defined.SetAction((parseResult, cancellationToken) => CommandPipeline.RunAsync(
             parseResult,
@@ -32,8 +47,11 @@ internal static class WorkerCommandBinding
                 args,
                 (services, commandToken) =>
                 {
-                    var command = services.GetRequiredService<TCommand>();
-                    return command.ExecuteAsync(new ParsedCommandArgs(parseResult, symbols), commandToken);
+                    SensitiveValues.MarkParse(CommandOutputScope.Redactor, spec, parseResult, symbols);
+                    return commandRegistration.Execute(
+                        services,
+                        new ParsedCommandArgs(parseResult, symbols),
+                        commandToken);
                 },
                 token,
                 TCommand.ValidateOptions,

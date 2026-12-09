@@ -1,6 +1,7 @@
 using System.CommandLine.Help;
 using System.Globalization;
 using WorkerKit.Abstractions.Identity;
+using WorkerKit.Abstractions.Security;
 
 namespace WorkerKit.Hosting.Cli.Help;
 
@@ -80,7 +81,7 @@ public static class CliModel
                     option.Description,
                     option.Required,
                     option.ValueType == typeof(bool),
-                    option.HasDefaultValue ? Format(option.GetDefaultValue()) : null,
+                    option.HasDefaultValue ? FormatDefault(option, option.GetDefaultValue()) : null,
                     option.Recursive))
                 .ToArray(),
             command.Arguments
@@ -90,12 +91,23 @@ public static class CliModel
                     argument.Description,
                     argument.Arity.MinimumNumberOfValues,
                     argument.Arity.MaximumNumberOfValues,
-                    argument.HasDefaultValue ? Format(argument.GetDefaultValue()) : null))
+                    argument.HasDefaultValue ? FormatDefault(argument, argument.GetDefaultValue()) : null))
                 .ToArray(),
             command.Subcommands
                 .Where(subcommand => !subcommand.Hidden)
                 .Select(subcommand => Describe(subcommand, identity, path))
                 .ToArray());
+    }
+
+    private static string? FormatDefault(Symbol symbol, object? value)
+    {
+        var text = Format(value);
+        if (text is null || symbol is not ISensitiveSymbol { IsSensitive: true })
+        {
+            return text;
+        }
+
+        return SecretMask.Mask(text);
     }
 
     private static string? Format(object? value) => value switch

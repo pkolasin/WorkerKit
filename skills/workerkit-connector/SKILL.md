@@ -18,7 +18,7 @@ Packages: Hosting (host, workers, CLI), Abstractions (command and queue contract
 
 Rules that are easy to get wrong:
 
-- Register commands with `app.Commands.Add<T>()` and a static `CommandSpec`. Do not reflect over options. Root names `run`, `check-config`, `version`, and `help` are reserved.
+- Register commands with `app.Commands.Add<T>()` and a static `CommandSpec`. Do not reflect over options. Root names `run`, `check-config`, `version`, and `help` are reserved. Agent exposure is opt-in: call `CommandSpec.ForAgents` only when an agent should run the command.
 - `--json` writes one JSON document to standard output. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. Exit codes stay `0` and `1`. `run` accepts the flag and ignores it. Text mode stays the default.
 - Write a structured result with `output.WriteResult(value, typeInfo, text: ...)`. `typeInfo` is a source-generated `JsonTypeInfo<T>` from a `JsonSerializerContext`, as in `SampleCommand`. JSON mode serializes `value` into `data` and does not reflect. Text mode writes the `text` delegate. `WriteLine` alone becomes a string `data` value.
 - Commands other than `run` keep standard output for the result. Console logs go to standard error. Mask sensitive values with `IRedactor`: `Mask` for one field, `Redact` for free text, and `MarkKey` or `MarkValue` to opt a key or value in. The host uses that redactor on `--json` output and on exception text.

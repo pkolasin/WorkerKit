@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using WorkerKit.Abstractions.Commands;
 using WorkerKit.Abstractions.Identity;
+using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Cli.Commands;
 
 namespace WorkerKit.Hosting;
@@ -17,6 +18,7 @@ public sealed class WorkerCommands
 
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
+    private readonly WorkerCommandCatalog _catalog = new();
     private readonly List<Command> _added = [];
     private readonly HashSet<string> _rootNames = new(BuiltInNames, StringComparer.Ordinal);
     private readonly Option<bool> _telemetry = new("--telemetry")
@@ -35,7 +37,16 @@ public sealed class WorkerCommands
     {
         _args = args;
         _plan = new WorkerHostPlan(args, identity);
+        _catalog.Add(BuiltInCommandRegistrations.Version(_plan));
+        _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
+        _plan.Add(builder => builder.Services.AddSingleton(_catalog));
     }
+
+    /// <summary>
+    /// Commands and groups added so far, plus the built-in <c>version</c> and <c>check-config</c> diagnostics.
+    /// <c>run</c> and <c>help</c> stay on the CLI tree and are not part of this catalog.
+    /// </summary>
+    public WorkerCommandCatalog Catalog => _catalog;
 
     /// <summary>Creates an empty catalog. Built-in commands are added when the tree is built.</summary>
     /// <param name="args">Arguments stored for the host when a command builds one.</param>
@@ -74,8 +85,9 @@ public sealed class WorkerCommands
         where TCommand : class, IWorkerCommand
     {
         EnsureOpen();
-        var command = WorkerCommandBinding.Bind<TCommand>(_args, _telemetry, _json, _plan);
+        var command = WorkerCommandBinding.Bind<TCommand>(_args, _telemetry, _json, _plan, [], out var registration);
         WorkerCommandNames.Reserve(_rootNames, command, builtIn: true);
+        _catalog.Add(registration);
         _added.Add(command);
         return this;
     }
@@ -93,7 +105,8 @@ public sealed class WorkerCommands
         EnsureOpen();
         var group = WorkerCommandNames.CreateGroup(name, description);
         WorkerCommandNames.Reserve(_rootNames, group, builtIn: true);
-        configure(new WorkerCommandGroup(group, _args, _telemetry, _json, _plan));
+        _catalog.AddGroup([], name, description);
+        configure(new WorkerCommandGroup(group, [name], _args, _telemetry, _json, _plan, _catalog));
         _added.Add(group);
         return this;
     }
@@ -142,6 +155,7 @@ public sealed class WorkerCommands
 
         root.Add(HelpCommand.Create(() => root, identity, _json));
         root.SetAction((_, cancellationToken) => RunCommand.ExecuteAsync(_plan, cancellationToken));
+        SensitiveHelp.Wrap(root, _catalog);
         _root = root;
         return root;
     }

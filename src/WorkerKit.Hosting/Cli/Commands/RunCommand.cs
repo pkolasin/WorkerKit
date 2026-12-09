@@ -30,6 +30,13 @@ internal static class RunCommand
                 configureHost: plan.HasConfiguration ? plan.Apply : null,
                 operatingSystemIntegration: plan.OperatingSystemIntegration).Build();
             var redactor = host.Services.GetService<IRedactor>();
+            var agentFailures = AgentCommandValidation.Failures(host.Services);
+            if (agentFailures.Count > 0)
+            {
+                WriteError(new OptionsValidationException("Commands", typeof(WorkerCommandCatalog), agentFailures), redactor);
+                return ExitCodes.Error;
+            }
+
             var instance = host.Services.GetRequiredService<IInstanceContext>();
             var requireLock = host.Services.GetRequiredService<IOptions<InstanceOptions>>().Value.RequireLock;
             // Disposed before the host (reverse order of the using declarations). Connector commands and check-config do not lock.
