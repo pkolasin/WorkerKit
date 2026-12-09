@@ -8,7 +8,8 @@ Contracts for a WorkerKit connector:
 - `WorkerAppIdentity`
 - `IDbConnectionFactory` (no database implementation in this package; `WorkerKit.Sql` registers one for `SqlServer` and `PostgreSQL`)
 - framework option types (`Health`, `Data`, `Instance`, `LogFile`, `Queue`, HTTP client endpoints)
-- reflection-free commands (`IWorkerCommand`, `CommandSpec`, `CommandOption<T>`, `CommandArgument<T>`, `EnumCommandOption<TEnum>`, `EnumCommandArgument<TEnum>`, `ICommandArgs`)
+- reflection-free commands (`IWorkerCommand`, `CommandSpec`, `CommandOption<T>`, `CommandArgument<T>`, `EnumCommandOption<TEnum>`, `EnumCommandArgument<TEnum>`, `ICommandArgs`, `ICommandOutput`, `CommandOutputScope`)
+- secret redaction (`IRedactor`, `SecretKeyRules`, `SecretMask`)
 
 This package does not reference the generic host, Serilog, OpenTelemetry, or System.CommandLine.
 A command declares a static `CommandSpec`. `WorkerKit.Hosting` turns that spec into System.CommandLine and resolves the command from DI when it runs.

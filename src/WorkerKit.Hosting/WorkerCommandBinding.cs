@@ -13,28 +13,34 @@ internal static class WorkerCommandBinding
     public static Command Bind<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommand>(
         string[] args,
         Option<bool> telemetry,
+        Option<bool> json,
         WorkerHostPlan plan)
         where TCommand : class, IWorkerCommand
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(telemetry);
+        ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(plan);
         var spec = TCommand.Spec ?? throw new InvalidOperationException("The command spec is missing.");
         var defined = CommandSpecTranslator.Translate(spec, out var symbols);
         plan.Add(static builder => builder.Services.AddScoped<TCommand>());
-        defined.SetAction((parseResult, cancellationToken) => CommandHost.InvokeAsync(
-            args,
-            (services, token) =>
-            {
-                var command = services.GetRequiredService<TCommand>();
-                return command.ExecuteAsync(new ParsedCommandArgs(parseResult, symbols), token);
-            },
+        defined.SetAction((parseResult, cancellationToken) => CommandPipeline.RunAsync(
+            parseResult,
+            json,
             cancellationToken,
-            TCommand.ValidateOptions,
-            TCommand.EnableTelemetry || parseResult.GetValue(telemetry),
-            plan.Identity,
-            plan.HasConfiguration ? plan.Apply : null,
-            plan.OperatingSystemIntegration));
+            token => CommandHost.InvokeAsync(
+                args,
+                (services, commandToken) =>
+                {
+                    var command = services.GetRequiredService<TCommand>();
+                    return command.ExecuteAsync(new ParsedCommandArgs(parseResult, symbols), commandToken);
+                },
+                token,
+                TCommand.ValidateOptions,
+                TCommand.EnableTelemetry || parseResult.GetValue(telemetry),
+                plan.Identity,
+                plan.HasConfiguration ? plan.Apply : null,
+                plan.OperatingSystemIntegration)));
         return defined;
     }
 }

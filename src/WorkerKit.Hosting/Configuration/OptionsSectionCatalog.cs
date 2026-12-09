@@ -1,3 +1,5 @@
+using WorkerKit.Abstractions.Security;
+
 namespace WorkerKit.Hosting.Configuration;
 
 /// <summary>
@@ -9,6 +11,7 @@ public sealed class OptionsSectionCatalog
 {
     private readonly List<string> _sections = [];
     private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _marked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Section paths passed to <see cref="Remember"/>, in first-seen order.</summary>
     public IReadOnlyList<string> Sections => _sections;
@@ -72,20 +75,38 @@ public sealed class OptionsSectionCatalog
     }
 
     /// <summary>
-    /// A key is secret when its last segment contains ConnectionString, Password, Secret, or Token.
+    /// A key is secret when <see cref="SecretKeyRules.IsSecret"/> is true.
+    /// The last segment matches ConnectionString, Password, Secret, Token, Credential, Authorization,
+    /// or a key name such as Key or ApiKey. Identifier names such as PrimaryKey are not secret.
+    /// Marked keys are not included. Use <see cref="IsSecretKey"/> for the pattern plus <see cref="MarkSecret"/>.
     /// </summary>
     /// <param name="key">Configuration key. The last <c>:</c> segment is tested.</param>
-    /// <returns>True when the last segment contains ConnectionString, Password, Secret, or Token.</returns>
+    /// <returns>True when the name matches a secret pattern.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="key"/> is empty or whitespace.</exception>
-    public static bool IsSecret(string key)
+    public static bool IsSecret(string key) => SecretKeyRules.IsSecret(key);
+
+    /// <summary>Records <paramref name="key"/> as a secret even when its name does not match a pattern.</summary>
+    /// <param name="key">Configuration key to mask.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is empty or whitespace.</exception>
+    public void MarkSecret(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var segment = key.Split(':')[^1];
-        return segment.Contains("ConnectionString", StringComparison.OrdinalIgnoreCase)
-            || segment.Contains("Password", StringComparison.OrdinalIgnoreCase)
-            || segment.Contains("Secret", StringComparison.OrdinalIgnoreCase)
-            || segment.Contains("Token", StringComparison.OrdinalIgnoreCase);
+        _marked.Add(key);
+    }
+
+    /// <summary>
+    /// True when <paramref name="key"/> matches <see cref="IsSecret"/> or was passed to <see cref="MarkSecret"/>.
+    /// </summary>
+    /// <param name="key">Configuration key.</param>
+    /// <returns>True when the key should be masked.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is empty or whitespace.</exception>
+    public bool IsSecretKey(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return _marked.Contains(key) || IsSecret(key);
     }
 
     private static void Collect(IConfigurationSection section, List<string> keys)

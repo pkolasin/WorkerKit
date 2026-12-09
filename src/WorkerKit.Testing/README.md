@@ -13,7 +13,7 @@ Test helpers for a connector that uses `WorkerKit.Hosting`. The package does not
 
 The host is not started. `RunIterationAsync` runs one `PeriodicWorker` pass and does not sleep. `RunBatchAsync` runs one queue batch. Those methods call a public seam on the workers (`IWorkerIterations`, `IQueueBatches`), not `InternalsVisibleTo`. They ignore `IsEnabled`, so a disabled worker still runs one pass. `OnStartingAsync` runs on the first call for that worker and not again. The hosted loop does honor `IsEnabled`: start `tester.Host` and a disabled worker logs once, does not iterate, and does not register a heartbeat.
 
-`RunCommandAsync` invokes the command tree in-process and returns the exit code, stdout, and stderr. `help` and `version` do not build a host. Connector commands build one from the same catalog, including the in-memory overrides, and skip Windows Service and systemd registration.
+`RunCommandAsync` invokes the command tree in-process and returns the exit code, stdout, and stderr. `CommandCapture.ReadJson` parses a `--json` envelope (`ok`, `data`, `error.code`, `error.message`) and throws `WorkerKitAssertException` when the text is not that document. `help` and `version` do not build a host. Connector commands build one from the same catalog, including the in-memory overrides, and skip Windows Service and systemd registration.
 
 `CliReference.AssertUpToDate` compares rendered `help --markdown` with a file. Line endings are normalized to `\n`. The exception tells you how to regenerate. Set `WORKERKIT_UPDATE_CLI_DOC=1` to rewrite the file instead.
 

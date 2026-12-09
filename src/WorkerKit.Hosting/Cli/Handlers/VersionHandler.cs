@@ -19,9 +19,24 @@ public sealed class VersionHandler
 
     /// <summary>Writes <see cref="Describe()"/> and returns <see cref="ExitCodes.Success"/>.</summary>
     /// <returns><see cref="ExitCodes.Success"/>.</returns>
-    public int Execute()
+    public int Execute() => Execute(AppIdentity.Current);
+
+    /// <summary>
+    /// Writes the version of <paramref name="identity"/>.
+    /// JSON mode writes <c>name</c> and <c>version</c>. Text mode writes the same line as <see cref="Describe(WorkerAppIdentity)"/>.
+    /// </summary>
+    /// <param name="identity">Identity whose application assembly supplies the name and version.</param>
+    /// <returns><see cref="ExitCodes.Success"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="identity"/> is null.</exception>
+    public int Execute(WorkerAppIdentity identity)
     {
-        _output.WriteLine(Describe());
+        ArgumentNullException.ThrowIfNull(identity);
+        var (name, version) = Read(identity);
+        var payload = new VersionPayload { Name = name, Version = version };
+        _output.WriteResult(
+            payload,
+            CommandJsonContext.Default.VersionPayload,
+            static item => item.Name + " " + item.Version);
         return ExitCodes.Success;
     }
 
@@ -38,11 +53,17 @@ public sealed class VersionHandler
     /// <exception cref="ArgumentNullException"><paramref name="identity"/> is null.</exception>
     public static string Describe(WorkerAppIdentity identity)
     {
+        var (name, version) = Read(identity);
+        return name + " " + version;
+    }
+
+    private static (string Name, string Version) Read(WorkerAppIdentity identity)
+    {
         ArgumentNullException.ThrowIfNull(identity);
         var assembly = identity.ApplicationAssembly;
         var name = assembly.GetName();
         var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var version = informational ?? name.Version?.ToString() ?? "unknown";
-        return $"{name.Name} {version}";
+        return (name.Name ?? "unknown", version);
     }
 }

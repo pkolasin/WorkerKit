@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WorkerKit.Abstractions.Commands" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ExampleHost\ExampleHost.csproj" />

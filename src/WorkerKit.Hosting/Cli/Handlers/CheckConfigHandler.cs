@@ -1,12 +1,10 @@
+using WorkerKit.Abstractions.Data;
 using WorkerKit.Abstractions.Identity;
-using WorkerKit.Hosting.Cli;
-using WorkerKit.Hosting;
+using WorkerKit.Abstractions.Instances;
+using WorkerKit.Abstractions.Options;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Telemetry;
 
-using WorkerKit.Abstractions.Data;
-using WorkerKit.Abstractions.Instances;
-using WorkerKit.Abstractions.Options;
 namespace WorkerKit.Hosting.Cli.Handlers;
 
 /// <summary>
@@ -21,6 +19,7 @@ public sealed class CheckConfigHandler
     private readonly IInstanceContext _instance;
     private readonly WorkerAppIdentity _application;
     private readonly OptionsSectionCatalog _sections;
+    private readonly IRedactor _redactor;
 
     /// <summary>Creates a handler from the built host.</summary>
     /// <param name="environment">Host environment whose name and content root are printed.</param>
@@ -30,6 +29,7 @@ public sealed class CheckConfigHandler
     /// <param name="instance">Instance directories printed in the summary.</param>
     /// <param name="application">Application identity used for the telemetry service name.</param>
     /// <param name="sections">Catalog of option sections whose leaf keys are printed.</param>
+    /// <param name="redactor">Masks secret fields and removes secret values from the summary.</param>
     public CheckConfigHandler(
         IHostEnvironment environment,
         IConfiguration configuration,
@@ -37,7 +37,8 @@ public sealed class CheckConfigHandler
         ICommandOutput output,
         IInstanceContext instance,
         WorkerAppIdentity application,
-        OptionsSectionCatalog sections)
+        OptionsSectionCatalog sections,
+        IRedactor redactor)
     {
         _environment = environment;
         _configuration = configuration;
@@ -46,12 +47,14 @@ public sealed class CheckConfigHandler
         _instance = instance;
         _application = application;
         _sections = sections;
+        _redactor = redactor;
     }
 
     /// <summary>
     /// Validates startup options. When validation fails, writes each failure and returns <see cref="ExitCodes.Error"/>.
     /// Otherwise writes the environment, instance directories, option keys (secrets masked), telemetry, health endpoints,
     /// and data-store readiness, then returns <see cref="ExitCodes.Success"/>.
+    /// JSON mode writes the same facts as one <c>data</c> object instead of text lines.
     /// </summary>
     /// <returns><see cref="ExitCodes.Error"/> when validation fails; otherwise <see cref="ExitCodes.Success"/>.</returns>
     public int Execute()
@@ -59,104 +62,132 @@ public sealed class CheckConfigHandler
         var failures = StartupValidation.GetFailures(_services);
         if (failures.Count > 0)
         {
-            _output.WriteError("Configuration is invalid:");
+            _output.WriteError(_redactor.Redact("Configuration is invalid:"));
             foreach (var failure in failures)
             {
-                _output.WriteError("  " + failure);
+                _output.WriteError(_redactor.Redact("  " + failure));
             }
 
             return ExitCodes.Error;
         }
 
-        _output.WriteLine("Configuration is valid.");
-        _output.WriteLine($"Environment: {_environment.EnvironmentName}");
-        _output.WriteLine($"Content root: {_environment.ContentRootPath}");
-        _output.WriteLine($"Instance: {_instance.InstanceName}");
-        _output.WriteLine($"Install directory: {_instance.InstallDirectory}");
-        _output.WriteLine($"Instance directory: {_instance.InstanceDirectory}");
-        _output.WriteLine($"Log directory: {_instance.LogDirectory}");
-        _output.WriteLine($"Data directory: {_instance.DataDirectory}");
-        _output.WriteLine($"Temp directory: {_instance.TempDirectory}");
-        var logPath = _configuration[$"{LogFileOptions.SectionName}:Path"] ?? "logs/worker-.json";
-        _output.WriteLine($"Log file: {_instance.ResolvePath(logPath)}");
-        foreach (var key in _sections.LeafKeys(_configuration))
+        var report = BuildReport();
+        if (_output.IsJson)
         {
-            if (OptionsSectionCatalog.IsSecret(key))
-            {
-                WriteMasked(key);
-            }
-            else
-            {
-                Write(key);
-            }
+            _output.WriteResult(report, CommandJsonContext.Default.CheckConfigReport, null);
+            return ExitCodes.Success;
         }
 
-        var telemetry = TelemetryIdentity.Create(_configuration, _application, _environment.EnvironmentName, _instance);
-        _output.WriteLine($"Telemetry service: {telemetry.ServiceName}");
-        _output.WriteLine($"Telemetry version: {telemetry.ServiceVersion}");
-        _output.WriteLine($"Telemetry instance: {telemetry.InstanceName}");
-        var otlp = _configuration[OtlpLogExportSettings.EndpointKey];
-        _output.WriteLine(string.IsNullOrWhiteSpace(otlp)
-            ? "OTLP exporter: disabled"
-            : $"OTLP exporter: {otlp.Trim()}");
-        var listenUrl = _configuration[$"{HealthOptions.SectionName}:ListenUrl"]?.Trim();
-        if (string.IsNullOrEmpty(listenUrl))
-        {
-            _output.WriteLine("Health endpoints: disabled");
-        }
-        else
-        {
-            var prefix = listenUrl.TrimEnd('/');
-            _output.WriteLine($"Health endpoints: {prefix}/ (all), {prefix}/live (liveness), {prefix}/ready (readiness)");
-        }
-
-        var provider = _configuration[$"{DataOptions.SectionName}:Provider"]?.Trim() ?? "";
-        if (provider.Equals(DataOptions.DapperProvider, StringComparison.OrdinalIgnoreCase))
-        {
-            _output.WriteLine(
-                "Data:Provider is Dapper. Register IDbConnectionFactory from ConfigureHost.");
-            _output.WriteLine("Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.");
-        }
-        else if (provider.Equals(DataOptions.SqlServerProvider, StringComparison.OrdinalIgnoreCase)
-            || provider.Equals(DataOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase)
-            || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
-        {
-            _output.WriteLine(
-                $"Data:Provider is {provider}. Call AddWorkerKitSql so the dialect and IDbConnectionFactory are resolved from this value.");
-            _output.WriteLine("Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.");
-        }
-        else
-        {
-            _output.WriteLine($"Data store readiness: not configured ({DataOptions.SectionName}:Provider is None).");
-        }
-
+        WriteText(report);
         return ExitCodes.Success;
     }
 
-    private void Write(string key)
+    private CheckConfigReport BuildReport()
     {
-        var value = _configuration[key];
-        _output.WriteLine($"{key} = {(string.IsNullOrEmpty(value) ? "(empty)" : value)}");
+        var logPath = _configuration[$"{LogFileOptions.SectionName}:Path"] ?? "logs/worker-.json";
+        var telemetry = TelemetryIdentity.Create(_configuration, _application, _environment.EnvironmentName, _instance);
+        var otlp = _configuration[OtlpLogExportSettings.EndpointKey];
+        var listenUrl = _configuration[$"{HealthOptions.SectionName}:ListenUrl"]?.Trim();
+        var report = new CheckConfigReport
+        {
+            Environment = _environment.EnvironmentName,
+            ContentRoot = _environment.ContentRootPath,
+            Instance = _instance.InstanceName,
+            InstallDirectory = _instance.InstallDirectory,
+            InstanceDirectory = _instance.InstanceDirectory,
+            LogDirectory = _instance.LogDirectory,
+            DataDirectory = _instance.DataDirectory,
+            TempDirectory = _instance.TempDirectory,
+            LogFile = _instance.ResolvePath(logPath),
+            TelemetryService = telemetry.ServiceName,
+            TelemetryVersion = telemetry.ServiceVersion,
+            TelemetryInstance = telemetry.InstanceName,
+            OtlpExporter = string.IsNullOrWhiteSpace(otlp) ? "disabled" : otlp.Trim(),
+            HealthEndpoints = string.IsNullOrEmpty(listenUrl)
+                ? "disabled"
+                : listenUrl.TrimEnd('/') + "/ (all), " + listenUrl.TrimEnd('/') + "/live (liveness), " + listenUrl.TrimEnd('/') + "/ready (readiness)",
+        };
+
+        foreach (var key in _sections.LeafKeys(_configuration))
+        {
+            report.Settings[key] = Display(key);
+        }
+
+        report.Notes.AddRange(DataNotes());
+        return report;
     }
 
-    private void WriteMasked(string key)
+    private void WriteText(CheckConfigReport report)
     {
-        var value = _configuration[key];
-        _output.WriteLine($"{key} = {Mask(value)}");
+        _output.WriteLine("Configuration is valid.");
+        _output.WriteLine($"Environment: {report.Environment}");
+        _output.WriteLine($"Content root: {report.ContentRoot}");
+        _output.WriteLine($"Instance: {report.Instance}");
+        _output.WriteLine($"Install directory: {report.InstallDirectory}");
+        _output.WriteLine($"Instance directory: {report.InstanceDirectory}");
+        _output.WriteLine($"Log directory: {report.LogDirectory}");
+        _output.WriteLine($"Data directory: {report.DataDirectory}");
+        _output.WriteLine($"Temp directory: {report.TempDirectory}");
+        _output.WriteLine($"Log file: {report.LogFile}");
+        foreach (var (key, value) in report.Settings)
+        {
+            _output.WriteLine($"{key} = {value}");
+        }
+
+        _output.WriteLine($"Telemetry service: {report.TelemetryService}");
+        _output.WriteLine($"Telemetry version: {report.TelemetryVersion}");
+        _output.WriteLine($"Telemetry instance: {report.TelemetryInstance}");
+        _output.WriteLine(report.OtlpExporter == "disabled"
+            ? "OTLP exporter: disabled"
+            : $"OTLP exporter: {report.OtlpExporter}");
+        _output.WriteLine(report.HealthEndpoints == "disabled"
+            ? "Health endpoints: disabled"
+            : $"Health endpoints: {report.HealthEndpoints}");
+        foreach (var note in report.Notes)
+        {
+            _output.WriteLine(note);
+        }
     }
 
-    private static string Mask(string? value)
+    private string Display(string key)
     {
+        var value = _configuration[key];
+        if (_redactor.IsSecretKey(key))
+        {
+            return _redactor.Mask(value);
+        }
+
         if (string.IsNullOrEmpty(value))
         {
             return "(empty)";
         }
 
-        if (value.Length <= 4)
+        return _redactor.Redact(value);
+    }
+
+    private List<string> DataNotes()
+    {
+        var provider = _configuration[$"{DataOptions.SectionName}:Provider"]?.Trim() ?? "";
+        if (provider.Equals(DataOptions.DapperProvider, StringComparison.OrdinalIgnoreCase))
         {
-            return "****";
+            return
+            [
+                "Data:Provider is Dapper. Register IDbConnectionFactory from ConfigureHost.",
+                "Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.",
+            ];
         }
 
-        return value[..2] + "****" + value[^2..];
+        if (provider.Equals(DataOptions.SqlServerProvider, StringComparison.OrdinalIgnoreCase)
+            || provider.Equals(DataOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase)
+            || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
+        {
+            return
+            [
+                $"Data:Provider is {provider}. Call AddWorkerKitSql so the dialect and IDbConnectionFactory are resolved from this value.",
+                "Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.",
+            ];
+        }
+
+        return [$"Data store readiness: not configured ({DataOptions.SectionName}:Provider is None)."];
     }
 }

@@ -95,7 +95,9 @@ public static class WorkerHostBuilder
         // Serilog, then health and the rest of the framework, then connector delegates, then telemetry.
         builder.AddWorkerSerilog(instance, enableTelemetry, identity);
         builder.Services.AddInfrastructure(builder.Configuration);
-        builder.Services.AddSingleton<ICommandOutput, ConsoleCommandOutput>();
+        builder.Services.AddSingleton<ConsoleCommandOutput>();
+        builder.Services.AddSingleton<ICommandOutput>(static services =>
+            new RoutingCommandOutput(services.GetRequiredService<ConsoleCommandOutput>()));
         builder.Services.AddSingleton<VersionHandler>();
         builder.Services.AddSingleton<CheckConfigHandler>();
         // No sample connector. The application passes its own delegates.

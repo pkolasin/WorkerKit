@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Health;
+using WorkerKit.Hosting.Security;
 using WorkerKit.Hosting.Telemetry;
 using WorkerKit.Hosting.Validation;
 
@@ -50,6 +52,9 @@ public static class InfrastructureServiceCollectionExtensions
             .AddCheck<WorkerHeartbeatHealthCheck>("workers", tags: ["live", "ready"])
             .AddCheck<InstanceDirectoriesHealthCheck>("instance-dirs", tags: ["ready"])
             .AddCheck<DataStoreHealthCheck>("data-store", tags: ["ready"]);
+        services.AddSingleton<IRedactor>(static services => new ConfigurationRedactor(
+            services.GetRequiredService<IConfiguration>(),
+            services.GetRequiredService<OptionsSectionCatalog>()));
         services.AddSingleton<IHealthCheckPublisher, LoggingHealthCheckPublisher>();
         services.AddOptions<HealthCheckPublisherOptions>()
             .Configure<IOptions<HealthOptions>>((publisher, health) =>

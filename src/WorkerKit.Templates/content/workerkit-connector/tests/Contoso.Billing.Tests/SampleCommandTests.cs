@@ -1,5 +1,6 @@
+using System.Text.Json.Serialization.Metadata;
 using Contoso.Billing;
-using WorkerKit.Hosting.Cli;
+using WorkerKit.Abstractions.Commands;
 using WorkerKit.Testing;
 
 namespace Contoso.Billing.Tests;
@@ -22,8 +23,18 @@ public sealed class SampleCommandTests
     {
         public List<string?> Lines { get; } = [];
 
+        public bool IsJson => false;
+
         public void WriteLine(string? value) => Lines.Add(value);
 
         public void WriteError(string? value) => Lines.Add(value);
+
+        public void WriteResult<T>(T value, JsonTypeInfo<T> typeInfo, Func<T, string>? text = null)
+        {
+            if (text is not null)
+            {
+                WriteLine(text(value));
+            }
+        }
     }
 }

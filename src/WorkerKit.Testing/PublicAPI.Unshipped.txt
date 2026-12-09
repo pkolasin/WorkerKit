@@ -4,7 +4,15 @@ WorkerKit.Testing.CommandCapture
 WorkerKit.Testing.CommandCapture.CommandCapture(int exitCode, string! standardOutput, string! standardError) -> void
 WorkerKit.Testing.CommandCapture.ExitCode.get -> int
 WorkerKit.Testing.CommandCapture.StandardError.get -> string!
+WorkerKit.Testing.CommandCapture.ReadJson() -> WorkerKit.Testing.CommandJsonDocument!
 WorkerKit.Testing.CommandCapture.StandardOutput.get -> string!
+WorkerKit.Testing.CommandJsonDocument
+WorkerKit.Testing.CommandJsonDocument.Data.get -> System.Text.Json.JsonElement
+WorkerKit.Testing.CommandJsonDocument.ErrorCode.get -> string?
+WorkerKit.Testing.CommandJsonDocument.ErrorMessage.get -> string?
+WorkerKit.Testing.CommandJsonDocument.Ok.get -> bool
+WorkerKit.Testing.CommandJsonDocument.ReadData<T>(System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> T?
+static WorkerKit.Testing.CommandJsonDocument.Parse(string! standardOutput) -> WorkerKit.Testing.CommandJsonDocument!
 WorkerKit.Testing.InMemoryQueue
 WorkerKit.Testing.TestCommandArgs
 WorkerKit.Testing.TestCommandArgs.Get<T>(WorkerKit.Abstractions.Commands.CommandArgument<T>! argument) -> T

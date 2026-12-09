@@ -1,6 +1,8 @@
 using System.CommandLine;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using WorkerKit.Abstractions.Commands;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting;
 using WorkerKit.Hosting.Cli;
@@ -198,7 +200,7 @@ public sealed class WorkerAppTesterBuilder
             builder.Services.RemoveAll<TimeProvider>();
             builder.Services.AddSingleton<TimeProvider>(time);
             builder.Services.RemoveAll<ICommandOutput>();
-            builder.Services.AddSingleton<ICommandOutput>(output);
+            builder.Services.AddSingleton<ICommandOutput>(new RoutingCommandOutput(output));
             services?.Invoke(builder.Services);
         });
     }
@@ -461,9 +463,20 @@ internal sealed class CommandOutputCapture : ICommandOutput
 
     public string StandardError => _error.ToString();
 
+    public bool IsJson => false;
+
     public void WriteLine(string? value) => _output.WriteLine(value);
 
     public void WriteError(string? value) => _error.WriteLine(value);
+
+    public void WriteResult<T>(T value, JsonTypeInfo<T> typeInfo, Func<T, string>? text = null)
+    {
+        ArgumentNullException.ThrowIfNull(typeInfo);
+        if (text is not null)
+        {
+            WriteLine(text(value));
+        }
+    }
 
     public void Reset()
     {
