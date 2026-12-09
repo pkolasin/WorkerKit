@@ -1,5 +1,5 @@
 ---
-description: Windows PowerShell 5.1, shellcheck, and workerkit.app.json names for deploy scripts
+description: Windows PowerShell 5.1, shellcheck, line endings, and workerkit.app.json names for deploy scripts
 globs: src/WorkerKit.Hosting/build/deploy/**
 alwaysApply: false
 ---
@@ -15,3 +15,5 @@ Bash under `systemd/` must pass `shellcheck -x`. Keep `# shellcheck source=worke
 ```bash
 shellcheck -x -P src/WorkerKit.Hosting/build/deploy/systemd src/WorkerKit.Hosting/build/deploy/systemd/*.sh
 ```
+
+`.gitattributes` sets the line endings for these scripts and overrides the `lf` default in `.editorconfig`. `*.ps1` files use CRLF. `*.sh` files use LF.
