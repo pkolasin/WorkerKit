@@ -1,0 +1,17 @@
+---
+description: Windows PowerShell 5.1, shellcheck, and workerkit.app.json names for deploy scripts
+globs: src/WorkerKit.Hosting/build/deploy/**
+alwaysApply: false
+---
+
+# Deploy scripts
+
+`dotnet publish` copies this directory to `<publish>/deploy/` and writes `workerkit.app.json` beside the app. Read the service name, environment prefix, executable, and install paths from that file. `windows/WorkerKitApp.ps1` exposes `Get-WorkerKitApp`. `systemd/workerkit-app.sh` exposes `workerkit_manifest_get`. Do not hard-code a service name.
+
+PowerShell under `windows/` (including `HttpUrlAcl.Tests.ps1`) must parse on Windows PowerShell 5.1. Do not use the ternary operator (`? :`), pipeline-chain operators (`&&`, `||`), or `??`. `PowerShell_scripts_parse_and_url_acl_checks_pass` rejects `TernaryExpressionAst`, `PipelineChainAst`, and `NullCoalescingExpressionAst`.
+
+Bash under `systemd/` must pass `shellcheck -x`. Keep `# shellcheck source=workerkit-app.sh` on `install.sh` and `update.sh`. The publish test runs this when `shellcheck` is on `PATH`:
+
+```bash
+shellcheck -x -P src/WorkerKit.Hosting/build/deploy/systemd src/WorkerKit.Hosting/build/deploy/systemd/*.sh
+```

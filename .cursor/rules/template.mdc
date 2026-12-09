@@ -1,0 +1,20 @@
+---
+description: Connector template tokens, dotnet new conditionals, and the template AGENTS.md
+globs: src/WorkerKit.Templates/**, skills/workerkit-connector/**
+alwaysApply: false
+---
+
+# Connector template
+
+`src/WorkerKit.Templates/content/workerkit-connector/` is what `dotnet new workerkit-connector` copies. Its `AGENTS.md` is copied into every generated connector. `skills/workerkit-connector/SKILL.md` tells agents to follow that generated file. When host behavior or a connector convention changes, update the template content and `src/WorkerKit.Templates/content/workerkit-connector/AGENTS.md` in the same change, and update the skill when its short rules no longer match.
+
+Leave the replacement tokens declared in `.template.config/template.json` unsubstituted in the checked-in tree:
+
+- `Contoso.Billing` is `sourceName`
+- `ContosoBilling`, `contoso-billing`, and `CONTOSOBILLING` are generated from the name
+- `WKVER` is replaced by the `workerkit-version` symbol, whose default is `__WORKERKIT_VERSION__` (the pack step substitutes that token in the copied `template.json`)
+- `__TARGET_FRAMEWORK__`, `__SDK_VERSION__`, and `__DOTNET_IMAGE_TAG__` follow `--framework`
+- `CONNECTOR_NAME_VALUE` is the rejected name in `invalid-name.csproj`
+- `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` is the user-secrets id
+
+`#if`, `#else`, and `#endif` in this tree are `dotnet new` conditionals, not C# preprocessor directives. JSON writes them as `//#if (queue)` and `//#endif` in `src/Contoso.Billing.Host/appsettings.json` and `appsettings.instance.template.json`. A bare C# `#if` in template content is consumed by the template engine. Condition symbols in `template.json` are `queue`, `docker`, and `nameIsValid`.

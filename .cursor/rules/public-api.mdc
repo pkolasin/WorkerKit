@@ -1,0 +1,19 @@
+---
+description: XML documentation and PublicAPI.Unshipped.txt for the WorkerKit library projects
+globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**/*.cs, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
+alwaysApply: false
+---
+
+# Public API and XML docs
+
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing set `GenerateDocumentationFile` and add CS1591 to `WarningsAsErrors` in `Directory.Build.props`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
+
+Those projects run `Microsoft.CodeAnalysis.PublicApiAnalyzers`. Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
+
+- `src/WorkerKit.Abstractions/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Hosting/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Soap/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Sql/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Testing/PublicAPI.Unshipped.txt`
+
+Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API. The template package sets `WorkerKitPublicApiAnalyzers` to false. Samples, tests, and ExampleHost do not ship XML docs.
