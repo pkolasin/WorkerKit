@@ -1,6 +1,6 @@
-using System.Text.Json.Serialization.Metadata;
+using System.Text.Json;
 using Contoso.Billing;
-using WorkerKit.Abstractions.Commands;
+using WorkerKit.Hosting.Cli;
 using WorkerKit.Testing;
 
 namespace Contoso.Billing.Tests;
@@ -8,33 +8,52 @@ namespace Contoso.Billing.Tests;
 public sealed class SampleCommandTests
 {
     [Fact]
-    public async Task Sample_command_writes_the_id()
+    public async Task Sample_command_writes_the_id_as_text_and_json()
     {
-        var output = new RecordingOutput();
-        var command = new SampleCommand(new SampleHandler(output));
+        await using var tester = CreateTester();
 
-        var code = await command.ExecuteAsync(TestCommandArgs.With(SampleCommand.ItemId, " demo "), CancellationToken.None);
+        var text = await tester.RunCommandAsync("sample", "--id", " demo ");
+        var json = await tester.RunCommandAsync("sample", "--id", " demo ", "--json");
+        var document = json.ReadJson();
 
-        Assert.Equal(0, code);
-        Assert.Equal("demo", Assert.Single(output.Lines));
+        Assert.Equal(ExitCodes.Success, text.ExitCode);
+        Assert.Equal("demo", text.StandardOutput.Trim());
+        Assert.DoesNotContain("\"ok\"", text.StandardOutput, StringComparison.Ordinal);
+
+        Assert.Equal(ExitCodes.Success, json.ExitCode);
+        Assert.True(document.Ok);
+        Assert.Equal(JsonValueKind.Object, document.Data.ValueKind);
+        Assert.Equal("demo", document.Data.GetProperty("id").GetString());
+        Assert.Contains("\"ok\":true", json.StandardOutput, StringComparison.Ordinal);
     }
 
-    private sealed class RecordingOutput : ICommandOutput
+    [Fact]
+    public async Task Blank_id_is_an_error_in_text_and_json()
     {
-        public List<string?> Lines { get; } = [];
+        await using var tester = CreateTester();
 
-        public bool IsJson => false;
+        var text = await tester.RunCommandAsync("sample", "--id", " ");
+        var json = await tester.RunCommandAsync("sample", "--id", " ", "--json");
+        var document = json.ReadJson();
 
-        public void WriteLine(string? value) => Lines.Add(value);
+        Assert.Equal(ExitCodes.Error, text.ExitCode);
+        Assert.Contains("--id is required.", text.StandardError, StringComparison.Ordinal);
+        Assert.True(string.IsNullOrWhiteSpace(text.StandardOutput));
 
-        public void WriteError(string? value) => Lines.Add(value);
+        Assert.Equal(ExitCodes.Error, json.ExitCode);
+        Assert.False(document.Ok);
+        Assert.Equal(CommandErrorCodes.CommandFailed, document.ErrorCode);
+        Assert.Contains("--id is required.", document.ErrorMessage, StringComparison.Ordinal);
+    }
 
-        public void WriteResult<T>(T value, JsonTypeInfo<T> typeInfo, Func<T, string>? text = null)
-        {
-            if (text is not null)
+    private static WorkerAppTester CreateTester()
+    {
+        return WorkerAppTester.Create<SamplePollingWorker>(options => options.EnvPrefix = "CONTOSOBILLING")
+            .ConfigureApp(app =>
             {
-                WriteLine(text(value));
-            }
-        }
+                app.Commands.Add<SampleCommand>();
+                app.ConfigureHost(builder => builder.AddContosoBillingConnector());
+            })
+            .Build();
     }
 }

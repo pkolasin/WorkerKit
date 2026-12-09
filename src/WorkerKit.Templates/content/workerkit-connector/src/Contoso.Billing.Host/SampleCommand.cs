@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Contoso.Billing;
 
 public sealed class SampleHandler(ICommandOutput output)
@@ -11,7 +13,9 @@ public sealed class SampleHandler(ICommandOutput output)
             return Task.FromResult(1);
         }
 
-        output.WriteLine(id.Trim());
+        var result = new SampleResult { Id = id.Trim() };
+        // Text mode writes the id. --json serializes SampleResult into data and does not reflect.
+        output.WriteResult(result, SampleJsonContext.Default.SampleResult, text: static item => item.Id);
         return Task.FromResult(0);
     }
 }
@@ -32,4 +36,20 @@ public sealed class SampleCommand(SampleHandler handler) : IWorkerCommand
     {
         return handler.ExecuteAsync(args.Get(ItemId) ?? "", cancellationToken);
     }
+}
+
+/// <summary>Structured result for <see cref="SampleCommand"/>. JSON mode writes this object as <c>data</c>.</summary>
+public sealed class SampleResult
+{
+    /// <summary>Trimmed item id.</summary>
+    public string Id { get; set; } = "";
+}
+
+/// <summary>Source-generated metadata for <see cref="SampleResult"/>. Serialization does not reflect.</summary>
+[JsonSourceGenerationOptions(
+    GenerationMode = JsonSourceGenerationMode.Serialization,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(SampleResult))]
+public partial class SampleJsonContext : JsonSerializerContext
+{
 }
