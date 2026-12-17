@@ -159,15 +159,25 @@ WorkerKit.Abstractions.Options.InstanceOptions.RequireLock.set -> void
 WorkerKit.Abstractions.Options.InstanceOptions.TempDirectory.get -> string!
 WorkerKit.Abstractions.Options.InstanceOptions.TempDirectory.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions
+WorkerKit.Abstractions.Options.LogFileOptions.DirectorySizeLimitMB.get -> int
+WorkerKit.Abstractions.Options.LogFileOptions.DirectorySizeLimitMB.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.Enabled.get -> bool
 WorkerKit.Abstractions.Options.LogFileOptions.Enabled.set -> void
+WorkerKit.Abstractions.Options.LogFileOptions.FileSizeLimitMB.get -> int
+WorkerKit.Abstractions.Options.LogFileOptions.FileSizeLimitMB.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.FlushIntervalSeconds.get -> int
 WorkerKit.Abstractions.Options.LogFileOptions.FlushIntervalSeconds.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.LogFileOptions() -> void
 WorkerKit.Abstractions.Options.LogFileOptions.Path.get -> string!
 WorkerKit.Abstractions.Options.LogFileOptions.Path.set -> void
+WorkerKit.Abstractions.Options.LogFileOptions.QueueCapacity.get -> int
+WorkerKit.Abstractions.Options.LogFileOptions.QueueCapacity.set -> void
+WorkerKit.Abstractions.Options.LogFileOptions.Redact.get -> bool
+WorkerKit.Abstractions.Options.LogFileOptions.Redact.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.RetainedFileCount.get -> int
 WorkerKit.Abstractions.Options.LogFileOptions.RetainedFileCount.set -> void
+WorkerKit.Abstractions.Options.LogFileOptions.Scope.get -> string!
+WorkerKit.Abstractions.Options.LogFileOptions.Scope.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions
 WorkerKit.Abstractions.Options.QueueWorkerOptions.BatchSize.get -> int
 WorkerKit.Abstractions.Options.QueueWorkerOptions.BatchSize.set -> void

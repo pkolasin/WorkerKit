@@ -189,8 +189,8 @@ public sealed class WorkerAppIdentityTests
         Assert.Equal(application.Name, telemetry.ServiceName);
         Assert.Equal(application.Version, telemetry.ServiceVersion);
         Assert.Equal(TelemetryIdentity.ReadServiceVersion(), telemetry.LibraryVersion);
-        Assert.Equal(telemetry.LibraryVersion, telemetry.ToSerilogAttributes()["workerkit.version"]);
-        Assert.Equal("0.1.1", telemetry.ToSerilogAttributes()["service.version"]);
+        Assert.Equal(telemetry.LibraryVersion, telemetry.ToResourceAttributes()["workerkit.version"]);
+        Assert.Equal("0.1.1", telemetry.ToResourceAttributes()["service.version"]);
     }
 
     private sealed class IdentityProbeInstance : IInstanceContext

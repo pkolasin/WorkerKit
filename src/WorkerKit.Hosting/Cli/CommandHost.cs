@@ -1,4 +1,5 @@
 using WorkerKit.Abstractions.Identity;
+using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
 
 namespace WorkerKit.Hosting.Cli;
@@ -77,8 +78,9 @@ internal static class CommandHost
                 if (telemetryStarted)
                 {
                     TelemetryShutdown.Flush(host.Services);
-                    FlushLogs(host.Services);
                 }
+
+                FlushLogs(host.Services);
             }
         }
     }
@@ -126,11 +128,16 @@ internal static class CommandHost
 
     private static void FlushLogs(IServiceProvider services)
     {
-        // Disposing the Serilog logger flushes the OTLP log sink. Dispose is idempotent, and the
-        // host disposes the same instance again when the service provider shuts down.
-        if (services.GetService<Serilog.ILogger>() is IDisposable logger)
+        foreach (var flusher in services.GetServices<ILogFlusher>())
         {
-            logger.Dispose();
+            try
+            {
+                flusher.Flush();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                Console.Error.WriteLine("WorkerKit log flush failed: " + exception.Message);
+            }
         }
     }
 }

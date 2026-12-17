@@ -29,6 +29,8 @@ internal sealed class CheckConfigReport
 
     public string LogFile { get; set; } = "";
 
+    public string LogWriter { get; set; } = "";
+
     public Dictionary<string, string> Settings { get; set; } = [];
 
     public string TelemetryService { get; set; } = "";

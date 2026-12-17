@@ -2,10 +2,12 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Console;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Cli.Handlers;
 using WorkerKit.Hosting.DependencyInjection;
+using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
 
 using WorkerKit.Abstractions.Instances;
@@ -92,8 +94,7 @@ public static class WorkerHostBuilder
         }
         builder.Services.Configure<HostOptions>(builder.Configuration.GetSection(nameof(HostOptions)));
 
-        // Serilog, then health and the rest of the framework, then connector delegates, then telemetry.
-        builder.AddWorkerSerilog(instance, enableTelemetry, identity);
+        ConfigureConsoleLogging(builder);
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddSingleton<ConsoleCommandOutput>();
         builder.Services.AddSingleton<ICommandOutput>(static services =>
@@ -105,6 +106,8 @@ public static class WorkerHostBuilder
         configureHost?.Invoke(builder);
 
         configure?.Invoke(builder);
+        // After connector callbacks so a logging package can register ILogFileLocation first.
+        builder.AddWorkerFileLogging();
         if (enableTelemetry)
         {
             // After configure so an in-memory OTEL_EXPORTER_OTLP_ENDPOINT is visible.
@@ -168,5 +171,18 @@ public static class WorkerHostBuilder
         var secrets = sources[^1];
         sources.RemoveAt(sources.Count - 1);
         sources.Insert(insertAt, secrets);
+    }
+
+    private static void ConfigureConsoleLogging(IHostApplicationBuilder builder)
+    {
+        if (!ConsoleLogRouting.UseStandardError)
+        {
+            return;
+        }
+
+        // run leaves this unset and the console provider stays on standard output.
+        // Every other command, including mcp serve, keeps standard output free for the command result.
+        builder.Services.Configure<ConsoleLoggerOptions>(options =>
+            options.LogToStandardErrorThreshold = LogLevel.Trace);
     }
 }

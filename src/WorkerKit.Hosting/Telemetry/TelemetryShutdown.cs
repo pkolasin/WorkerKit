@@ -1,3 +1,4 @@
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -23,6 +24,7 @@ public static class TelemetryShutdown
         ArgumentNullException.ThrowIfNull(services);
         _ = services.GetService<TracerProvider>();
         _ = services.GetService<MeterProvider>();
+        _ = services.GetService<LoggerProvider>();
     }
 
     /// <summary>
@@ -36,5 +38,6 @@ public static class TelemetryShutdown
         ArgumentNullException.ThrowIfNull(services);
         services.GetService<TracerProvider>()?.ForceFlush(FlushTimeoutMilliseconds);
         services.GetService<MeterProvider>()?.ForceFlush(FlushTimeoutMilliseconds);
+        services.GetService<LoggerProvider>()?.ForceFlush(FlushTimeoutMilliseconds);
     }
 }
