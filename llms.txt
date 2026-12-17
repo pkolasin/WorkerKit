@@ -26,7 +26,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 ## Packages
 
 - [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md): queues, identity, options, and reflection-free command contracts
-- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, Serilog, and OpenTelemetry
+- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, file logging, and OpenTelemetry
 - [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools for agent-visible commands
 - [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
 - [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): SQL Server and PostgreSQL dialects, leased queues, bulk copy, and schema migrations

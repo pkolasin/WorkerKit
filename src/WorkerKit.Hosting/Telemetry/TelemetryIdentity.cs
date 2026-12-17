@@ -4,7 +4,7 @@ using WorkerKit.Abstractions.Instances;
 namespace WorkerKit.Hosting.Telemetry;
 
 /// <summary>
-/// Resource identity shared by traces, metrics, and the Serilog OTLP sink.
+/// Resource identity shared by traces, metrics, and logs.
 /// <see cref="InstanceName"/> is <c>service.instance.id</c>. The machine name stays in <c>host.name</c>.
 /// </summary>
 /// <param name="ServiceName">Resource attribute <c>service.name</c>. <see cref="OtelServiceNameKey"/> wins, then <c>service.name</c> from <see cref="OtelResourceAttributesKey"/>, then <see cref="ServiceNameKey"/>, then the application name.</param>
@@ -109,12 +109,12 @@ public sealed record TelemetryIdentity(
         WorkerAppIdentity.ReadInformationalVersion(typeof(TelemetryIdentity).Assembly);
 
     /// <summary>
-    /// Copies this identity into Serilog resource attributes:
+    /// Copies this identity into resource attributes:
     /// <c>service.name</c>, <c>service.version</c>, <c>workerkit.version</c>, <c>service.instance.id</c>, <c>host.name</c>, <c>deployment.environment.name</c>,
     /// and <see cref="AdditionalResourceAttributes"/>.
     /// </summary>
     /// <returns>A new dictionary that compares keys ordinally. <c>workerkit.version</c> is <see cref="LibraryVersion"/>. WorkerKit keys are not replaced.</returns>
-    public Dictionary<string, object> ToSerilogAttributes()
+    public Dictionary<string, object> ToResourceAttributes()
     {
         var attributes = new Dictionary<string, object>(StringComparer.Ordinal)
         {

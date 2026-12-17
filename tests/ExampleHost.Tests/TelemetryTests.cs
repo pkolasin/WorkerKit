@@ -38,7 +38,7 @@ public sealed class TelemetryTests
         Assert.Equal("ares", identity.InstanceName);
         Assert.Equal(Environment.MachineName, identity.HostName);
         Assert.Equal("Production", identity.EnvironmentName);
-        var attributes = identity.ToSerilogAttributes();
+        var attributes = identity.ToResourceAttributes();
         Assert.Equal("RegistryWorker", attributes["service.name"]);
         Assert.Equal("0.1.1", attributes["service.version"]);
         Assert.Equal("0.1.1", attributes["workerkit.version"]);
@@ -63,7 +63,7 @@ public sealed class TelemetryTests
         Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.instance.id"));
         Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.version"));
         Assert.Equal("billing", identity.AdditionalResourceAttributes["team"]);
-        var attributes = identity.ToSerilogAttributes();
+        var attributes = identity.ToResourceAttributes();
         Assert.Equal("FromAttributes", attributes["service.name"]);
         Assert.Equal("ares", attributes["service.instance.id"]);
         Assert.Equal("billing", attributes["team"]);

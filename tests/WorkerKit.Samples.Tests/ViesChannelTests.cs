@@ -17,7 +17,13 @@ public sealed class ViesChannelTests
         {
             ShouldListenTo = source => source.Name is WorkerTelemetry.SourceName or ViesTelemetry.SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => stopped.Add((activity.DisplayName, activity.Status, activity.ParentSpanId)),
+            ActivityStopped = activity =>
+            {
+                lock (stopped)
+                {
+                    stopped.Add((activity.DisplayName, activity.Status, activity.ParentSpanId));
+                }
+            },
         };
         ActivitySource.AddActivityListener(listener);
         using var metrics = new DurationBag();
@@ -30,7 +36,13 @@ public sealed class ViesChannelTests
 
         await Assert.ThrowsAnyAsync<Exception>(() => client.CheckAsync("DE", "123456789", CancellationToken.None));
 
-        var soap = Assert.Single(stopped, activity => activity.Name == ViesTelemetry.CheckVatSpanName);
+        (string Name, ActivityStatusCode Status, ActivitySpanId Parent)[] snapshot;
+        lock (stopped)
+        {
+            snapshot = stopped.ToArray();
+        }
+
+        var soap = Assert.Single(snapshot, activity => activity.Name == ViesTelemetry.CheckVatSpanName);
         Assert.Equal(ActivityStatusCode.Error, soap.Status);
         Assert.Equal(parent.SpanId, soap.Parent);
         Assert.Contains(

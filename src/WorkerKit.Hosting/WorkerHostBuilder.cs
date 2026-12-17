@@ -2,10 +2,12 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Console;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Cli.Handlers;
 using WorkerKit.Hosting.DependencyInjection;
+using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
 
 using WorkerKit.Abstractions.Instances;
@@ -92,8 +94,7 @@ public static class WorkerHostBuilder
         }
         builder.Services.Configure<HostOptions>(builder.Configuration.GetSection(nameof(HostOptions)));
 
-        // Serilog, then health and the rest of the framework, then connector delegates, then telemetry.
-        builder.AddWorkerSerilog(instance, enableTelemetry, identity);
+        ConfigureConsoleLogging(builder);
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddSingleton<ConsoleCommandOutput>();
         builder.Services.AddSingleton<ICommandOutput>(static services =>
@@ -105,6 +106,8 @@ public static class WorkerHostBuilder
         configureHost?.Invoke(builder);
 
         configure?.Invoke(builder);
+        // After connector callbacks so a logging package can register ILogFileLocation first.
+        builder.AddWorkerFileLogging();
         if (enableTelemetry)
         {
             // After configure so an in-memory OTEL_EXPORTER_OTLP_ENDPOINT is visible.
@@ -130,10 +133,19 @@ public static class WorkerHostBuilder
             }
         }
 
-        var fileProvider = new PhysicalFileProvider(instanceDirectory);
+        var fileProvider = new PhysicalFileProvider(instanceDirectory)
+        {
+            // Configuration does not dispose a file provider it did not create. A FileSystemWatcher
+            // would keep an inotify instance until garbage collection. Polling has no watcher.
+            UsePollingFileWatcher = true,
+            UseActivePolling = true,
+        };
+        builder.Services.AddSingleton(fileProvider);
+        builder.Services.AddHostedService<InstanceFileProviderShutdown>();
         var environmentName = builder.Environment.EnvironmentName;
-        builder.Configuration.AddJsonFile(fileProvider, "appsettings.json", optional: true, reloadOnChange: true);
-        builder.Configuration.AddJsonFile(fileProvider, $"appsettings.{environmentName}.json", optional: true, reloadOnChange: true);
+        var reload = ReloadConfigurationOnChange(builder.Configuration);
+        builder.Configuration.AddJsonFile(fileProvider, "appsettings.json", optional: true, reloadOnChange: reload);
+        builder.Configuration.AddJsonFile(fileProvider, $"appsettings.{environmentName}.json", optional: true, reloadOnChange: reload);
 
         var environmentSource = sources[^1];
         var instanceSource = sources[^2];
@@ -159,7 +171,10 @@ public static class WorkerHostBuilder
             }
         }
 
-        builder.Configuration.AddUserSecrets(applicationAssembly, optional: true, reloadOnChange: true);
+        builder.Configuration.AddUserSecrets(
+            applicationAssembly,
+            optional: true,
+            reloadOnChange: ReloadConfigurationOnChange(builder.Configuration));
         if (insertAt >= sources.Count - 1)
         {
             return;
@@ -168,5 +183,39 @@ public static class WorkerHostBuilder
         var secrets = sources[^1];
         sources.RemoveAt(sources.Count - 1);
         sources.Insert(insertAt, secrets);
+    }
+
+    private sealed class InstanceFileProviderShutdown : IHostedService, IDisposable
+    {
+        private readonly PhysicalFileProvider _provider;
+
+        public InstanceFileProviderShutdown(PhysicalFileProvider provider)
+        {
+            _provider = provider;
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public void Dispose() => _provider.Dispose();
+    }
+
+    private static bool ReloadConfigurationOnChange(IConfiguration configuration)
+    {
+        return configuration.GetValue("hostBuilder:reloadConfigOnChange", true);
+    }
+
+    private static void ConfigureConsoleLogging(IHostApplicationBuilder builder)
+    {
+        if (!ConsoleLogRouting.UseStandardError)
+        {
+            return;
+        }
+
+        // run leaves this unset and the console provider stays on standard output.
+        // Every other command, including mcp serve, keeps standard output free for the command result.
+        builder.Services.Configure<ConsoleLoggerOptions>(options =>
+            options.LogToStandardErrorThreshold = LogLevel.Trace);
     }
 }

@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting.Health;
+using WorkerKit.Hosting.Logging;
 
 using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Workers;
@@ -27,7 +29,7 @@ public static class WorkerDefaultsExtensions
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="instance"/> is null.</exception>
     /// <remarks>
     /// Replaces <see cref="IWorkerIterationObserver"/> with <see cref="TelemetryWorkerIterationObserver"/>.
-    /// The OTLP exporter is attached to traces and metrics. The logging exporter is not added; logs stay on the Serilog sink.
+    /// The OTLP exporter is attached to traces, metrics, and logs when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set.
     /// Names from <see cref="TelemetrySourceRegistry"/> are subscribed when that registry is already in the service collection.
     /// </remarks>
     public static IHostApplicationBuilder AddWorkerDefaults(
@@ -57,9 +59,7 @@ public static class WorkerDefaultsExtensions
         builder.Services.Replace(ServiceDescriptor.Singleton<IWorkerIterationObserver, TelemetryWorkerIterationObserver>());
         builder.Services.AddSingleton<IHealthCheckPublisher, MetricsHealthCheckPublisher>();
 
-        // UseOtlpExporter() in 1.20 also turns on the Microsoft.Extensions.Logging exporter.
-        // Logs stay on the Serilog OTLP sink, so the protocol exporter is attached to traces and metrics only.
-        builder.Services.AddOpenTelemetry()
+        var otel = builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource
                 .AddService(
                     identity.ServiceName,
@@ -70,6 +70,7 @@ public static class WorkerDefaultsExtensions
                 [
                     new KeyValuePair<string, object>("host.name", identity.HostName),
                     new KeyValuePair<string, object>("deployment.environment.name", identity.EnvironmentName),
+                    new KeyValuePair<string, object>("workerkit.version", identity.LibraryVersion),
                 ])
                 .AddAttributes(identity.AdditionalResourceAttributes.Select(
                     pair => new KeyValuePair<string, object>(pair.Key, pair.Value))))
@@ -103,6 +104,19 @@ public static class WorkerDefaultsExtensions
                     metrics.AddOtlpExporter();
                 }
             });
+
+        var logSettings = OtlpLogExportSettings.FromConfiguration(builder.Configuration);
+        if (logSettings is not null)
+        {
+            otel.WithLogging(
+                logging => logging.AddOtlpExporter(options => OtlpLogExporterConfiguration.Apply(options, logSettings)),
+                options =>
+                {
+                    options.IncludeFormattedMessage = true;
+                    options.IncludeScopes = true;
+                });
+            builder.Services.AddSingleton<ILogFlusher, OpenTelemetryLogFlusher>();
+        }
 
         return builder;
     }

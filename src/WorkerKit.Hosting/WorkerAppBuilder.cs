@@ -36,7 +36,8 @@ public sealed class WorkerAppBuilder
 
     /// <summary>
     /// Adds a host callback. Callbacks run in registration order, after instance, service integration,
-    /// Serilog, and health, and before telemetry. The builder passed in exposes <see cref="IInstanceContext"/>
+    /// and health, and before file logging and telemetry. A callback can register <see cref="WorkerKit.Hosting.Logging.ILogFileLocation"/>
+    /// to replace the built-in file provider. The builder passed in exposes <see cref="IInstanceContext"/>
     /// through <see cref="WorkerApplicationBuilderExtensions.GetInstance"/>.
     /// </summary>
     /// <param name="configure">Callback invoked when a command builds the host.</param>

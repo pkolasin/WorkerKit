@@ -4,8 +4,8 @@
     <TargetFramework></TargetFramework>
     <IsPackable>true</IsPackable>
     <RootNamespace>WorkerKit.Hosting</RootNamespace>
-    <Description>Generic host, CLI, health checks, Serilog, OpenTelemetry, and worker execution for WorkerKit.</Description>
-    <PackageDescription>Generic host, CLI, health checks, Serilog, OpenTelemetry, and worker execution for WorkerKit.</PackageDescription>
+    <Description>Generic host, CLI, health checks, file logging, OpenTelemetry, and worker execution for WorkerKit.</Description>
+    <PackageDescription>Generic host, CLI, health checks, file logging, OpenTelemetry, and worker execution for WorkerKit.</PackageDescription>
     <PackageTags>workerkit;worker;hosting</PackageTags>
     <!-- Deploy scripts are content copied at publish. They are not NuGet tools/install.ps1 scripts. -->
     <NoWarn>$(NoWarn);NU5110;NU5111</NoWarn>
@@ -29,12 +29,6 @@
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
-    <PackageReference Include="Serilog.Extensions.Hosting" />
-    <PackageReference Include="Serilog.Formatting.Compact" />
-    <PackageReference Include="Serilog.Settings.Configuration" />
-    <PackageReference Include="Serilog.Sinks.Console" />
-    <PackageReference Include="Serilog.Sinks.File" />
-    <PackageReference Include="Serilog.Sinks.OpenTelemetry" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 </Project>

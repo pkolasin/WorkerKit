@@ -40,12 +40,12 @@ public sealed class McpResourceTests
         session.Tester.Services.GetRequiredService<IRedactor>().MarkKey("Custom:Pin");
         await WriteHealth(session, "Healthy");
         var logs = session.Tester.Services.GetRequiredService<IInstanceContext>().LogDirectory;
-        var older = Path.Combine(logs, "worker-old.json");
-        var newer = Path.Combine(logs, "worker-new.json");
+        var older = Path.Combine(logs, "worker-20261216.json");
+        var newer = Path.Combine(logs, "worker-20261217.json");
         await File.WriteAllTextAsync(older, "old line\n");
         await File.WriteAllLinesAsync(newer, ["first", "password " + secret, "last"]);
         File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-2));
-        File.SetLastWriteTimeUtc(newer, DateTime.UtcNow);
+        File.SetLastWriteTimeUtc(newer, DateTime.UtcNow.AddHours(1));
 
         var listed = await session.Client.ListResourcesAsync();
         Assert.Equal(
@@ -158,7 +158,7 @@ public sealed class McpResourceTests
     private static void WriteLines(ResourceSession session, string[] lines)
     {
         var logs = session.Tester.Services.GetRequiredService<IInstanceContext>().LogDirectory;
-        File.WriteAllLines(Path.Combine(logs, "worker.json"), lines);
+        File.WriteAllLines(Path.Combine(logs, "worker-20261217.json"), lines);
     }
 
     private static async Task<string> Text(ResourceSession session, string uri)

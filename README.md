@@ -2,13 +2,13 @@
 
 Repository: https://github.com/pkolasin/WorkerKit. Agent index: [llms.txt](llms.txt). Contributor rules: [AGENTS.md](AGENTS.md).
 
-Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging (Serilog), `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, and an outbound MQTT and SMS queue. Copy the host with `dotnet new`, then replace those samples.
+Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging, `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, and an outbound MQTT and SMS queue. Copy the host with `dotnet new`, then replace those samples.
 
 ## Layout
 
 ```
 src/WorkerKit.Abstractions   contracts (queues, identity, options). Packs as WorkerKit.Abstractions.
-src/WorkerKit.Hosting        host, CLI, health, Serilog, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
+src/WorkerKit.Hosting        host, CLI, health, file logging, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
 src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
 src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
 src/WorkerKit.Sql            SQL Server and PostgreSQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
@@ -88,7 +88,7 @@ The same build calls `AddWindowsService` and `AddSystemd`. Each integration turn
 
 ### Console
 
-`dotnet run --project src/ExampleHost` uses `Properties/launchSettings.json`, which sets `DOTNET_ENVIRONMENT=Development`. The Open-Meteo worker logs a heartbeat and does not call the network unless both `OpenMeteo:Latitude` and `OpenMeteo:Longitude` are set. The VIES and outbound queues stay off until their `Enabled` flags are true. With no instance selected, the instance name is `default` and its directory is the built assembly's directory, so Serilog writes `bin/Debug/net10.0/logs/worker-YYYYMMDD.json`.
+`dotnet run --project src/ExampleHost` uses `Properties/launchSettings.json`, which sets `DOTNET_ENVIRONMENT=Development`. The Open-Meteo worker logs a heartbeat and does not call the network unless both `OpenMeteo:Latitude` and `OpenMeteo:Longitude` are set. The VIES and outbound queues stay off until their `Enabled` flags are true. With no instance selected, the instance name is `default` and its directory is the built assembly's directory, so the file logger writes `bin/Debug/net10.0/logs/worker-YYYYMMDD.json`.
 
 ### Docker
 
@@ -156,9 +156,9 @@ The instance name is `--instance` or `WORKERKITEXAMPLE_INSTANCE`, otherwise the 
 
 ## Logging
 
-Serilog is configured in the host and bridged to `ILogger<T>`. Application projects do not reference Serilog.
+Application code logs through `ILogger<T>`. The host adds the console provider, the OpenTelemetry log exporter, and the built-in rolling file provider. Levels come from `Logging:LogLevel`. `run` writes the console provider to standard output. Every other command writes it to standard error.
 
-Serilog is the file logger because the sinks, levels, and templates live in `appsettings.json`, rolling files are built in, and compact JSON keeps the properties that structured logging already captured. Console output is the Serilog console sink from configuration. The rolling JSON file is attached in code from `LogFile:Path` so a relative path is rooted at the instance directory rather than at the content root or the working directory. Each event has an `Instance` property (and the console template prints it). Levels come from `Serilog:MinimumLevel`, including `Override` entries. When `run` has `OTEL_EXPORTER_OTLP_ENDPOINT` set, the same pipeline also writes an OTLP log sink. The sink copies `TraceId` and `SpanId` from the current activity and uses the same resource attributes as traces and metrics.
+The file provider is on when `LogFile:Enabled` is true (the default). `LogFile:Path` defaults to `logs/worker-.json`. A relative path is rooted at the instance directory, not the content root or the working directory, so a Windows service does not write under System32. The file is `worker-YYYYMMDD.json`, one compact JSON line per event, with `Application` and `Instance` on every line. `LogFile:Scope` `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. `check-config` prints the active writer (`built-in` or `none`). When `run` or another telemetry command has `OTEL_EXPORTER_OTLP_ENDPOINT` set, logs are also exported with the same resource attributes as traces and metrics. A `Serilog` configuration section is ignored.
 
 ## Application builder
 
@@ -177,7 +177,7 @@ app.ConfigureHost(builder => builder.AddContosoConnector());
 return await app.RunAsync();
 ```
 
-This repository's `Program.cs` is the same shape and calls `AddExampleConnector`. `ConfigureHost` callbacks run in registration order after the instance, Windows/systemd integration, Serilog, and health checks, and before telemetry. `builder.GetInstance()` returns the `IInstanceContext`, including from a test that uses `WorkerHostBuilder`. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `help` and `version` do not build a host. `check-config` accepts `--telemetry` and ignores it.
+This repository's `Program.cs` is the same shape and calls `AddExampleConnector`. `ConfigureHost` callbacks run in registration order after the instance, Windows/systemd integration, and health checks, and before file logging and telemetry. A callback can register `ILogFileLocation` to replace the built-in file provider. `builder.GetInstance()` returns the `IInstanceContext`, including from a test that uses `WorkerHostBuilder`. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `help` and `version` do not build a host. `check-config` accepts `--telemetry` and ignores it.
 
 `services.AddValidatedOptions<T>(section)` binds and validates an options section. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed HTTP client with the standard resilience handler. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. Telemetry subscribes to that name, and exports it when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
@@ -432,7 +432,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 ## Design decisions
 
 - **One executable, four hosts.** `AddWindowsService` and `AddSystemd` are the current generic-host equivalents of `UseWindowsService` / `UseSystemd`. They no-op when the process is a console app or a container.
-- **Serilog only at the host boundary.** Core and Infrastructure log through `ILogger<T>`.
+- **Logging through `ILogger<T>`.** The host owns the console provider, the file provider, and OpenTelemetry log export. Application projects do not reference a logging framework.
 - **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
@@ -440,7 +440,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 - **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Dapper` means the connector registered `IDbConnectionFactory`. `SqlServer` and `PostgreSQL` mean `AddWorkerKitSql` registered the dialect, and the provider is read when that dialect is resolved.
 - **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
 - **The queue in the skeleton is an abstraction plus an in-memory example.** `IWorkQueue<T>` lives in Core. `InMemoryWorkQueue<T>` is not durable. A RabbitMQ, Azure Service Bus, or SQL implementation belongs in its own project and is registered as `IWorkQueue<T>`.
-- **OpenTelemetry exports only OTLP, and only from `run`.** With no `OTEL_EXPORTER_OTLP_ENDPOINT`, the process still records traces and metrics and does not send them. Logs stay on Serilog, with an OTLP sink added beside the file and console sinks.
+- **OpenTelemetry exports only OTLP, and only when telemetry is on.** `run`, `mcp serve`, and a connector command that opts in record traces, metrics, and logs. With no `OTEL_EXPORTER_OTLP_ENDPOINT`, the process still records traces and metrics and does not send them. Log export uses the same gate.
 
 ## Review these choices
 
