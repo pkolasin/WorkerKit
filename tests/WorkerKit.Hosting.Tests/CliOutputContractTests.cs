@@ -174,6 +174,15 @@ public sealed class CommandJsonTests
         Assert.DoesNotContain("live-key-value", json.StandardOutput, StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(document.Data.GetProperty("telemetryService").GetString()));
 
+        await using var named = WorkerAppTester.Create<CommandJsonTests>()
+            .UseSetting("OTEL_SERVICE_NAME", " ")
+            .UseSetting("OTEL_RESOURCE_ATTRIBUTES", "service.name=FromAttributes")
+            .UseSetting("Telemetry:ServiceName", "FromFile")
+            .Build();
+        var namedJson = await named.RunCommandAsync("check-config", "--json");
+        Assert.Equal(ExitCodes.Success, namedJson.ExitCode);
+        Assert.Equal("FromAttributes", namedJson.ReadJson().Data.GetProperty("telemetryService").GetString());
+
         await using var invalid = WorkerAppTester.Create<CommandJsonTests>()
             .UseSetting("Health:PublisherPeriodSeconds", "0")
             .Build();
