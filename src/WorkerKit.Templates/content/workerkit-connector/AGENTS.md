@@ -76,7 +76,7 @@ Commands and the host share one configuration stack and one DI container. The co
 
 `app.Commands.AddMcp()` adds `mcp serve`. That command runs a stdio MCP server for commands that called `ForAgents`. The default ceiling is `ReadOnly`. Set `Mcp:AllowedRisk` to `Mutating` or `Destructive` to raise it, or pass the ceiling in the callback. A destructive tool also requires `confirm: true`. `IsSensitive` parameters are not tool inputs. `mcp serve` ignores `--json`: standard output is the protocol, and logs stay on standard error. It records telemetry on every run. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
-Resources are opt-in on that callback. `mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail()` lists `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`. The health resource reads `health.json`. A missing or stale file is status `Unknown`. Config and log text are redacted. The log resource is omitted when `LogFile:Enabled` is false. `Mcp:LogTailLines` defaults to 200 and is capped at 1000.
+Resources are opt-in on that callback. `mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail()` lists `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`. The health resource reads `health.json`. A missing or stale file is status `Unknown`. Config and log text are redacted. The log resource is omitted when file logging is off (`LogFile:Enabled` false, or no `ILogFileLocation`). `Mcp:LogTailLines` defaults to 200 and is capped at 1000.
 
 ```bash
 dotnet run --project src/Contoso.Billing.Host -- mcp serve

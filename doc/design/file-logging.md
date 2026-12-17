@@ -46,6 +46,10 @@ Retention counts files that match the provider's own pattern, including `_001` p
 
 `PublicAPI.Shipped.txt` stays empty. Removed unshipped members are deleted from `PublicAPI.Unshipped.txt`: `AddWorkerSerilog`, `TelemetryExportSuppression`, and `ToSerilogAttributes`. New public members are `ILogFlusher`, `ILogFileLocation`, `AddWorkerFileLogging`, `ToResourceAttributes`, and the new `LogFileOptions` properties.
 
+## Implementation notes
+
+The file lines include `@mt` as well as `@m`. The previous rendered formatter wrote `@m` and `@i` and left the template out. `@m` is the Microsoft.Extensions.Logging rendered message, so a string argument is not wrapped in extra quotes. The queue uses `BoundedChannelFullMode.Wait` with `TryWrite`, which drops the new line and returns false. `DropWrite` drops the line and returns true, so the drop could not be counted. On macOS, `FileStream.Lock` is unsupported, so the lock file is opened with `FileShare.None` there. Windows and Linux take a byte-range lock for the duration of one batch.
+
 ## Out of this change
 
 No `WorkerKit.Logging.Serilog` package. No workflow edit: Serilog is a package reference, not a workflow step. The package references and central versions go away with the host. Broader README, template, and sample rewrites wait for step 5c. This change updates only the sentences that would otherwise describe Serilog as the current file logger.
