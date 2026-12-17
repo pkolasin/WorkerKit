@@ -48,7 +48,7 @@ Retention counts files that match the provider's own pattern, including `_001` p
 
 ## Implementation notes
 
-The file lines include `@mt` as well as `@m`. The previous rendered formatter wrote `@m` and `@i` and left the template out. `@m` is the Microsoft.Extensions.Logging rendered message, so a string argument is not wrapped in extra quotes. The queue uses `BoundedChannelFullMode.Wait` with `TryWrite`, which drops the new line and returns false. `DropWrite` drops the line and returns true, so the drop could not be counted. On macOS, `FileStream.Lock` is unsupported, so the lock file is opened with `FileShare.None` there. Windows and Linux take a byte-range lock for the duration of one batch.
+The instance directory's file provider is disposed with the host. A test process sets `DOTNET_hostBuilder__reloadConfigOnChange` to false so a host per test does not hold an inotify instance. The file lines include `@mt` as well as `@m`. The previous rendered formatter wrote `@m` and `@i` and left the template out. `@m` is the Microsoft.Extensions.Logging rendered message, so a string argument is not wrapped in extra quotes. The queue uses `BoundedChannelFullMode.Wait` with `TryWrite`, which drops the new line and returns false. `DropWrite` drops the line and returns true, so the drop could not be counted. On macOS, `FileStream.Lock` is unsupported, so the lock file is opened with `FileShare.None` there. Windows and Linux take a byte-range lock for the duration of one batch.
 
 ## Decisions
 

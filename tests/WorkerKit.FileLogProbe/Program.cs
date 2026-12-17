@@ -30,7 +30,7 @@ var root = args[0];
 var count = int.Parse(args[1]);
 var prefix = args[2];
 using var host = WorkerHostBuilder.Create(
-    ["--LogFile:QueueCapacity", "100000"],
+    ["--LogFile:QueueCapacity", "100000", "--hostBuilder:reloadConfigOnChange", "false"],
     contentRoot: root,
     environmentName: "Production",
     operatingSystemIntegration: false).Build();
