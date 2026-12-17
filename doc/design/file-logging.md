@@ -30,7 +30,7 @@ public interface ILogFileLocation
 
 `Writer` is `built-in` for this provider and `none` is what `check-config` prints when file logging is off. Step 5b registers its own `ILogFileLocation` (with its own `Writer` value) from the connector `ConfigureHost` callback. `WorkerHostBuilder` calls `AddWorkerFileLogging` after those callbacks and skips the built-in provider when an `ILogFileLocation` is already registered.
 
-`workerkit://logs/tail` is listed when `ILogFileLocation.IsEnabled` is true. It reads the newest file in `Directory` whose name matches `FilePattern`. `Scope=Run` does not write from `mcp serve`, and the tail still reads files that `run` wrote. `LogFile:Enabled=false` leaves `IsEnabled` false and omits the resource.
+`workerkit://logs/tail` is listed when `ILogFileLocation.IsEnabled` is true. It reads the newest file in `Directory` whose name matches `FilePattern`. `Scope=Run` does not write from `mcp serve`, and the tail still reads files that `run` wrote. `LogFile:Enabled=false` leaves `IsEnabled` false and omits the resource. `Scope=Run` follows `ConsoleLogRouting` for now: a command that sends console logs to standard error does not write the file.
 
 ## Built-in provider
 
@@ -49,6 +49,14 @@ Retention counts files that match the provider's own pattern, including `_001` p
 ## Implementation notes
 
 The file lines include `@mt` as well as `@m`. The previous rendered formatter wrote `@m` and `@i` and left the template out. `@m` is the Microsoft.Extensions.Logging rendered message, so a string argument is not wrapped in extra quotes. The queue uses `BoundedChannelFullMode.Wait` with `TryWrite`, which drops the new line and returns false. `DropWrite` drops the line and returns true, so the drop could not be counted. On macOS, `FileStream.Lock` is unsupported, so the lock file is opened with `FileShare.None` there. Windows and Linux take a byte-range lock for the duration of one batch.
+
+## Decisions
+
+Recorded from the owner on Dec 17, 2026.
+
+1. In step 5b, Serilog replaces only the console and file writers. OpenTelemetry log export stays owned by the host, so `service.name` precedence lives in one place.
+2. `ConsoleLogRouting` remains the signal for `LogFile:Scope=Run` for now. An explicit flag will be added when an in-process host variant (ASP.NET Core) arrives.
+3. Keep one drop warning per gap. It shows when loss happened.
 
 ## Out of this change
 
