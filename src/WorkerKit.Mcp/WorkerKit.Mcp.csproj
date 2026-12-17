@@ -11,4 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
 </Project>

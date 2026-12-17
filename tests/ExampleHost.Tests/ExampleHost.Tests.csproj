@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ExampleHost\ExampleHost.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Testing\WorkerKit.Testing.csproj" />
   </ItemGroup>

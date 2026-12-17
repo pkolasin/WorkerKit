@@ -60,11 +60,17 @@ public sealed class WorkerCommands
     }
 
     /// <summary>
-    /// Records a host callback. It runs only when a command builds the host, after framework services.
-    /// <see cref="WorkerAppBuilder.ConfigureHost"/> is the public entry point.
+    /// Records a host callback. It runs only when a command builds the host, after framework services
+    /// and in registration order. <see cref="WorkerAppBuilder.ConfigureHost"/> calls this method.
+    /// A package that adds a command uses it to register the services that command needs.
     /// </summary>
-    internal WorkerCommands ConfigureHost(Action<IHostApplicationBuilder> configure)
+    /// <param name="configure">Callback invoked when a command builds the host.</param>
+    /// <returns>This catalog.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The command tree has already been built.</exception>
+    public WorkerCommands ConfigureHost(Action<IHostApplicationBuilder> configure)
     {
+        ArgumentNullException.ThrowIfNull(configure);
         EnsureOpen();
         _plan.Add(configure);
         return this;

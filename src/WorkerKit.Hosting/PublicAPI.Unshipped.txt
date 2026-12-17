@@ -284,6 +284,7 @@ WorkerKit.Hosting.WorkerCommands
 WorkerKit.Hosting.WorkerCommands.Add<TCommand>() -> WorkerKit.Hosting.WorkerCommands!
 WorkerKit.Hosting.WorkerCommands.Catalog.get -> WorkerKit.Hosting.WorkerCommandCatalog!
 WorkerKit.Hosting.WorkerCommands.AddGroup(string! name, string! description, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommands!
+WorkerKit.Hosting.WorkerCommands.ConfigureHost(System.Action<Microsoft.Extensions.Hosting.IHostApplicationBuilder!>! configure) -> WorkerKit.Hosting.WorkerCommands!
 WorkerKit.Hosting.WorkerCommands.Build() -> System.CommandLine.RootCommand!
 WorkerKit.Hosting.WorkerCommands.Parse(string![]! args) -> System.CommandLine.ParseResult!
 WorkerKit.Hosting.WorkerHostBuilder

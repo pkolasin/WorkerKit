@@ -9,6 +9,7 @@ Generic host for data connectors and processing workers. One program runs as a c
 ```
 src/WorkerKit.Abstractions   contracts (queues, identity, options). Packs as WorkerKit.Abstractions.
 src/WorkerKit.Hosting        host, CLI, health, Serilog, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
+src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
 src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
 src/WorkerKit.Sql            SQL Server and PostgreSQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
 src/WorkerKit.Testing        in-process host, one-iteration workers, and CLI capture for tests. Packs as WorkerKit.Testing.
@@ -40,11 +41,11 @@ Library namespaces match the folder under `WorkerKit.*`. The host root namespace
 
 ## Packages and versions
 
-The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed.
+The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed.
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
-A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. The first release tag is `v0.1.0-preview.1`, which packs `0.1.0-preview.1` and publishes the packages named in that workflow, and their symbol packages, to nuget.org. CI and release both pack Abstractions, Hosting, Soap, Sql, Testing, and Templates.
+A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. The first release tag is `v0.1.0-preview.1`, which packs `0.1.0-preview.1` and publishes the packages named in that workflow, and their symbol packages, to nuget.org. CI and release both pack Abstractions, Hosting, Soap, Sql, Testing, and Templates. `WorkerKit.Mcp` is publishable and needs the same `dotnet pack` line in those workflows before a release includes it.
 
 ## Create a connector
 
@@ -243,6 +244,33 @@ public sealed class LookupCommand(IMyClient client) : IWorkerCommand
 dotnet run --project src/ExampleHost -- check-vat --country-code DE --vat-number 123456789
 ```
 
+## MCP
+
+`WorkerKit.Mcp` exposes commands that called `ForAgents` as MCP tools over stdio. Hosting does not reference it. The example host opts in with `AddMcp()`, which adds `mcp serve`. The default ceiling is `ReadOnly`, so `version` and `check-config` are tools and `check-vat` is not, because that sample does not call `ForAgents`. `Mcp:AllowedRisk` overrides the callback when the key is present. Mutating and destructive tools stay hidden until the ceiling allows them. A destructive call also requires `confirm: true`. When the command has `--dry-run`, the tool exposes it as `dry_run`. `IsSensitive` parameters are not tool inputs. `run` and `help` are never tools.
+
+`mcp serve` keeps the host running. Each tool call uses its own scope and `CommandOutputScope`. The result text and the structured content are the same JSON envelope as `--json`. Failures set `isError` and include `error.code` and `error.message`. `IRedactor` is applied to that JSON and to exception text. The log line records the tool name, risk, outcome, and duration, and does not record argument values. The command always records telemetry. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `--json` is ignored. Logs stay on standard error, and protocol messages are the only bytes on standard output.
+
+Tool names follow the MCP guidance that allows letters, digits, `_`, `-`, and `.`. `check-vat` stays `check-vat`. A grouped path is joined with `_` because a tool name cannot contain a space. [doc/mcp-tools.json](doc/mcp-tools.json) is the example host's tool list.
+
+```bash
+dotnet run --project src/ExampleHost -- mcp serve
+```
+
+A client launches that process. Over SSH, the client launches `ssh` and the remote command is the published executable plus `mcp serve`:
+
+```json
+{
+  "mcpServers": {
+    "workerkit": {
+      "command": "ssh",
+      "args": ["user@host", "/opt/workerkit/ExampleHost", "mcp", "serve"]
+    }
+  }
+}
+```
+
+Locally, `command` is `dotnet` and `args` are `["run", "--project", "src/ExampleHost", "--", "mcp", "serve"]`. Resources and Streamable HTTP are not part of this package. `McpToolCatalog` is the list a later transport can host.
+
 ## Add a REST client
 
 1. Add an interface and options that extend `HttpClientEndpointOptions` in the connector (framework options live in `WorkerKit.Abstractions`).
@@ -373,7 +401,7 @@ The UI is at <http://localhost:18888>. Instances are distinguished by `service.i
 dotnet test
 ```
 
-The suite covers options validation (including the shipped JSON and a command-line override), `check-config`, the version and `check-vat` commands, the Open-Meteo typed client through `IHttpClientFactory` with a stub `HttpMessageHandler`, VIES number normalization and a failed SOAP span, the VIES and outbound queues, MQTT SAS and topic building, the dry-run and Twilio SMS senders, heartbeat staleness, the `/live` and `/ready` status codes and JSON, OpenTelemetry (iteration spans and metrics, health gauge, OTLP enabled only for `run` when an endpoint is set, HttpClient spans), the in-memory queue (claim, partition lease, retry, dead-letter, shutdown, and the queue item span), SQL dialects, and the daily window. Sample tests live in `tests/WorkerKit.Samples.Tests` and use `WorkerKit.Testing`. They do not call VIES, Open-Meteo, Mosquitto, Azure IoT Hub, or Twilio.
+The suite covers the stdio MCP tool list, risk ceiling, confirmation, redaction, and the shared CLI and JSON argument parse, plus options validation (including the shipped JSON and a command-line override), `check-config`, the version and `check-vat` commands, the Open-Meteo typed client through `IHttpClientFactory` with a stub `HttpMessageHandler`, VIES number normalization and a failed SOAP span, the VIES and outbound queues, MQTT SAS and topic building, the dry-run and Twilio SMS senders, heartbeat staleness, the `/live` and `/ready` status codes and JSON, OpenTelemetry (iteration spans and metrics, health gauge, OTLP enabled only for `run` when an endpoint is set, HttpClient spans), the in-memory queue (claim, partition lease, retry, dead-letter, shutdown, and the queue item span), SQL dialects, and the daily window. Sample tests live in `tests/WorkerKit.Samples.Tests` and use `WorkerKit.Testing`. They do not call VIES, Open-Meteo, Mosquitto, Azure IoT Hub, or Twilio.
 
 SQL Server and PostgreSQL integration tests are `Category=Integration` and skip unless `WORKERKIT_INTEGRATION` is `1`. They start `mcr.microsoft.com/mssql/server:2022-latest` and `postgres:17` through Testcontainers. The default command above does not start Docker.
 
@@ -389,7 +417,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 - **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
-- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, and `samples/Outbound` are `IsPackable` false. CI packs Abstractions, Hosting, Soap, Testing, and Templates only. MQTTnet is referenced from the outbound sample.
+- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, and `samples/Outbound` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Soap, Sql, Testing, and Templates. `WorkerKit.Mcp` needs the same pack line before a release includes it. MQTTnet is referenced from the outbound sample.
 - **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Dapper` means the connector registered `IDbConnectionFactory`. `SqlServer` and `PostgreSQL` mean `AddWorkerKitSql` registered the dialect, and the provider is read when that dialect is resolved.
 - **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
 - **The queue in the skeleton is an abstraction plus an in-memory example.** `IWorkQueue<T>` lives in Core. `InMemoryWorkQueue<T>` is not durable. A RabbitMQ, Azure Service Bus, or SQL implementation belongs in its own project and is registered as `IWorkQueue<T>`.

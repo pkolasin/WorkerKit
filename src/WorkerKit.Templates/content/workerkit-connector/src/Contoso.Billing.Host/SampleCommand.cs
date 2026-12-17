@@ -30,7 +30,7 @@ public sealed class SampleCommand(SampleHandler handler) : IWorkerCommand
     public static CommandSpec Spec { get; } = new("sample", "Print one sample item id.")
     {
         ItemId,
-    };
+    }.ForAgents(CommandRisk.ReadOnly);
 
     public Task<int> ExecuteAsync(ICommandArgs args, CancellationToken cancellationToken)
     {

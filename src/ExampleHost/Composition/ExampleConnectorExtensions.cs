@@ -1,4 +1,5 @@
 using WorkerKit.Hosting;
+using WorkerKit.Mcp;
 using WorkerKit.Samples.OpenMeteo;
 using WorkerKit.Samples.Outbound;
 using WorkerKit.Samples.Vies;
@@ -18,6 +19,7 @@ public static class ExampleConnectorExtensions
         app.AddOpenMeteo();
         app.AddViesQueue();
         app.AddOutbound();
+        app.Commands.AddMcp();
         return app;
     }
 

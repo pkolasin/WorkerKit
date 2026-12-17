@@ -40,6 +40,13 @@ public interface IWorkerCommand
     /// <remarks>The default implementation returns <see langword="false"/>.</remarks>
     static virtual bool EnableTelemetry => false;
 
+    /// <summary>
+    /// When true, this command owns standard output for the whole run.
+    /// The host ignores <c>--json</c>, does not write a result document, and still sends console logs to standard error.
+    /// </summary>
+    /// <remarks>The default implementation returns <see langword="false"/>.</remarks>
+    static virtual bool OwnsStandardOutput => false;
+
     /// <summary>Runs the command for one invocation.</summary>
     /// <param name="args">Parsed options and arguments.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the invocation.</param>
