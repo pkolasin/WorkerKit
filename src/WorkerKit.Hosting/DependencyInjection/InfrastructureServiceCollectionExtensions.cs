@@ -56,6 +56,7 @@ public static class InfrastructureServiceCollectionExtensions
             services.GetRequiredService<IConfiguration>(),
             services.GetRequiredService<OptionsSectionCatalog>()));
         services.AddSingleton<IHealthCheckPublisher, LoggingHealthCheckPublisher>();
+        services.AddSingleton<IHealthCheckPublisher, FileHealthCheckPublisher>();
         services.AddOptions<HealthCheckPublisherOptions>()
             .Configure<IOptions<HealthOptions>>((publisher, health) =>
             {

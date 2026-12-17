@@ -25,7 +25,7 @@ dotnet run --project src/Contoso.Billing.Host --no-launch-profile -- help --mark
 dotnet publish src/Contoso.Billing.Host -c Release -o artifacts/publish
 ```
 
-`--no-launch-profile` keeps the launch-settings banner out of `doc/cli.md`. Warnings are errors. Exit code `0` is success. Exit code `1` is a command failure, invalid configuration, or a usage error.
+`--no-launch-profile` keeps the launch-settings banner out of `doc/cli.md`. Warnings are errors. Exit code `0` is success. Exit code `1` is a command failure, invalid configuration, or a usage error. `health` also uses `2` when `health.json` is missing, `3` when it is stale, and `4` when it cannot be read. Healthy and Degraded are `0`.
 
 `-p:UseLocalWorkerKit=<path>` swaps the WorkerKit packages for `ProjectReference` against a checkout that contains `src/WorkerKit.Hosting`.
 
@@ -65,7 +65,7 @@ Commands and the host share one configuration stack and one DI container. The co
 2. Supported values are `string`, `bool` (a flag), `int`, `long`, `double`, `decimal`, `TimeSpan`, `DateOnly`, `DateTimeOffset`, `FileInfo`, `DirectoryInfo`, and arrays of those. Enums use `EnumCommandOption<TEnum>` or `EnumCommandArgument<TEnum>`. A flags enum accepts one named member. Any other `T` fails when the command is registered.
 3. Do not discover options with reflection. The spec is the whole contract, which keeps the command tree AOT-clean.
 4. Register it in `Program.cs` with `app.Commands.Add<MyCommand>()` or `app.Commands.AddGroup(...)`.
-5. A root name or alias of `run`, `check-config`, `version`, or `help` fails at startup. `run` is also the default when no command is given.
+5. A root name or alias of `run`, `check-config`, `health`, `version`, or `help` fails at startup. `run` is also the default when no command is given.
 6. Leave static `ValidateOptions` true unless the command reports configuration errors itself. Set static `EnableTelemetry` to record traces on every invocation. Otherwise the caller can pass `--telemetry`. `--json` writes one JSON document to standard output. `run` ignores it. Other commands send console logs to standard error.
 7. Agent exposure is opt-in. `CommandSpec.ForAgents(CommandRisk.ReadOnly)` marks the command `AgentVisible` and records its risk (`ReadOnly`, `Mutating`, or `Destructive`). Leave that call off unless an agent should run the command. Set `IsSensitive = true` on an option or argument whose value must be masked in diagnostics. `check-config` and startup reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`.
 8. Update `doc/cli.md` in the same change. The test below fails when the file is stale.
@@ -75,6 +75,8 @@ Commands and the host share one configuration stack and one DI container. The co
 ## MCP
 
 `app.Commands.AddMcp()` adds `mcp serve`. That command runs a stdio MCP server for commands that called `ForAgents`. The default ceiling is `ReadOnly`. Set `Mcp:AllowedRisk` to `Mutating` or `Destructive` to raise it, or pass the ceiling in the callback. A destructive tool also requires `confirm: true`. `IsSensitive` parameters are not tool inputs. `mcp serve` ignores `--json`: standard output is the protocol, and logs stay on standard error. It records telemetry on every run. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+Resources are opt-in on that callback. `mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail()` lists `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`. The health resource reads `health.json`. A missing or stale file is status `Unknown`. Config and log text are redacted. The log resource is omitted when `LogFile:Enabled` is false. `Mcp:LogTailLines` defaults to 200 and is capped at 1000.
 
 ```bash
 dotnet run --project src/Contoso.Billing.Host -- mcp serve
@@ -96,7 +98,7 @@ Instance selection, before the host is built:
 2. otherwise `--instance` or `CONTOSOBILLING_INSTANCE`, under `CONTOSOBILLING_INSTANCES_ROOT` (default `%ProgramData%\Contoso.Billing\instances` or `/var/lib/contoso-billing`)
 3. otherwise instance `default`, whose directory is the install directory
 
-The instance name matches `^[a-z0-9][a-z0-9-]{0,39}$`. `run` takes an exclusive lock on `{instance}/.lock`. `check-config`, `version`, and connector commands do not lock. `check-config` prints the resolved directories.
+The instance name matches `^[a-z0-9][a-z0-9-]{0,39}$`. `run` takes an exclusive lock on `{instance}/.lock`. `check-config`, `health`, `version`, and connector commands do not lock. `check-config` prints the resolved directories. `run` rewrites `{instance}/health.json` on each health publish. `health` reads that file. Exit 0 is Healthy or Degraded, 1 is Unhealthy, 2 means the file is missing, 3 means it is stale, and 4 means it cannot be read.
 
 ## Tests
 
@@ -131,9 +133,9 @@ The Windows service is `Contoso.Billing` for instance `default` and `Contoso.Bil
 ## Rules
 
 - Keep command options on the static `CommandSpec`. No reflection over command properties.
-- Do not reuse the root names `run`, `check-config`, `version`, or `help`.
+- Do not reuse the root names `run`, `check-config`, `health`, `version`, or `help`.
 - Update `doc/cli.md` when the command tree changes, and keep `CliReference.AssertUpToDate` passing.
 - Do not inject scoped services into a `PeriodicWorker` or `QueueWorker`.
 - Leave `Sample:Enabled` and queue `Enabled` flags false until the real call should run.
-- Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`.
+- Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`. `OTEL_SERVICE_NAME` overrides `Telemetry:ServiceName`. `service.instance.id` stays the instance name.
 - Do not clear NuGet caches, and do not add a `PackageReference` that replaces WorkerKit.Hosting with a different host stack.

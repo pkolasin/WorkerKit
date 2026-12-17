@@ -17,6 +17,7 @@ public static class McpServerRunner
     /// <param name="serverVersion">Version sent in the server info.</param>
     /// <param name="loggerFactory">Logger for the transport. <see langword="null"/> disables transport logs.</param>
     /// <param name="cancellationToken">Cancels the session.</param>
+    /// <param name="resources">Resources from <see cref="McpResourceCatalog.Create"/>. <see langword="null"/> or empty lists none.</param>
     /// <returns>A task that completes when the session ends.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="tools"/>, <paramref name="input"/>, <paramref name="output"/>, <paramref name="serverName"/>, or <paramref name="serverVersion"/> is <see langword="null"/>.
@@ -29,12 +30,13 @@ public static class McpServerRunner
         string serverName,
         string serverVersion,
         ILoggerFactory? loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<McpServerResource>? resources = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
         var transport = new StreamServerTransport(input, output, serverName, loggerFactory);
-        return RunAsync(tools, transport, serverName, serverVersion, loggerFactory, cancellationToken);
+        return RunAsync(tools, resources, transport, serverName, serverVersion, loggerFactory, cancellationToken);
     }
 
     /// <summary>
@@ -46,6 +48,7 @@ public static class McpServerRunner
     /// <param name="serverVersion">Version sent in the server info.</param>
     /// <param name="loggerFactory">Logger for the transport. <see langword="null"/> disables transport logs.</param>
     /// <param name="cancellationToken">Cancels the session.</param>
+    /// <param name="resources">Resources from <see cref="McpResourceCatalog.Create"/>. <see langword="null"/> or empty lists none.</param>
     /// <returns>A task that completes when the session ends.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="tools"/>, <paramref name="serverName"/>, or <paramref name="serverVersion"/> is <see langword="null"/>.
@@ -56,14 +59,16 @@ public static class McpServerRunner
         string serverName,
         string serverVersion,
         ILoggerFactory? loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<McpServerResource>? resources = null)
     {
         var transport = new StdioServerTransport(serverName, loggerFactory);
-        return RunAsync(tools, transport, serverName, serverVersion, loggerFactory, cancellationToken);
+        return RunAsync(tools, resources, transport, serverName, serverVersion, loggerFactory, cancellationToken);
     }
 
     private static async Task RunAsync(
         IReadOnlyList<McpServerTool> tools,
+        IReadOnlyList<McpServerResource>? resources,
         ITransport transport,
         string serverName,
         string serverVersion,
@@ -80,10 +85,22 @@ public static class McpServerRunner
             collection.Add(tool);
         }
 
+        McpServerResourceCollection? resourceCollection = null;
+        if (resources is { Count: > 0 })
+        {
+            resourceCollection = new McpServerResourceCollection();
+            foreach (var resource in resources)
+            {
+                ArgumentNullException.ThrowIfNull(resource);
+                resourceCollection.Add(resource);
+            }
+        }
+
         var options = new ModelContextProtocol.Server.McpServerOptions
         {
             ServerInfo = new Implementation { Name = serverName, Version = serverVersion },
             ToolCollection = collection,
+            ResourceCollection = resourceCollection,
             ScopeRequests = false,
         };
         await using var server = McpServer.Create(transport, options, loggerFactory);

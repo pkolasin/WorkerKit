@@ -11,7 +11,8 @@ namespace WorkerKit.Mcp;
 /// <see cref="CommandParameter.IsSensitive"/> parameters are omitted from the input schema.
 /// </summary>
 /// <remarks>
-/// This is the list a later transport, including Streamable HTTP, can host. Resources are not part of this catalog.
+/// This is the list a later transport, including Streamable HTTP, can host.
+/// <see cref="Describe"/> also writes the resources selected on <see cref="McpCommandOptions.Resources"/>.
 /// </remarks>
 public static class McpToolCatalog
 {
@@ -50,7 +51,8 @@ public static class McpToolCatalog
 
     /// <summary>
     /// Writes the visible tool list as indented JSON.
-    /// The document has a <c>tools</c> array of <c>name</c>, <c>description</c>, <c>inputSchema</c>, and <c>annotations</c>.
+    /// The document has a <c>tools</c> array of <c>name</c>, <c>description</c>, <c>inputSchema</c>, and <c>annotations</c>,
+    /// then a <c>resources</c> array for the resources selected on <paramref name="options"/>.
     /// </summary>
     /// <param name="catalog">Commands registered on the host.</param>
     /// <param name="options">Risk ceiling. <see langword="null"/> uses <see cref="CommandRisk.ReadOnly"/>.</param>
@@ -66,32 +68,64 @@ public static class McpToolCatalog
         using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
             writer.WriteStartObject();
-            writer.WritePropertyName("tools");
-            writer.WriteStartArray();
-            foreach (var definition in Project(catalog, options))
-            {
-                var tool = definition.ProtocolTool;
-                writer.WriteStartObject();
-                writer.WriteString("name", tool.Name);
-                writer.WriteString("description", tool.Description);
-                writer.WritePropertyName("inputSchema");
-                tool.InputSchema.WriteTo(writer);
-                writer.WritePropertyName("annotations");
-                writer.WriteStartObject();
-                writer.WriteBoolean("readOnlyHint", tool.Annotations!.ReadOnlyHint!.Value);
-                writer.WriteBoolean("destructiveHint", tool.Annotations.DestructiveHint!.Value);
-                writer.WriteBoolean("idempotentHint", tool.Annotations.IdempotentHint!.Value);
-                writer.WriteBoolean("openWorldHint", tool.Annotations.OpenWorldHint!.Value);
-                writer.WriteEndObject();
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
+            WriteTools(writer, catalog, options);
+            McpResourceCatalog.WriteResources(writer, options);
             writer.WriteEndObject();
         }
 
         stream.WriteByte((byte)'\n');
         return System.Text.Encoding.UTF8.GetString(stream.ToArray()).ReplaceLineEndings("\n");
+    }
+
+    /// <summary>
+    /// Writes the visible tool list as indented JSON with no resource array.
+    /// This is the body of <c>workerkit://commands</c>.
+    /// </summary>
+    /// <param name="catalog">Commands registered on the host.</param>
+    /// <param name="options">Risk ceiling. <see langword="null"/> uses <see cref="CommandRisk.ReadOnly"/>.</param>
+    /// <returns>The JSON document, ending in a newline, with LF line endings.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="McpCommandOptions.AllowedRisk"/> is not a defined <see cref="CommandRisk"/> value.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Two commands map to the same tool name, or a parameter uses a reserved property name.</exception>
+    public static string DescribeTools(WorkerCommandCatalog catalog, McpCommandOptions? options)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            WriteTools(writer, catalog, options);
+            writer.WriteEndObject();
+        }
+
+        stream.WriteByte((byte)'\n');
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray()).ReplaceLineEndings("\n");
+    }
+
+    private static void WriteTools(Utf8JsonWriter writer, WorkerCommandCatalog catalog, McpCommandOptions? options)
+    {
+        writer.WritePropertyName("tools");
+        writer.WriteStartArray();
+        foreach (var definition in Project(catalog, options))
+        {
+            var tool = definition.ProtocolTool;
+            writer.WriteStartObject();
+            writer.WriteString("name", tool.Name);
+            writer.WriteString("description", tool.Description);
+            writer.WritePropertyName("inputSchema");
+            tool.InputSchema.WriteTo(writer);
+            writer.WritePropertyName("annotations");
+            writer.WriteStartObject();
+            writer.WriteBoolean("readOnlyHint", tool.Annotations!.ReadOnlyHint!.Value);
+            writer.WriteBoolean("destructiveHint", tool.Annotations.DestructiveHint!.Value);
+            writer.WriteBoolean("idempotentHint", tool.Annotations.IdempotentHint!.Value);
+            writer.WriteBoolean("openWorldHint", tool.Annotations.OpenWorldHint!.Value);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
     }
 
     internal static IReadOnlyList<ToolDefinition> Project(WorkerCommandCatalog catalog, McpCommandOptions? options)

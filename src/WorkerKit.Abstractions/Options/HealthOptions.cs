@@ -3,7 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace WorkerKit.Abstractions.Options;
 
 /// <summary>
-/// Health publisher period, optional listen URL, and the inputs used to decide that a worker heartbeat is stale.
+/// Health publisher period, optional listen URL, the file-report staleness factor,
+/// and the inputs used to decide that a worker heartbeat is stale.
 /// </summary>
 public sealed class HealthOptions
 {
@@ -14,6 +15,15 @@ public sealed class HealthOptions
     /// <remarks>The initializer is <c>60</c>. <see cref="RangeAttribute"/> allows 1 through 86400.</remarks>
     [Range(1, 86_400, ErrorMessage = "Health:PublisherPeriodSeconds must be between 1 and 86400.")]
     public int PublisherPeriodSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// A <c>health.json</c> file is stale when its age is greater than
+    /// <see cref="PublisherPeriodSeconds"/> multiplied by this value.
+    /// The period stored in the file is used when that value is positive.
+    /// </summary>
+    /// <remarks>The initializer is <c>3</c>. <see cref="RangeAttribute"/> allows 2 through 100.</remarks>
+    [Range(2, 100, ErrorMessage = "Health:FileStaleMultiplier must be between 2 and 100.")]
+    public int FileStaleMultiplier { get; set; } = 3;
 
     /// <summary>
     /// Absolute HTTP prefix ending with '/'. Empty disables the endpoint.

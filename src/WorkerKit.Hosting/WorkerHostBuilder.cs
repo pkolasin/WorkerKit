@@ -100,6 +100,7 @@ public static class WorkerHostBuilder
             new RoutingCommandOutput(services.GetRequiredService<ConsoleCommandOutput>()));
         builder.Services.AddSingleton<VersionHandler>();
         builder.Services.AddSingleton<CheckConfigHandler>();
+        builder.Services.AddSingleton<HealthHandler>();
         // No sample connector. The application passes its own delegates.
         configureHost?.Invoke(builder);
 

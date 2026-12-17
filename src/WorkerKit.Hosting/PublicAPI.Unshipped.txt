@@ -458,3 +458,62 @@ virtual WorkerKit.Hosting.Workers.PeriodicWorker.IsEnabled.get -> bool
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.LogDisabled() -> void
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.Window.get -> WorkerKit.Hosting.Workers.Window?
+WorkerKit.Hosting.Cli.Handlers.HealthHandler
+WorkerKit.Hosting.Cli.Handlers.HealthHandler.Execute() -> int
+WorkerKit.Hosting.Cli.Handlers.HealthHandler.HealthHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.HealthOptions!>! options, System.TimeProvider! time) -> void
+WorkerKit.Hosting.Health.FileHealthCheckPublisher
+WorkerKit.Hosting.Health.FileHealthCheckPublisher.FileHealthCheckPublisher(WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.HealthOptions!>! options, WorkerKit.Abstractions.Security.IRedactor! redactor, System.TimeProvider! time, WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Health.FileHealthCheckPublisher!>! logger) -> void
+WorkerKit.Hosting.Health.FileHealthCheckPublisher.PublishAsync(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport! report, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Health.HealthExitCodes
+WorkerKit.Hosting.Health.HealthReportFile
+WorkerKit.Hosting.Health.HealthReportFileDocument
+WorkerKit.Hosting.Health.HealthReportFileDocument.Entries.get -> System.Collections.Generic.List<WorkerKit.Hosting.Health.HealthReportFileEntry!>!
+WorkerKit.Hosting.Health.HealthReportFileDocument.Entries.set -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.HealthReportFileDocument() -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.Instance.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileDocument.Instance.set -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.PublisherPeriodSeconds.get -> int
+WorkerKit.Hosting.Health.HealthReportFileDocument.PublisherPeriodSeconds.set -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.Status.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileDocument.Status.set -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.Timestamp.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileDocument.Timestamp.set -> void
+WorkerKit.Hosting.Health.HealthReportFileDocument.Version.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileDocument.Version.set -> void
+WorkerKit.Hosting.Health.HealthReportFileEntry
+WorkerKit.Hosting.Health.HealthReportFileEntry.Description.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileEntry.Description.set -> void
+WorkerKit.Hosting.Health.HealthReportFileEntry.Duration.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileEntry.Duration.set -> void
+WorkerKit.Hosting.Health.HealthReportFileEntry.HealthReportFileEntry() -> void
+WorkerKit.Hosting.Health.HealthReportFileEntry.Name.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileEntry.Name.set -> void
+WorkerKit.Hosting.Health.HealthReportFileEntry.Status.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileEntry.Status.set -> void
+WorkerKit.Hosting.Health.HealthReportFileEvaluation
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.Age.get -> System.TimeSpan
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.Document.get -> WorkerKit.Hosting.Health.HealthReportFileDocument?
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.ExitCode.get -> int
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.Kind.get -> WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.Message.get -> string!
+WorkerKit.Hosting.Health.HealthReportFileEvaluation.StaleAfter.get -> System.TimeSpan
+WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Health.HealthReportFileKind.Fresh = 0 -> WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Health.HealthReportFileKind.Missing = 1 -> WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Health.HealthReportFileKind.Stale = 2 -> WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Health.HealthReportFileKind.Unreadable = 3 -> WorkerKit.Hosting.Health.HealthReportFileKind
+WorkerKit.Hosting.Telemetry.TelemetryIdentity.AdditionalResourceAttributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+WorkerKit.Hosting.Telemetry.TelemetryIdentity.AdditionalResourceAttributes.init -> void
+const WorkerKit.Hosting.Health.HealthExitCodes.Missing = 2 -> int
+const WorkerKit.Hosting.Health.HealthExitCodes.Ok = 0 -> int
+const WorkerKit.Hosting.Health.HealthExitCodes.Stale = 3 -> int
+const WorkerKit.Hosting.Health.HealthExitCodes.Unhealthy = 1 -> int
+const WorkerKit.Hosting.Health.HealthExitCodes.Unreadable = 4 -> int
+const WorkerKit.Hosting.Health.HealthReportFile.FileName = "health.json" -> string!
+const WorkerKit.Hosting.Telemetry.TelemetryIdentity.OtelResourceAttributesKey = "OTEL_RESOURCE_ATTRIBUTES" -> string!
+const WorkerKit.Hosting.Telemetry.TelemetryIdentity.OtelServiceNameKey = "OTEL_SERVICE_NAME" -> string!
+static WorkerKit.Hosting.Health.HealthReportFile.Create(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport! report, string! instanceName, string! version, System.DateTimeOffset timestamp, int publisherPeriodSeconds, WorkerKit.Abstractions.Security.IRedactor! redactor) -> WorkerKit.Hosting.Health.HealthReportFileDocument!
+static WorkerKit.Hosting.Health.HealthReportFile.Evaluate(string! path, WorkerKit.Abstractions.Options.HealthOptions! options, System.DateTimeOffset utcNow) -> WorkerKit.Hosting.Health.HealthReportFileEvaluation!
+static WorkerKit.Hosting.Health.HealthReportFile.Format(WorkerKit.Hosting.Health.HealthReportFileDocument! document) -> string!
+static WorkerKit.Hosting.Health.HealthReportFile.GetPath(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
+static WorkerKit.Hosting.Health.HealthReportFile.WriteAsync(string! path, WorkerKit.Hosting.Health.HealthReportFileDocument! document, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

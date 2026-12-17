@@ -48,6 +48,40 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public void Otel_service_name_wins_and_resource_attributes_do_not_replace_the_instance()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OTEL_SERVICE_NAME"] = " FromEnvironment ",
+            ["Telemetry:ServiceName"] = "FromFile",
+            ["OTEL_RESOURCE_ATTRIBUTES"] = "service.name=ignored,service.instance.id=other,team=billing,region=eu%2Dwest",
+        }).Build();
+        var identity = TelemetryIdentity.Create(configuration, "Contoso.Billing", "Production", new FakeInstance("ares"));
+
+        Assert.Equal("FromEnvironment", identity.ServiceName);
+        Assert.Equal("ares", identity.InstanceName);
+        Assert.Equal("billing", identity.AdditionalResourceAttributes["team"]);
+        Assert.Equal("eu-west", identity.AdditionalResourceAttributes["region"]);
+        Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.name"));
+        Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.instance.id"));
+        var attributes = identity.ToSerilogAttributes();
+        Assert.Equal("FromEnvironment", attributes["service.name"]);
+        Assert.Equal("ares", attributes["service.instance.id"]);
+        Assert.Equal("billing", attributes["team"]);
+
+        var blank = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OTEL_SERVICE_NAME"] = "   ",
+            ["Telemetry:ServiceName"] = "FromFile",
+            ["OTEL_RESOURCE_ATTRIBUTES"] = "not-a-pair,=missing,team=kept",
+        }).Build();
+        var fallback = TelemetryIdentity.Create(blank, "Contoso.Billing", "Production", new FakeInstance("ares"));
+        Assert.Equal("FromFile", fallback.ServiceName);
+        Assert.Equal("kept", fallback.AdditionalResourceAttributes["team"]);
+        Assert.Single(fallback.AdditionalResourceAttributes);
+    }
+
+    [Fact]
     public void Blank_service_name_falls_back_to_the_application_name()
     {
         var configuration = new ConfigurationBuilder().Build();

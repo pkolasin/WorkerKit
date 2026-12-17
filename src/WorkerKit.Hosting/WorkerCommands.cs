@@ -8,13 +8,13 @@ namespace WorkerKit.Hosting;
 
 /// <summary>
 /// Command catalog. Built-in commands are <c>run</c> (also the default with no command), <c>check-config</c>,
-/// <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
+/// <c>health</c>, <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
 /// Connector commands are added with <see cref="Add{TCommand}"/> and <see cref="AddGroup"/>.
 /// <see cref="WorkerAppBuilder"/> exposes this object as <c>Commands</c>.
 /// </summary>
 public sealed class WorkerCommands
 {
-    internal static readonly string[] BuiltInNames = ["run", "check-config", "version", "help"];
+    internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "version", "help"];
 
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
@@ -23,7 +23,7 @@ public sealed class WorkerCommands
     private readonly HashSet<string> _rootNames = new(BuiltInNames, StringComparer.Ordinal);
     private readonly Option<bool> _telemetry = new("--telemetry")
     {
-        Description = "Record traces and metrics for this connector command. Ignored by run, check-config, help, and version.",
+        Description = "Record traces and metrics for this connector command. Ignored by run, check-config, health, help, and version.",
         Recursive = true,
     };
     private readonly Option<bool> _json = new("--json")
@@ -39,11 +39,12 @@ public sealed class WorkerCommands
         _plan = new WorkerHostPlan(args, identity);
         _catalog.Add(BuiltInCommandRegistrations.Version(_plan));
         _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
+        _catalog.Add(BuiltInCommandRegistrations.Health(_plan));
         _plan.Add(builder => builder.Services.AddSingleton(_catalog));
     }
 
     /// <summary>
-    /// Commands and groups added so far, plus the built-in <c>version</c> and <c>check-config</c> diagnostics.
+    /// Commands and groups added so far, plus the built-in <c>version</c>, <c>check-config</c>, and <c>health</c> diagnostics.
     /// <c>run</c> and <c>help</c> stay on the CLI tree and are not part of this catalog.
     /// </summary>
     public WorkerCommandCatalog Catalog => _catalog;
@@ -84,7 +85,7 @@ public sealed class WorkerCommands
     /// <typeparam name="TCommand">Command type. Its <see cref="IWorkerCommand.Spec"/> supplies the name and symbols.</typeparam>
     /// <returns>This catalog.</returns>
     /// <remarks>
-    /// The command name and its aliases cannot be <c>run</c>, <c>check-config</c>, <c>version</c>, or <c>help</c>.
+    /// The command name and its aliases cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.
     /// Telemetry for the command is on when <see cref="IWorkerCommand.EnableTelemetry"/> is true or the caller passes <c>--telemetry</c>.
     /// </remarks>
     public WorkerCommands Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommand>()
@@ -104,7 +105,7 @@ public sealed class WorkerCommands
     /// <param name="configure">Callback that adds commands to the new group.</param>
     /// <returns>This catalog.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
-    /// <remarks>The group name cannot be <c>run</c>, <c>check-config</c>, <c>version</c>, or <c>help</c>.</remarks>
+    /// <remarks>The group name cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.</remarks>
     public WorkerCommands AddGroup(string name, string description, Action<WorkerCommandGroup> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -118,14 +119,14 @@ public sealed class WorkerCommands
     }
 
     /// <summary>
-    /// Builds the root command, including <c>run</c>, <c>check-config</c>, <c>version</c>, <c>help</c>, and the commands added so far.
+    /// Builds the root command, including <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, <c>help</c>, and the commands added so far.
     /// A second call returns the same command.
     /// </summary>
     /// <returns>The root command. With no command, it runs the host.</returns>
     /// <remarks>
     /// <c>--instance-dir</c>, <c>--instance</c>, <c>--telemetry</c>, and <c>--json</c> are recursive on the root.
     /// <c>run</c> records telemetry on every invocation and ignores <c>--json</c>.
-    /// <c>check-config</c>, <c>help</c>, and <c>version</c> ignore <c>--telemetry</c>.
+    /// <c>check-config</c>, <c>health</c>, <c>help</c>, and <c>version</c> ignore <c>--telemetry</c>.
     /// <c>--json</c> writes one document for those commands and for connector commands.
     /// </remarks>
     public RootCommand Build()
@@ -153,6 +154,7 @@ public sealed class WorkerCommands
         root.Add(_json);
         root.Add(RunCommand.Create(_plan));
         root.Add(CheckConfigCommand.Create(_plan, _json));
+        root.Add(HealthCommand.Create(_plan, _json));
         root.Add(VersionCommand.Create(_plan.Identity, _json));
         foreach (var command in _added)
         {

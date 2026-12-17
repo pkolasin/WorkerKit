@@ -61,7 +61,7 @@ public sealed class WorkerCommandRegistration
     public bool EnableTelemetry { get; }
 
     /// <summary>
-    /// <see langword="true"/> for <c>version</c> and <c>check-config</c>.
+    /// <see langword="true"/> for <c>version</c>, <c>check-config</c>, and <c>health</c>.
     /// <c>run</c> and <c>help</c> are not registered: <c>run</c> starts the host and blocks, and <c>help</c> prints CLI text.
     /// </summary>
     public bool IsBuiltIn { get; }

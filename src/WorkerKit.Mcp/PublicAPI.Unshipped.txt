@@ -5,8 +5,8 @@ static WorkerKit.Mcp.McpCommandBuilderExtensions.AddMcp(this WorkerKit.Hosting.W
 static WorkerKit.Mcp.McpServeCommand.EnableTelemetry.get -> bool
 static WorkerKit.Mcp.McpServeCommand.OwnsStandardOutput.get -> bool
 static WorkerKit.Mcp.McpServeCommand.Spec.get -> WorkerKit.Abstractions.Commands.CommandSpec!
-static WorkerKit.Mcp.McpServerRunner.RunAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, System.IO.Stream! input, System.IO.Stream! output, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-static WorkerKit.Mcp.McpServerRunner.RunStdioAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Mcp.McpServerRunner.RunAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, System.IO.Stream! input, System.IO.Stream! output, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken, System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerResource!>? resources = null) -> System.Threading.Tasks.Task!
+static WorkerKit.Mcp.McpServerRunner.RunStdioAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken, System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerResource!>? resources = null) -> System.Threading.Tasks.Task!
 static WorkerKit.Mcp.McpToolCatalog.Create(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, Microsoft.Extensions.Logging.ILogger! logger) -> System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>!
 static WorkerKit.Mcp.McpToolCatalog.Describe(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options) -> string!
 static WorkerKit.Mcp.McpToolNames.FromPath(System.Collections.Generic.IReadOnlyList<string!>! path) -> string!
@@ -22,3 +22,24 @@ WorkerKit.Mcp.McpServeCommand.McpServeCommand(Microsoft.Extensions.Options.IOpti
 WorkerKit.Mcp.McpServerRunner
 WorkerKit.Mcp.McpToolCatalog
 WorkerKit.Mcp.McpToolNames
+WorkerKit.Mcp.McpCommandOptions.LogTailLines.get -> int
+WorkerKit.Mcp.McpCommandOptions.LogTailLines.set -> void
+WorkerKit.Mcp.McpCommandOptions.Resources.get -> WorkerKit.Mcp.McpResourceList!
+WorkerKit.Mcp.McpResourceCatalog
+WorkerKit.Mcp.McpResourceList
+WorkerKit.Mcp.McpResourceList.AddCommandCatalog() -> WorkerKit.Mcp.McpResourceList!
+WorkerKit.Mcp.McpResourceList.AddConfig() -> WorkerKit.Mcp.McpResourceList!
+WorkerKit.Mcp.McpResourceList.AddHealth() -> WorkerKit.Mcp.McpResourceList!
+WorkerKit.Mcp.McpResourceList.AddLogTail() -> WorkerKit.Mcp.McpResourceList!
+WorkerKit.Mcp.McpResourceList.Contains(string! uri) -> bool
+WorkerKit.Mcp.McpResourceList.McpResourceList() -> void
+const WorkerKit.Mcp.McpCommandOptions.DefaultLogTailLines = 200 -> int
+const WorkerKit.Mcp.McpCommandOptions.MaxLogTailLines = 1000 -> int
+const WorkerKit.Mcp.McpResourceList.CommandsUri = "workerkit://commands" -> string!
+const WorkerKit.Mcp.McpResourceList.ConfigUri = "workerkit://config" -> string!
+const WorkerKit.Mcp.McpResourceList.HealthUri = "workerkit://health" -> string!
+const WorkerKit.Mcp.McpResourceList.LogTailUri = "workerkit://logs/tail" -> string!
+static WorkerKit.Mcp.McpCommandOptions.ClampLogTailLines(int lines) -> int
+static WorkerKit.Mcp.McpResourceCatalog.Create(WorkerKit.Mcp.McpCommandOptions? options, WorkerKit.Hosting.WorkerCommandCatalog! catalog, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes) -> System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerResource!>!
+static WorkerKit.Mcp.McpResourceCatalog.Describe(WorkerKit.Mcp.McpCommandOptions? options) -> string!
+static WorkerKit.Mcp.McpToolCatalog.DescribeTools(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options) -> string!

@@ -17,7 +17,7 @@ public sealed class CliReferenceTests
             .ConfigureApp(app =>
             {
                 app.Commands.Add<SampleCommand>();
-                app.Commands.AddMcp();
+                app.Commands.AddMcp(mcp => mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail());
                 app.ConfigureHost(builder => builder.AddContosoBillingConnector());
             })
             .Build();

@@ -3,11 +3,11 @@
 Process host for a WorkerKit connector:
 
 - `WorkerApp.CreateBuilder<TProgram>` records commands and `ConfigureHost` delegates, and builds a host only for the command that runs
-- translates `IWorkerCommand.Spec` into System.CommandLine without constructing the command, then resolves the command from DI. `WorkerCommands.Catalog` lists the same commands with their path, group, `CommandSpec`, `ValidateOptions`, `EnableTelemetry`, and an `InvokeAsync` delegate that runs the handler in a DI scope through `CommandOutputScope`. `version` and `check-config` are in that catalog as read-only diagnostics. `run` and `help` stay on the CLI only: `run` starts the host and blocks, and `help` prints CLI text. Startup, `run`, and `check-config` reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`. `IsSensitive` values are masked in help, parse errors, and command output
-- built-in commands `run`, `check-config`, `version`, and `help`
+- translates `IWorkerCommand.Spec` into System.CommandLine without constructing the command, then resolves the command from DI. `WorkerCommands.Catalog` lists the same commands with their path, group, `CommandSpec`, `ValidateOptions`, `EnableTelemetry`, and an `InvokeAsync` delegate that runs the handler in a DI scope through `CommandOutputScope`. `version`, `check-config`, and `health` are in that catalog as read-only diagnostics. `run` and `help` stay on the CLI only: `run` starts the host and blocks, and `help` prints CLI text. Startup, `run`, and `check-config` reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`. `IsSensitive` values are masked in help, parse errors, and command output
+- built-in commands `run`, `check-config`, `health`, `version`, and `help`
 - recursive `--json` writes one document to standard output (`{"ok":true,"data":...}` or `{"ok":false,"error":{"code","message"}}`). `run` ignores it. Other commands send console logs to standard error. `ICommandOutput` is routed with `CommandOutputScope` so a singleton handler writes into the active call. `IRedactor` masks secret configuration in that output and in exception text
 - instance directories, single-instance lock, Windows Service and systemd hooks
-- Serilog, health checks, and the loopback health endpoint
+- Serilog, health checks, the loopback health endpoint, and `health.json` written on each publish. `health` reads that file
 - OpenTelemetry traces and metrics (`ActivitySource` and `Meter` name `WorkerKit`)
 - `PeriodicWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>`
 - `PeriodicWorker.Window` waits until `Window.NextOccurrence` before each hosted iteration. `Window.DailyAt` is a local time of day. `RunIterationAsync` does not wait. Inside a subclass the property hides the type, so store `Window.DailyAt` in a field declared with an alias

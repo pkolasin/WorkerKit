@@ -3,7 +3,9 @@ namespace WorkerKit.Abstractions.Security;
 /// <summary>
 /// Name rules for a secret configuration key. The last <c>:</c> segment is tested.
 /// A segment is secret when it contains ConnectionString, Password, Secret, Token, or Credential,
-/// when it contains Authorization and does not name a URL, or when it is a key name such as Key, ApiKey, or AccessKey.
+/// when it contains Authorization and does not name a URL, or when it is a key name.
+/// A key name is <c>Key</c>, a known suffix such as <c>ApiKey</c>, or a longer name whose <c>Key</c> suffix
+/// starts with an uppercase <c>K</c>, such as <c>AccountKey</c> or <c>LicenseKey</c>.
 /// PrimaryKey, ForeignKey, PartitionKey, and other identifier names are not secret.
 /// </summary>
 public static class SecretKeyRules
@@ -72,12 +74,27 @@ public static class SecretKeyRules
 
         if (segment.Equals("Key", StringComparison.OrdinalIgnoreCase)
             || segment.Equals("ApiKey", StringComparison.OrdinalIgnoreCase)
-            || EndsWithAny(segment, SecretKeySuffixes))
+            || EndsWithAny(segment, SecretKeySuffixes)
+            || HasUppercaseKeySuffix(segment))
         {
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// True for <c>AccountKey</c> and <c>LICENSEKEY</c>. <c>Monkey</c> ends with the letters "key"
+    /// but that boundary letter is lowercase, so it is not a key name.
+    /// </summary>
+    private static bool HasUppercaseKeySuffix(string segment)
+    {
+        if (segment.Length <= 3 || !segment.EndsWith("Key", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return char.IsUpper(segment[^3]);
     }
 
     private static bool Contains(string segment, string value) =>

@@ -70,7 +70,9 @@ public static class WorkerDefaultsExtensions
                 [
                     new KeyValuePair<string, object>("host.name", identity.HostName),
                     new KeyValuePair<string, object>("deployment.environment.name", identity.EnvironmentName),
-                ]))
+                ])
+                .AddAttributes(identity.AdditionalResourceAttributes.Select(
+                    pair => new KeyValuePair<string, object>(pair.Key, pair.Value))))
             .WithTracing(tracing =>
             {
                 tracing.AddSource(WorkerTelemetry.SourceName);

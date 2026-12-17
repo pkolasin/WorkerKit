@@ -12,7 +12,9 @@ public sealed class McpCatalogTests
     [Fact]
     public void Mcp_tool_catalog_is_up_to_date()
     {
-        var json = McpToolCatalog.Describe(HostCommands.Create([]).Catalog, new McpCommandOptions());
+        var options = new McpCommandOptions();
+        ExampleConnectorExtensions.ConfigureMcp(options);
+        var json = McpToolCatalog.Describe(HostCommands.Create([]).Catalog, options);
         CliReference.AssertUpToDate(RepoPaths.RepoFile("doc/mcp-tools.json"), json, Regenerate, update: false);
     }
 }

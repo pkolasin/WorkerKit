@@ -25,6 +25,9 @@ public sealed class SecretKeyRulesTests
     [InlineData("Http:Authorization")]
     [InlineData("Gateway:SubscriptionKey")]
     [InlineData("Key")]
+    [InlineData("Storage:AccountKey")]
+    [InlineData("License:LicenseKey")]
+    [InlineData("Auth:SharedKey")]
     public void Secret_names_match(string key)
     {
         Assert.True(SecretKeyRules.IsSecret(key));
@@ -40,6 +43,7 @@ public sealed class SecretKeyRulesTests
     [InlineData("Keyboard")]
     [InlineData("Worker:Name")]
     [InlineData("OpenMeteo:BaseAddress")]
+    [InlineData("Animal:Monkey")]
     public void Identifier_names_are_not_secret(string key)
     {
         Assert.False(SecretKeyRules.IsSecret(key));

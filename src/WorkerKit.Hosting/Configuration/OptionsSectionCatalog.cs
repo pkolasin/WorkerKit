@@ -77,7 +77,7 @@ public sealed class OptionsSectionCatalog
     /// <summary>
     /// A key is secret when <see cref="SecretKeyRules.IsSecret"/> is true.
     /// The last segment matches ConnectionString, Password, Secret, Token, Credential, Authorization,
-    /// or a key name such as Key or ApiKey. Identifier names such as PrimaryKey are not secret.
+    /// or a key name such as Key, ApiKey, or AccountKey. Identifier names such as PrimaryKey are not secret.
     /// Marked keys are not included. Use <see cref="IsSecretKey"/> for the pattern plus <see cref="MarkSecret"/>.
     /// </summary>
     /// <param name="key">Configuration key. The last <c>:</c> segment is tested.</param>

@@ -38,5 +38,9 @@ ENV DOTNET_ENVIRONMENT=Production \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     WORKERKITEXAMPLE_INSTANCE_DIR=/instance
 VOLUME /instance
+# The process writes /instance/health.json while `run` is up.
+# This probe stays commented so an image is not marked unhealthy before the first publish.
+# HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+#   CMD ["dotnet", "ExampleHost.dll", "health"]
 ENTRYPOINT ["dotnet", "ExampleHost.dll"]
 CMD ["run"]
