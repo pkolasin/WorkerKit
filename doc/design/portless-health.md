@@ -62,14 +62,14 @@ app.Commands.AddMcp(mcp =>
 
 ## Telemetry
 
-`service.name` is the first non-white-space value among `OTEL_SERVICE_NAME`, then `Telemetry:ServiceName`, then the application name. Both keys are read from `IConfiguration`, which the generic host fills from the environment. `service.instance.id` stays the instance name.
+`service.name` is the first non-white-space value among `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. Those keys are read from `IConfiguration`, which the generic host fills from the environment. A white-space or empty value falls through to the next source. `service.instance.id` stays the instance name.
 
-`OTEL_RESOURCE_ATTRIBUTES` (`key=value` pairs, commas between pairs, values percent-decoded) adds attributes. It does not replace `service.name`, `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`. Malformed pairs are ignored. The same map is copied onto the Serilog resource attributes.
+`OTEL_RESOURCE_ATTRIBUTES` (`key=value` pairs, commas between pairs, values percent-decoded) adds attributes. `service.name` in that list is only the service-name fallback above. It does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`. Malformed pairs are ignored. The same extra attributes are copied onto the Serilog resource attributes.
 
 ## Implementation notes
 
 `Key`, `Credential`, and `Authorization` were already secret names. A segment whose `Key` suffix starts with an uppercase `K` (`AccountKey`, `LicenseKey`, `SharedKey`) is now secret as well. Identifier names such as `PrimaryKey` stay public. `IRedactor.MarkKey` is the explicit opt-in.
 
-`LogFile:Enabled` defaults to true. When it is false, the rolling file sink is not added and `workerkit://logs/tail` is not listed. An empty log directory is still listed and reads as a short note.
+`LogFile:Enabled` defaults to true. When it is false, the rolling file sink is not added and `workerkit://logs/tail` is not listed. An empty log directory is still listed and reads as a short note. This option stays the switch for now. When Serilog moves to `WorkerKit.Logging.Serilog`, the switch becomes a DI service registered by that logging package, and the log resource asks that service instead of reading `LogFile:Enabled`.
 
 `health.json` entries are an array ordered by name. `doc/mcp-tools.json` contains the tool list and the resource list. `workerkit://commands` is the tool list only.

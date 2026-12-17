@@ -137,5 +137,5 @@ The Windows service is `Contoso.Billing` for instance `default` and `Contoso.Bil
 - Update `doc/cli.md` when the command tree changes, and keep `CliReference.AssertUpToDate` passing.
 - Do not inject scoped services into a `PeriodicWorker` or `QueueWorker`.
 - Leave `Sample:Enabled` and queue `Enabled` flags false until the real call should run.
-- Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`. `OTEL_SERVICE_NAME` overrides `Telemetry:ServiceName`. `service.instance.id` stays the instance name.
+- Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name.
 - Do not clear NuGet caches, and do not add a `PackageReference` that replaces WorkerKit.Hosting with a different host stack.

@@ -45,7 +45,7 @@ The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, Worke
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
-A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. The first release tag is `v0.1.0-preview.1`, which packs `0.1.0-preview.1` and publishes the packages named in that workflow, and their symbol packages, to nuget.org. CI and release both pack Abstractions, Hosting, Soap, Sql, Testing, and Templates. `WorkerKit.Mcp` is publishable and needs the same `dotnet pack` line in those workflows before a release includes it.
+A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. The first release tag is `v0.1.0-preview.1`, which packs `0.1.0-preview.1` and publishes the packages named in that workflow, and their symbol packages, to nuget.org. CI and release both pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates.
 
 ## Create a connector
 
@@ -387,13 +387,13 @@ On Windows the listener uses HTTP.sys. The URL namespace is closed until an admi
 
 `run` always registers telemetry. A connector command registers the same pipeline when `EnableTelemetry` is true or the invocation passes `--telemetry`. `check-config` accepts `--telemetry` and ignores it. `version` and `help` do not build a host. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
-The setup follows Aspire ServiceDefaults without ASP.NET Core and without service discovery: one `AddWorkerDefaults` call, an OTLP exporter, and no Prometheus scrape endpoint. Export stays off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_EXPORTER_OTLP_PROTOCOL` is `grpc` (the default, port 4317) or `http/protobuf` (port 4318). `OTEL_EXPORTER_OTLP_HEADERS` is `key=value` pairs separated by commas. Log export uses the `OTEL_EXPORTER_OTLP_LOGS_*` keys when they are set. `OTEL_SERVICE_NAME` overrides the service name. When that variable is empty, `Telemetry:ServiceName` is used (default `WorkerKitExample`). `OTEL_RESOURCE_ATTRIBUTES` adds `key=value` pairs, with values percent-decoded, and does not replace the attributes in the table below.
+The setup follows Aspire ServiceDefaults without ASP.NET Core and without service discovery: one `AddWorkerDefaults` call, an OTLP exporter, and no Prometheus scrape endpoint. Export stays off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_EXPORTER_OTLP_PROTOCOL` is `grpc` (the default, port 4317) or `http/protobuf` (port 4318). `OTEL_EXPORTER_OTLP_HEADERS` is `key=value` pairs separated by commas. Log export uses the `OTEL_EXPORTER_OTLP_LOGS_*` keys when they are set. `OTEL_SERVICE_NAME` sets the service name. When that variable is empty, `service.name` from `OTEL_RESOURCE_ATTRIBUTES` is used, then `Telemetry:ServiceName` (default `WorkerKitExample`). `OTEL_RESOURCE_ATTRIBUTES` adds `key=value` pairs, with values percent-decoded. It does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`.
 
 Resource attributes on traces, metrics, and logs:
 
 | Attribute | Value |
 |---|---|
-| `service.name` | `OTEL_SERVICE_NAME`, then `Telemetry:ServiceName`, then the application identity name (`WorkerKitExample` here) |
+| `service.name` | `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application identity name (`WorkerKitExample` here) |
 | `service.version` | informational version of the entry assembly, with a `+` suffix removed |
 | `workerkit.version` | informational version of the WorkerKit.Hosting assembly |
 | `service.instance.id` | instance name (`default` for a single install) |
@@ -436,7 +436,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 - **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
-- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, and `samples/Outbound` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Soap, Sql, Testing, and Templates. `WorkerKit.Mcp` needs the same pack line before a release includes it. MQTTnet is referenced from the outbound sample.
+- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, and `samples/Outbound` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. MQTTnet is referenced from the outbound sample.
 - **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Dapper` means the connector registered `IDbConnectionFactory`. `SqlServer` and `PostgreSQL` mean `AddWorkerKitSql` registered the dialect, and the provider is read when that dialect is resolved.
 - **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
 - **The queue in the skeleton is an abstraction plus an in-memory example.** `IWorkQueue<T>` lives in Core. `InMemoryWorkQueue<T>` is not durable. A RabbitMQ, Azure Service Bus, or SQL implementation belongs in its own project and is registered as `IWorkQueue<T>`.
