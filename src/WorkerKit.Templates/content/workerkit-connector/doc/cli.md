@@ -70,6 +70,14 @@ Id of the sample item.
 - Required: yes
 - Default: (none)
 
+## `Contoso.Billing.Host mcp`
+
+Model Context Protocol server for agent-visible commands.
+
+## `Contoso.Billing.Host mcp serve`
+
+Serve agent-visible commands as MCP tools on standard input and output. Logs stay on standard error. --json is ignored.
+
 ## `Contoso.Billing.Host help`
 
 Show help for a command, or list all commands with their options.
@@ -104,7 +112,7 @@ Print the full CLI reference as Markdown.
 - `Telemetry:ServiceName` overrides the OpenTelemetry service name. The default is `Contoso.Billing`.
 - `OTEL_EXPORTER_OTLP_ENDPOINT` turns on the OTLP exporter. With it unset, telemetry still records traces and metrics in process and does not export them. `OTEL_EXPORTER_OTLP_PROTOCOL` is `grpc` (the default) or `http/protobuf`. `OTEL_EXPORTER_OTLP_HEADERS` is a comma-separated list of `key=value` pairs. Log export uses `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` when those are set.
 - `--telemetry` records traces and metrics for one connector command. The default is off. A command can turn the same pipeline on for every invocation with `EnableTelemetry`. `run` always records telemetry and ignores this flag. `check-config` accepts the flag and ignores it. `help` and `version` accept the flag, ignore it, and still do not build a host. A short command flushes traces, metrics, and the Serilog OTLP sink before it returns.
-- `--json` writes one JSON document to standard output for `check-config`, `version`, `help`, and connector commands. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. `run` accepts the flag and ignores it, and its logs stay on standard output. Every other command sends console logs to standard error so standard output stays the command result.
+- `--json` writes one JSON document to standard output for `check-config`, `version`, `help`, and connector commands. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. `run` accepts the flag and ignores it, and its logs stay on standard output. A command that owns standard output, such as `mcp serve`, accepts the flag and ignores it. Every other command sends console logs to standard error so standard output stays the command result.
 
 Instance options, `--telemetry`, and `--json` are recursive on the root command, so every command accepts them. Built-in help (`<command> --help`) shows `--instance-dir`, `--instance`, `--telemetry`, and `--json`. A subcommand's `Options` collection does not include those recursive ancestors, so the tree above lists them on the root only.
 

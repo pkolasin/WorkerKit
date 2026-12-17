@@ -1,6 +1,6 @@
 # WorkerKit
 
-> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. Packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. ExampleHost and the samples are not packages. CI and release pack all six.
+> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. Packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. ExampleHost and the samples are not packages. CI and release workflows pack the libraries except WorkerKit.Mcp until their pack lists include it.
 
 The libraries multi-target `net8.0` and `net10.0`. A project that targets `net9.0` uses the `net8.0` assets. There is no `net9.0` target. The template (`dotnet new workerkit-connector`) offers `net10.0` (default) and `net8.0`.
 
@@ -8,7 +8,7 @@ A connector calls `WorkerApp.CreateBuilder<TProgram>`, registers `IWorkerCommand
 
 One install can run several processes. The instance directory holds that process's configuration, logs, and data. `dotnet publish` of a host that references WorkerKit.Hosting writes `deploy/` and `workerkit.app.json`. The service scripts read every name from that file. `-p:WorkerKitDeployScripts=false` skips the copy.
 
-`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run`, which ignores the flag and keeps logs on standard output. Other commands send console logs to standard error.
+`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records them. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run` and `mcp serve`, which ignore the flag. `run` keeps logs on standard output. Other commands, including `mcp serve`, send console logs to standard error.
 
 `WorkerKit.Testing` builds the same host in process. `RunIterationAsync` runs one periodic pass and does not sleep. `RunCommandAsync` invokes the command tree. `CliReference.AssertUpToDate` compares `help --markdown` with `doc/cli.md`.
 
@@ -27,6 +27,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 
 - [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md): queues, identity, options, and reflection-free command contracts
 - [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, Serilog, and OpenTelemetry
+- [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools for agent-visible commands
 - [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
 - [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): SQL Server and PostgreSQL dialects, leased queues, bulk copy, and schema migrations
 - [WorkerKit.Testing](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Testing/README.md): `WorkerAppTester`, one-iteration workers, and `CliReference`

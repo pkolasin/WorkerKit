@@ -30,6 +30,7 @@ public sealed class DocumentationPackageTests
                 "src/WorkerKit.Soap/WorkerKit.Soap.csproj",
                 "src/WorkerKit.Sql/WorkerKit.Sql.csproj",
                 "src/WorkerKit.Testing/WorkerKit.Testing.csproj",
+                "src/WorkerKit.Mcp/WorkerKit.Mcp.csproj",
             })
             {
                 var packed = Run(
@@ -47,6 +48,7 @@ public sealed class DocumentationPackageTests
                 "WorkerKit.Soap",
                 "WorkerKit.Sql",
                 "WorkerKit.Testing",
+                "WorkerKit.Mcp",
             })
             {
                 var nupkg = Path.Combine(feed, assembly + "." + version + ".nupkg");

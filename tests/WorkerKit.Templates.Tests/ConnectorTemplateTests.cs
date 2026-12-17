@@ -23,6 +23,7 @@ public sealed class TemplateFeedFixture : IDisposable
             "src/WorkerKit.Hosting/WorkerKit.Hosting.csproj",
             "src/WorkerKit.Soap/WorkerKit.Soap.csproj",
             "src/WorkerKit.Testing/WorkerKit.Testing.csproj",
+            "src/WorkerKit.Mcp/WorkerKit.Mcp.csproj",
             "src/WorkerKit.Templates/WorkerKit.Templates.csproj",
         })
         {

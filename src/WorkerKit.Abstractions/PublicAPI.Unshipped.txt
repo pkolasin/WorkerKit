@@ -74,6 +74,7 @@ WorkerKit.Abstractions.Commands.ICommandArgs.IsSet<T>(WorkerKit.Abstractions.Com
 WorkerKit.Abstractions.Commands.IWorkerCommand
 WorkerKit.Abstractions.Commands.IWorkerCommand.EnableTelemetry.get -> bool
 WorkerKit.Abstractions.Commands.IWorkerCommand.ExecuteAsync(WorkerKit.Abstractions.Commands.ICommandArgs! args, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Abstractions.Commands.IWorkerCommand.OwnsStandardOutput.get -> bool
 WorkerKit.Abstractions.Commands.IWorkerCommand.Spec.get -> WorkerKit.Abstractions.Commands.CommandSpec!
 WorkerKit.Abstractions.Commands.IWorkerCommand.ValidateOptions.get -> bool
 WorkerKit.Abstractions.Data.IDbConnectionFactory

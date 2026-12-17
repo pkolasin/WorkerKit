@@ -56,4 +56,31 @@ internal static class CommandPipeline
             return code;
         }
     }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> without writing a result document.
+    /// Console logs and command errors go to standard error. Standard output stays unused.
+    /// </summary>
+    internal static async Task<int> RunOwningStandardOutput(
+        CancellationToken cancellationToken,
+        Func<CancellationToken, Task<int>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        using (ConsoleLogRouting.ToStandardError())
+        using (CommandOutputScope.Begin(new WriterCommandOutput(TextWriter.Null, Console.Error)))
+        {
+            try
+            {
+                return await action(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OptionsValidationException exception)
+            {
+                return CommandHost.WriteConfigurationErrors(exception.Failures);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return CommandHost.WriteException(exception);
+            }
+        }
+    }
 }

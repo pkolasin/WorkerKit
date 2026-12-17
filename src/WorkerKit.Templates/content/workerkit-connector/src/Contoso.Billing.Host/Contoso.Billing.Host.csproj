@@ -8,8 +8,10 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(UseLocalWorkerKit)' == ''">
     <PackageReference Include="WorkerKit.Hosting" />
+    <PackageReference Include="WorkerKit.Mcp" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalWorkerKit)' != ''">
     <ProjectReference Include="$(UseLocalWorkerKit)/src/WorkerKit.Hosting/WorkerKit.Hosting.csproj" />
+    <ProjectReference Include="$(UseLocalWorkerKit)/src/WorkerKit.Mcp/WorkerKit.Mcp.csproj" />
   </ItemGroup>
 </Project>

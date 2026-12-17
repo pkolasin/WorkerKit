@@ -1,5 +1,6 @@
 using Contoso.Billing;
 using WorkerKit.Hosting.Cli;
+using WorkerKit.Mcp;
 using WorkerKit.Testing;
 
 namespace Contoso.Billing.Tests;
@@ -16,6 +17,7 @@ public sealed class CliReferenceTests
             .ConfigureApp(app =>
             {
                 app.Commands.Add<SampleCommand>();
+                app.Commands.AddMcp();
                 app.ConfigureHost(builder => builder.AddContosoBillingConnector());
             })
             .Build();

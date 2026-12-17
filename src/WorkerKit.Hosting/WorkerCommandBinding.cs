@@ -39,11 +39,9 @@ internal static class WorkerCommandBinding
             });
         registration = commandRegistration;
         plan.Add(static builder => builder.Services.AddScoped<TCommand>());
-        defined.SetAction((parseResult, cancellationToken) => CommandPipeline.RunAsync(
-            parseResult,
-            json,
-            cancellationToken,
-            token => CommandHost.InvokeAsync(
+        defined.SetAction((parseResult, cancellationToken) =>
+        {
+            Func<CancellationToken, Task<int>> invoke = token => CommandHost.InvokeAsync(
                 args,
                 (services, commandToken) =>
                 {
@@ -58,7 +56,14 @@ internal static class WorkerCommandBinding
                 TCommand.EnableTelemetry || parseResult.GetValue(telemetry),
                 plan.Identity,
                 plan.HasConfiguration ? plan.Apply : null,
-                plan.OperatingSystemIntegration)));
+                plan.OperatingSystemIntegration);
+            if (TCommand.OwnsStandardOutput)
+            {
+                return CommandPipeline.RunOwningStandardOutput(cancellationToken, invoke);
+            }
+
+            return CommandPipeline.RunAsync(parseResult, json, cancellationToken, invoke);
+        });
         return defined;
     }
 }

@@ -11,7 +11,7 @@ The host targets `__TARGET_FRAMEWORK__`. WorkerKit packages also support a `net9
 - `SamplePollingWorker` is the periodic worker. `SampleCommand` is the CLI command. `SampleApiClient` is the typed HTTP client.
 - `src/Contoso.Billing.Host/Queue/SampleQueue.cs` exists only when the connector was generated with `--queue`. It is an in-memory sample, not a durable broker.
 - `tests/Contoso.Billing.Tests` uses `WorkerKit.Testing`. `doc/cli.md` is the checked-in `help --markdown` output.
-- `Directory.Packages.props` pins `WorkerKit.Hosting` and `WorkerKit.Testing` to `WKVER`.
+- `Directory.Packages.props` pins `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` to `WKVER`.
 
 `Product` and the root namespace are `Contoso.Billing`. The assembly is `Contoso.Billing.Host`. The environment prefix is `CONTOSOBILLING`. Publish writes those names into `workerkit.app.json`.
 
@@ -70,7 +70,17 @@ Commands and the host share one configuration stack and one DI container. The co
 7. Agent exposure is opt-in. `CommandSpec.ForAgents(CommandRisk.ReadOnly)` marks the command `AgentVisible` and records its risk (`ReadOnly`, `Mutating`, or `Destructive`). Leave that call off unless an agent should run the command. Set `IsSensitive = true` on an option or argument whose value must be masked in diagnostics. `check-config` and startup reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`.
 8. Update `doc/cli.md` in the same change. The test below fails when the file is stale.
 
-`SampleCommand` is the copyable command. It delegates to `SampleHandler`.
+`SampleCommand` is the copyable command. It delegates to `SampleHandler` and opts in with `ForAgents(CommandRisk.ReadOnly)`.
+
+## MCP
+
+`app.Commands.AddMcp()` adds `mcp serve`. That command runs a stdio MCP server for commands that called `ForAgents`. The default ceiling is `ReadOnly`. Set `Mcp:AllowedRisk` to `Mutating` or `Destructive` to raise it, or pass the ceiling in the callback. A destructive tool also requires `confirm: true`. `IsSensitive` parameters are not tool inputs. `mcp serve` ignores `--json`: standard output is the protocol, and logs stay on standard error. It records telemetry on every run. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+```bash
+dotnet run --project src/Contoso.Billing.Host -- mcp serve
+```
+
+A client launches that command, or an SSH command that runs the published executable with `mcp serve`. Tool names keep hyphens, so `check-vat` stays `check-vat`. A grouped command joins its path with `_`.
 
 ## Configuration and instances
 

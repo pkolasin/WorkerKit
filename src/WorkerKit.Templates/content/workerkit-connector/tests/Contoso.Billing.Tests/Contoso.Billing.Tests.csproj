@@ -11,9 +11,11 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalWorkerKit)' == ''">
     <PackageReference Include="WorkerKit.Testing" />
+    <PackageReference Include="WorkerKit.Mcp" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalWorkerKit)' != ''">
     <ProjectReference Include="$(UseLocalWorkerKit)/src/WorkerKit.Testing/WorkerKit.Testing.csproj" />
+    <ProjectReference Include="$(UseLocalWorkerKit)/src/WorkerKit.Mcp/WorkerKit.Mcp.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

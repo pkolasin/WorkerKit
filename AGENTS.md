@@ -16,17 +16,17 @@ In-repo projects reference WorkerKit with `ProjectReference`. A `PackageReferenc
 
 ## Packages
 
-Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack `src/WorkerKit.Sql` with the other libraries.
+Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Soap, Sql, Testing, and Templates. `src/WorkerKit.Mcp` needs the same `dotnet pack` line before a release includes it.
 
 ## Public API and XML docs
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
 Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
 
 ## CLI output
 
-`--json` is a recursive global option. Success writes one document, `{ "ok": true, "data": ... }`. Failure writes `{ "ok": false, "error": { "code": "...", "message": "..." } }`. The stable `error.code` values are `invalid_configuration` and `command_failed` (`CommandErrorCodes`). `run` accepts the flag and ignores it. Its console logs stay on standard output, and a host failure is written to standard error. Every other command sends console logs to standard error, so standard output stays the command result.
+`--json` is a recursive global option. Success writes one document, `{ "ok": true, "data": ... }`. Failure writes `{ "ok": false, "error": { "code": "...", "message": "..." } }`. The stable `error.code` values are `invalid_configuration` and `command_failed` (`CommandErrorCodes`). `run` accepts the flag and ignores it. Its console logs stay on standard output, and a host failure is written to standard error. `mcp serve` accepts the flag and ignores it, because standard output is the MCP protocol. Every other command sends console logs to standard error, so standard output stays the command result.
 
 Handlers write through `ICommandOutput` in `WorkerKit.Abstractions.Commands`. `WriteResult<T>` serializes with a `JsonTypeInfo<T>`. `CommandOutputScope` is an `AsyncLocal` scope: a singleton handler writes into whichever scope is active on the calling flow. `IRedactor` in `WorkerKit.Abstractions.Security` masks secret configuration in that output and in exception text.
 

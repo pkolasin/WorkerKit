@@ -1,0 +1,24 @@
+#nullable enable
+const WorkerKit.Mcp.McpCommandOptions.SectionName = "Mcp" -> string!
+const WorkerKit.Mcp.McpToolNames.MaxLength = 128 -> int
+static WorkerKit.Mcp.McpCommandBuilderExtensions.AddMcp(this WorkerKit.Hosting.WorkerCommands! commands, System.Action<WorkerKit.Mcp.McpCommandOptions!>? configure = null) -> WorkerKit.Hosting.WorkerCommands!
+static WorkerKit.Mcp.McpServeCommand.EnableTelemetry.get -> bool
+static WorkerKit.Mcp.McpServeCommand.OwnsStandardOutput.get -> bool
+static WorkerKit.Mcp.McpServeCommand.Spec.get -> WorkerKit.Abstractions.Commands.CommandSpec!
+static WorkerKit.Mcp.McpServerRunner.RunAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, System.IO.Stream! input, System.IO.Stream! output, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Mcp.McpServerRunner.RunStdioAsync(System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>! tools, string! serverName, string! serverVersion, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Mcp.McpToolCatalog.Create(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, Microsoft.Extensions.Logging.ILogger! logger) -> System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerTool!>!
+static WorkerKit.Mcp.McpToolCatalog.Describe(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options) -> string!
+static WorkerKit.Mcp.McpToolNames.FromPath(System.Collections.Generic.IReadOnlyList<string!>! path) -> string!
+static WorkerKit.Mcp.McpToolNames.PropertyName(WorkerKit.Abstractions.Commands.CommandParameter! parameter) -> string!
+WorkerKit.Mcp.McpCommandBuilderExtensions
+WorkerKit.Mcp.McpCommandOptions
+WorkerKit.Mcp.McpCommandOptions.AllowedRisk.get -> WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Mcp.McpCommandOptions.AllowedRisk.set -> void
+WorkerKit.Mcp.McpCommandOptions.McpCommandOptions() -> void
+WorkerKit.Mcp.McpServeCommand
+WorkerKit.Mcp.McpServeCommand.ExecuteAsync(WorkerKit.Abstractions.Commands.ICommandArgs! args, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Mcp.McpServeCommand.McpServeCommand(Microsoft.Extensions.Options.IOptions<WorkerKit.Mcp.McpCommandOptions!>! options, WorkerKit.Hosting.WorkerCommandCatalog! catalog, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, Microsoft.Extensions.Logging.ILogger<WorkerKit.Mcp.McpServeCommand!>! logger, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory, WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity, Microsoft.Extensions.Hosting.IHostApplicationLifetime! lifetime, WorkerKit.Abstractions.Commands.ICommandOutput! output) -> void
+WorkerKit.Mcp.McpServerRunner
+WorkerKit.Mcp.McpToolCatalog
+WorkerKit.Mcp.McpToolNames

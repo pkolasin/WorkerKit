@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+    <ProjectReference Include="..\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
     <ProjectReference Include="..\..\samples\Vies\WorkerKit.Samples.Vies.csproj" />
     <ProjectReference Include="..\..\samples\OpenMeteo\WorkerKit.Samples.OpenMeteo.csproj" />
     <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
