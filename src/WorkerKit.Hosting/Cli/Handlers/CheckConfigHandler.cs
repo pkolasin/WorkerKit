@@ -2,6 +2,7 @@ using WorkerKit.Abstractions.Data;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting.Health;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Telemetry;
 
@@ -108,6 +109,7 @@ public sealed class CheckConfigHandler
             HealthEndpoints = string.IsNullOrEmpty(listenUrl)
                 ? "disabled"
                 : listenUrl.TrimEnd('/') + "/ (all), " + listenUrl.TrimEnd('/') + "/live (liveness), " + listenUrl.TrimEnd('/') + "/ready (readiness)",
+            HealthFile = HealthReportFile.GetPath(_instance),
         };
 
         foreach (var key in _sections.LeafKeys(_configuration))
@@ -145,6 +147,7 @@ public sealed class CheckConfigHandler
         _output.WriteLine(report.HealthEndpoints == "disabled"
             ? "Health endpoints: disabled"
             : $"Health endpoints: {report.HealthEndpoints}");
+        _output.WriteLine($"Health file: {report.HealthFile}");
         foreach (var note in report.Notes)
         {
             _output.WriteLine(note);

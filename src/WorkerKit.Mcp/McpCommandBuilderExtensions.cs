@@ -23,7 +23,8 @@ public static class McpCommandBuilderExtensions
     /// <see cref="McpCommandOptions.AllowedRisk"/> is not a defined <see cref="CommandRisk"/> value.
     /// </exception>
     /// <remarks>
-    /// Resources and Streamable HTTP are not registered. <see cref="McpToolCatalog"/> is the list a later transport can host.
+    /// Resources are listed only when <paramref name="configure"/> adds them on <see cref="McpCommandOptions.Resources"/>.
+    /// Streamable HTTP is not registered. <see cref="McpToolCatalog"/> is the list a later transport can host.
     /// </remarks>
     public static WorkerCommands AddMcp(this WorkerCommands commands, Action<McpCommandOptions>? configure = null)
     {
@@ -39,10 +40,17 @@ public static class McpCommandBuilderExtensions
         }
 
         var ceiling = configured.AllowedRisk;
+        var logTailLines = configured.LogTailLines;
+        var resources = configured.Resources;
         commands.ConfigureHost(builder =>
         {
             builder.Services.AddOptions<McpCommandOptions>()
-                .Configure(options => options.AllowedRisk = ceiling)
+                .Configure(options =>
+                {
+                    options.AllowedRisk = ceiling;
+                    options.LogTailLines = logTailLines;
+                    options.Resources.CopyFrom(resources);
+                })
                 .Bind(builder.Configuration.GetSection(McpCommandOptions.SectionName))
                 .Validate(
                     options => Enum.IsDefined(options.AllowedRisk),

@@ -19,8 +19,16 @@ public static class ExampleConnectorExtensions
         app.AddOpenMeteo();
         app.AddViesQueue();
         app.AddOutbound();
-        app.Commands.AddMcp();
+        app.Commands.AddMcp(ConfigureMcp);
         return app;
+    }
+
+    /// <summary>Selects the MCP resources this host lists.</summary>
+    /// <param name="mcp">Options for <c>mcp serve</c>.</param>
+    public static void ConfigureMcp(McpCommandOptions mcp)
+    {
+        ArgumentNullException.ThrowIfNull(mcp);
+        mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail();
     }
 
     public static IHostApplicationBuilder AddExampleConnector(this IHostApplicationBuilder builder)

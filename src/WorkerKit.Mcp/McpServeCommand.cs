@@ -36,9 +36,11 @@ public sealed class McpServeCommand(
     {
         ArgumentNullException.ThrowIfNull(args);
         IReadOnlyList<McpServerTool> tools;
+        IReadOnlyList<McpServerResource> resources;
         try
         {
             tools = McpToolCatalog.Create(catalog, options.Value, scopes, logger);
+            resources = McpResourceCatalog.Create(options.Value, catalog, scopes);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentOutOfRangeException or OptionsValidationException)
         {
@@ -49,7 +51,7 @@ public sealed class McpServeCommand(
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.ApplicationStopping);
         try
         {
-            await McpServerRunner.RunStdioAsync(tools, identity.Name, identity.Version, loggerFactory, stop.Token)
+            await McpServerRunner.RunStdioAsync(tools, identity.Name, identity.Version, loggerFactory, stop.Token, resources)
                 .ConfigureAwait(false);
             return ExitCodes.Success;
         }

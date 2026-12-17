@@ -29,7 +29,8 @@ public static class SerilogHostBuilderExtensions
     /// <exception cref="InvalidOperationException">The log directory cannot be created.</exception>
     /// <remarks>
     /// A missing <c>LogFile:Path</c> falls back to <c>logs/worker-.json</c>, <c>LogFile:RetainedFileCount</c> to 14,
-    /// and <c>LogFile:FlushIntervalSeconds</c> to 1. The file sink flushes at least once per second.
+    /// and <c>LogFile:FlushIntervalSeconds</c> to 1. <c>LogFile:Enabled</c> defaults to true.
+    /// When it is false, the rolling file sink is not added. The file sink flushes at least once per second.
     /// OTLP export is skipped when <paramref name="enableTelemetry"/> is false or
     /// <see cref="OtlpLogExportSettings.FromConfiguration"/> returns null.
     /// <c>run</c> writes the console sink to standard output. Every other command writes it to standard error,
@@ -43,11 +44,12 @@ public static class SerilogHostBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(instance);
+        var fileLogging = builder.Configuration.GetValue(LogFileOptions.SectionName + ":Enabled", true);
         var relativePath = builder.Configuration.GetValue(LogFileOptions.SectionName + ":Path", "logs/worker-.json")
             ?? "logs/worker-.json";
-        var path = instance.ResolvePath(relativePath);
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
+        var path = fileLogging ? instance.ResolvePath(relativePath) : "";
+        var directory = fileLogging ? Path.GetDirectoryName(path) : null;
+        if (fileLogging && !string.IsNullOrEmpty(directory))
         {
             try
             {
@@ -93,13 +95,16 @@ public static class SerilogHostBuilderExtensions
                 PreferConsoleStandardError(builder.Configuration);
             }
 
-            configuration.WriteTo.File(
-                formatter: new RenderedCompactJsonFormatter(),
-                path: path,
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: retained,
-                shared: true,
-                flushToDiskInterval: TimeSpan.FromSeconds(Math.Max(1, flushSeconds)));
+            if (fileLogging)
+            {
+                configuration.WriteTo.File(
+                    formatter: new RenderedCompactJsonFormatter(),
+                    path: path,
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: retained,
+                    shared: true,
+                    flushToDiskInterval: TimeSpan.FromSeconds(Math.Max(1, flushSeconds)));
+            }
 
             configuration
                 .ReadFrom.Configuration(builder.Configuration)

@@ -110,6 +110,8 @@ WorkerKit.Abstractions.Options.DataOptions.Provider.get -> string!
 WorkerKit.Abstractions.Options.DataOptions.Provider.set -> void
 WorkerKit.Abstractions.Options.HealthOptions
 WorkerKit.Abstractions.Options.HealthOptions.HealthOptions() -> void
+WorkerKit.Abstractions.Options.HealthOptions.FileStaleMultiplier.get -> int
+WorkerKit.Abstractions.Options.HealthOptions.FileStaleMultiplier.set -> void
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGraceFor(System.TimeSpan interval) -> System.TimeSpan
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGracePadding.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGracePadding.set -> void
@@ -157,6 +159,8 @@ WorkerKit.Abstractions.Options.InstanceOptions.RequireLock.set -> void
 WorkerKit.Abstractions.Options.InstanceOptions.TempDirectory.get -> string!
 WorkerKit.Abstractions.Options.InstanceOptions.TempDirectory.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions
+WorkerKit.Abstractions.Options.LogFileOptions.Enabled.get -> bool
+WorkerKit.Abstractions.Options.LogFileOptions.Enabled.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.FlushIntervalSeconds.get -> int
 WorkerKit.Abstractions.Options.LogFileOptions.FlushIntervalSeconds.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.LogFileOptions() -> void

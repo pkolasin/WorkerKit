@@ -41,5 +41,7 @@ internal sealed class CheckConfigReport
 
     public string HealthEndpoints { get; set; } = "";
 
+    public string HealthFile { get; set; } = "";
+
     public List<string> Notes { get; set; } = [];
 }

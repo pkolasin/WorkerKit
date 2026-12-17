@@ -48,6 +48,44 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public void Service_name_follows_otel_precedence_and_blank_values_fall_through()
+    {
+        Assert.Equal("FromEnvironment", ServiceName(" FromEnvironment ", "service.name=FromAttributes", "FromFile"));
+        Assert.Equal("FromAttributes", ServiceName("   ", "service.name=%20FromAttributes%20,service.instance.id=other,team=billing", "FromFile"));
+        Assert.Equal("FromFile", ServiceName("", "service.name=   ,team=kept", " FromFile "));
+        Assert.Equal("Contoso.Billing", ServiceName(null, "service.name=", "   "));
+        Assert.Equal("Contoso.Billing", ServiceName(" ", null, ""));
+
+        var identity = CreateIdentity(" ", "service.name=FromAttributes,service.instance.id=other,service.version=9,team=billing", "FromFile");
+        Assert.Equal("FromAttributes", identity.ServiceName);
+        Assert.Equal("ares", identity.InstanceName);
+        Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.name"));
+        Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.instance.id"));
+        Assert.False(identity.AdditionalResourceAttributes.ContainsKey("service.version"));
+        Assert.Equal("billing", identity.AdditionalResourceAttributes["team"]);
+        var attributes = identity.ToSerilogAttributes();
+        Assert.Equal("FromAttributes", attributes["service.name"]);
+        Assert.Equal("ares", attributes["service.instance.id"]);
+        Assert.Equal("billing", attributes["team"]);
+    }
+
+    private static string ServiceName(string? otelServiceName, string? resourceAttributes, string? configured)
+    {
+        return CreateIdentity(otelServiceName, resourceAttributes, configured).ServiceName;
+    }
+
+    private static TelemetryIdentity CreateIdentity(string? otelServiceName, string? resourceAttributes, string? configured)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OTEL_SERVICE_NAME"] = otelServiceName,
+            ["OTEL_RESOURCE_ATTRIBUTES"] = resourceAttributes,
+            ["Telemetry:ServiceName"] = configured,
+        }).Build();
+        return TelemetryIdentity.Create(configuration, "Contoso.Billing", "Production", new FakeInstance("ares"));
+    }
+
+    [Fact]
     public void Blank_service_name_falls_back_to_the_application_name()
     {
         var configuration = new ConfigurationBuilder().Build();

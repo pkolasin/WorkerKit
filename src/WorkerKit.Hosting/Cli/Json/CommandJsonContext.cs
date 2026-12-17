@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WorkerKit.Hosting.Health;
 
 namespace WorkerKit.Hosting.Cli;
 
@@ -8,6 +9,7 @@ namespace WorkerKit.Hosting.Cli;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(VersionPayload))]
 [JsonSerializable(typeof(CheckConfigReport))]
+[JsonSerializable(typeof(HealthReportFileDocument))]
 [JsonSerializable(typeof(string))]
 internal partial class CommandJsonContext : JsonSerializerContext
 {

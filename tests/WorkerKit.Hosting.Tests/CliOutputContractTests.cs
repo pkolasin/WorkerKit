@@ -25,6 +25,9 @@ public sealed class SecretKeyRulesTests
     [InlineData("Http:Authorization")]
     [InlineData("Gateway:SubscriptionKey")]
     [InlineData("Key")]
+    [InlineData("Storage:AccountKey")]
+    [InlineData("License:LicenseKey")]
+    [InlineData("Auth:SharedKey")]
     public void Secret_names_match(string key)
     {
         Assert.True(SecretKeyRules.IsSecret(key));
@@ -40,6 +43,7 @@ public sealed class SecretKeyRulesTests
     [InlineData("Keyboard")]
     [InlineData("Worker:Name")]
     [InlineData("OpenMeteo:BaseAddress")]
+    [InlineData("Animal:Monkey")]
     public void Identifier_names_are_not_secret(string key)
     {
         Assert.False(SecretKeyRules.IsSecret(key));
@@ -169,6 +173,15 @@ public sealed class CommandJsonTests
         Assert.DoesNotContain(connectionString, json.StandardOutput, StringComparison.Ordinal);
         Assert.DoesNotContain("live-key-value", json.StandardOutput, StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(document.Data.GetProperty("telemetryService").GetString()));
+
+        await using var named = WorkerAppTester.Create<CommandJsonTests>()
+            .UseSetting("OTEL_SERVICE_NAME", " ")
+            .UseSetting("OTEL_RESOURCE_ATTRIBUTES", "service.name=FromAttributes")
+            .UseSetting("Telemetry:ServiceName", "FromFile")
+            .Build();
+        var namedJson = await named.RunCommandAsync("check-config", "--json");
+        Assert.Equal(ExitCodes.Success, namedJson.ExitCode);
+        Assert.Equal("FromAttributes", namedJson.ReadJson().Data.GetProperty("telemetryService").GetString());
 
         await using var invalid = WorkerAppTester.Create<CommandJsonTests>()
             .UseSetting("Health:PublisherPeriodSeconds", "0")

@@ -24,4 +24,11 @@ public sealed class LogFileOptions
     /// <remarks>The initializer is <c>1</c>. <see cref="RangeAttribute"/> allows 1 through 3600.</remarks>
     [Range(1, 3_600, ErrorMessage = "LogFile:FlushIntervalSeconds must be between 1 and 3600.")]
     public int FlushIntervalSeconds { get; set; } = 1;
+
+    /// <summary>
+    /// When <see langword="false"/>, the host does not write a rolling log file.
+    /// The log-tail MCP resource is omitted in that case.
+    /// </summary>
+    /// <remarks>The initializer is <see langword="true"/>.</remarks>
+    public bool Enabled { get; set; } = true;
 }
