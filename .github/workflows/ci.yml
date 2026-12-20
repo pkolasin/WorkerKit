@@ -26,6 +26,7 @@ jobs:
           dotnet pack src/WorkerKit.Abstractions/WorkerKit.Abstractions.csproj -c Release -o artifacts/packages --nologo
           dotnet pack src/WorkerKit.Hosting/WorkerKit.Hosting.csproj -c Release -o artifacts/packages --nologo
           dotnet pack src/WorkerKit.Mcp/WorkerKit.Mcp.csproj -c Release -o artifacts/packages --nologo
+          dotnet pack src/WorkerKit.Logging.Serilog/WorkerKit.Logging.Serilog.csproj -c Release -o artifacts/packages --nologo
           dotnet pack src/WorkerKit.Soap/WorkerKit.Soap.csproj -c Release -o artifacts/packages --nologo
           dotnet pack src/WorkerKit.Sql/WorkerKit.Sql.csproj -c Release -o artifacts/packages --nologo
           dotnet pack src/WorkerKit.Testing/WorkerKit.Testing.csproj -c Release -o artifacts/packages --nologo
