@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>WorkerKit.Logging.Serilog</RootNamespace>
+    <Description>Optional Serilog console and file logging for a WorkerKit host.</Description>
+    <PackageDescription>Optional Serilog console and file logging for a WorkerKit host.</PackageDescription>
+    <PackageTags>workerkit;serilog;logging</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Formatting.Compact" />
+    <PackageReference Include="Serilog.Settings.Configuration" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+</Project>

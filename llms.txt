@@ -1,6 +1,6 @@
 # WorkerKit
 
-> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. Packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. ExampleHost and the samples are not packages. CI and release workflows pack those libraries, including WorkerKit.Mcp.
+> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. Packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. ExampleHost and the samples are not packages. CI and release workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates.
 
 The libraries multi-target `net8.0` and `net10.0`. A project that targets `net9.0` uses the `net8.0` assets. There is no `net9.0` target. The template (`dotnet new workerkit-connector`) offers `net10.0` (default) and `net8.0`.
 
@@ -27,6 +27,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 
 - [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md): queues, identity, options, and reflection-free command contracts
 - [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, file logging, and OpenTelemetry
+- [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md): optional Serilog console and file writers
 - [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools for agent-visible commands
 - [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
 - [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): SQL Server and PostgreSQL dialects, leased queues, bulk copy, and schema migrations

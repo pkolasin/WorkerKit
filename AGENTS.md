@@ -16,11 +16,11 @@ In-repo projects reference WorkerKit with `ProjectReference`. A `PackageReferenc
 
 ## Packages
 
-Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates.
+Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog is packed from this repository; adding it to those workflow pack lines is an owner change.
 
 ## Public API and XML docs
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
 Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
 

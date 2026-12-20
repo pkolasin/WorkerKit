@@ -4,13 +4,20 @@ namespace WorkerKit.Hosting.Cli;
 /// Selects the console log stream for the current async flow.
 /// <c>run</c> leaves this unset and logs to standard output. Every other command sets it so logs use standard error.
 /// </summary>
-internal static class ConsoleLogRouting
+public static class ConsoleLogRouting
 {
     private static readonly AsyncLocal<bool> StandardError = new();
 
+    /// <summary>
+    /// True when the current command sends console logs to standard error.
+    /// <c>run</c> leaves this false. CLI commands and <c>mcp serve</c> set it for the duration of the command.
+    /// </summary>
+    /// <remarks>
+    /// A replacement file writer can read this value for <c>LogFile:Scope</c> <c>Run</c>, which writes only from <c>run</c>.
+    /// </remarks>
     public static bool UseStandardError => StandardError.Value;
 
-    public static IDisposable ToStandardError()
+    internal static IDisposable ToStandardError()
     {
         var prior = StandardError.Value;
         StandardError.Value = true;

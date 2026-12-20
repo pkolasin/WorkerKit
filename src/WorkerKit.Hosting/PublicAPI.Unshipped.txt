@@ -1,6 +1,7 @@
 #nullable enable
 WorkerKit.Hosting.AppIdentity
 WorkerKit.Hosting.Cli.CommandErrorCodes
+WorkerKit.Hosting.Cli.ConsoleLogRouting
 WorkerKit.Hosting.Cli.ConsoleCommandOutput
 WorkerKit.Hosting.Cli.ConsoleCommandOutput.ConsoleCommandOutput() -> void
 WorkerKit.Hosting.Cli.ConsoleCommandOutput.IsJson.get -> bool
@@ -435,7 +436,9 @@ static WorkerKit.Hosting.InstanceLocator.Validate(string! name) -> string!
 static WorkerKit.Hosting.InstanceLock.Acquire(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> WorkerKit.Hosting.InstanceLock!
 static WorkerKit.Hosting.Queues.DeadLetter<T>.operator !=(WorkerKit.Hosting.Queues.DeadLetter<T>? left, WorkerKit.Hosting.Queues.DeadLetter<T>? right) -> bool
 static WorkerKit.Hosting.Queues.DeadLetter<T>.operator ==(WorkerKit.Hosting.Queues.DeadLetter<T>? left, WorkerKit.Hosting.Queues.DeadLetter<T>? right) -> bool
+static WorkerKit.Hosting.Cli.ConsoleLogRouting.UseStandardError.get -> bool
 static WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions.AddWorkerFileLogging(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions.RemoveWorkerFileLogging(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Hosting.StartupValidation.GetFailures(System.IServiceProvider! services) -> System.Collections.Generic.IReadOnlyList<string!>!
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.FromConfiguration(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> WorkerKit.Hosting.Telemetry.OtlpLogExportSettings?
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.IsEnabled(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> bool
