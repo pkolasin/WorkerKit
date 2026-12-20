@@ -40,13 +40,25 @@ public static class FileLoggingBuilderExtensions
     }
 
     /// <summary>
-    /// Removes the built-in file provider and its <see cref="ILogFileLocation"/> so a replacement writer can take over
-    /// after <see cref="AddWorkerFileLogging"/> has already run.
+    /// Removes the built-in file provider and its <see cref="ILogFileLocation"/> so a replacement writer can take over.
     /// </summary>
-    /// <param name="services">Host services that may already hold the built-in registrations.</param>
-    internal static void RemoveBuiltInFileLogging(IServiceCollection services)
+    /// <param name="builder">Host builder whose built-in file logger should be removed.</param>
+    /// <returns><paramref name="builder"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
+    /// <remarks>
+    /// A logging package can call this from <c>ConfigureHost</c> or after <see cref="WorkerHostBuilder"/> returns.
+    /// When the built-in provider was never added, the builder is left unchanged.
+    /// The replacement writer registers its own <see cref="ILogFileLocation"/> and <see cref="ILogFlusher"/>.
+    /// </remarks>
+    public static IHostApplicationBuilder RemoveWorkerFileLogging(this IHostApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(builder);
+        RemoveBuiltInFileLogging(builder.Services);
+        return builder;
+    }
+
+    private static void RemoveBuiltInFileLogging(IServiceCollection services)
+    {
         var builtIn = services.Any(static descriptor =>
             descriptor.ServiceType == typeof(FileLoggerProvider)
             || descriptor.ImplementationType == typeof(BuiltInLogFileLocation));
@@ -81,7 +93,9 @@ public static class FileLoggingBuilderExtensions
 
     private static bool FactoryResolvesFileLogger(ServiceDescriptor descriptor)
     {
-        // The built-in factories are static lambdas declared on this type.
-        return descriptor.ImplementationFactory?.Method.DeclaringType == typeof(FileLoggingBuilderExtensions);
+        // Static lambdas compile to a nested type whose declaring type is this class.
+        var declaring = descriptor.ImplementationFactory?.Method.DeclaringType;
+        return declaring == typeof(FileLoggingBuilderExtensions)
+            || declaring?.DeclaringType == typeof(FileLoggingBuilderExtensions);
     }
 }

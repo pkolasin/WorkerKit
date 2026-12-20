@@ -4,7 +4,7 @@ Phase 1, step 5b. `WorkerKit.Logging.Serilog` is a thin, optional package on top
 
 ## Registration
 
-A connector calls `AddWorkerSerilog` on `WorkerAppBuilder` or on the `IHostApplicationBuilder` passed to `ConfigureHost`. That callback runs before `AddWorkerFileLogging`. The Serilog package registers its own `ILogFileLocation`, and the built-in `WorkerKitFile` provider stays out.
+A connector calls `AddWorkerSerilog` on `WorkerAppBuilder` or on the `IHostApplicationBuilder` passed to `ConfigureHost`. That callback runs before `AddWorkerFileLogging`. The Serilog package registers its own `ILogFileLocation`, and the built-in `WorkerKitFile` provider stays out. If the built-in provider is already registered, `RemoveWorkerFileLogging` drops it. `ConsoleLogRouting.UseStandardError` is the public read-only signal for console stream and `LogFile:Scope` `Run`.
 
 `AddWorkerSerilog` removes the Microsoft.Extensions.Logging console provider and leaves every other `ILoggerProvider` in place. `AddSerilog` is called with `writeToProviders: true` so the host OpenTelemetry logger provider still receives each event.
 

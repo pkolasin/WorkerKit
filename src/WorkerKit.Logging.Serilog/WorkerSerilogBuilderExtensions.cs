@@ -54,7 +54,7 @@ public static class WorkerSerilogBuilderExtensions
         var instance = builder.GetInstance();
         builder.Services.AddSingleton<SerilogLoggingMarker>();
         RemoveConsoleLoggerProvider(builder.Services);
-        FileLoggingBuilderExtensions.RemoveBuiltInFileLogging(builder.Services);
+        builder.RemoveWorkerFileLogging();
         builder.Services.RemoveAll<ILogFileLocation>();
         builder.Services.AddSingleton<ILogFileLocation, SerilogLogFileLocation>();
 
