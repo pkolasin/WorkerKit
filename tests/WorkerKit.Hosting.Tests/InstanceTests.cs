@@ -314,6 +314,24 @@ public sealed class InstanceConfigurationTests
     }
 }
 
+public sealed class InstanceDirectoryTests
+{
+    [Fact]
+    public void Concurrent_CreateWritable_calls_succeed_on_the_same_directory()
+    {
+        var directory = Directory.CreateTempSubdirectory("wk-writable").FullName;
+        try
+        {
+            Parallel.For(0, 32, _ => InstanceEnvironment.CreateWritable(directory));
+            Assert.Empty(Directory.GetFiles(directory, ".write-test*"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}
+
 public sealed class InstanceLockTests
 {
     [Fact]

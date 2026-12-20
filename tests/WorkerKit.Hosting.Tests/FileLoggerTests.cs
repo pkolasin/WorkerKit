@@ -508,7 +508,11 @@ public sealed class FileLoggerTests
         var lines = new List<string>();
         foreach (var file in Directory.EnumerateFiles(logs, "worker-*.json").OrderBy(path => path, StringComparer.Ordinal))
         {
-            foreach (var line in File.ReadAllLines(file))
+            // The live writer holds FileAccess.Write. File.ReadAllLines opens with FileShare.Read,
+            // which Windows rejects while that writer is still open.
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            while (reader.ReadLine() is { } line)
             {
                 if (line.Length > 0)
                 {
