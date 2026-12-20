@@ -1,12 +1,12 @@
 ---
 description: XML documentation, PublicAPI files, and AOT-compatible public APIs for the WorkerKit library projects
-globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**, src/WorkerKit.Mcp/**, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
+globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**, src/WorkerKit.Logging.Serilog/**, src/WorkerKit.Mcp/**, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
 alwaysApply: false
 ---
 
 # Public API and XML docs
 
-`Directory.Build.props` sets `GenerateDocumentationFile` and adds CS1591 to `WarningsAsErrors` for WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing. The SDK reads `GenerateDocumentationFile` before `Directory.Build.targets`, so the property is set in the props file and the compiler receives `/doc`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
+`Directory.Build.props` sets `GenerateDocumentationFile` and adds CS1591 to `WarningsAsErrors` for WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing. The SDK reads `GenerateDocumentationFile` before `Directory.Build.targets`, so the property is set in the props file and the compiler receives `/doc`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
 
 `Directory.Build.targets` adds the Roslyn `Microsoft.CodeAnalysis.PublicApiAnalyzers` package for packable projects (`IsPackable == 'true'`), unless `WorkerKitPublicApiAnalyzers` is `false`. `WorkerKit.Templates` sets that property to false and opts out. Samples, tests, and ExampleHost are not packable and do not ship XML docs.
 
@@ -14,6 +14,7 @@ Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
 
 - `src/WorkerKit.Abstractions/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Hosting/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Logging.Serilog/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Mcp/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Soap/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Sql/PublicAPI.Unshipped.txt`

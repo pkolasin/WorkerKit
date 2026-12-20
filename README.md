@@ -9,6 +9,7 @@ Generic host for data connectors and processing workers. One program runs as a c
 ```
 src/WorkerKit.Abstractions   contracts (queues, identity, options). Packs as WorkerKit.Abstractions.
 src/WorkerKit.Hosting        host, CLI, health, file logging, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
+src/WorkerKit.Logging.Serilog optional Serilog console and file writers. Packs as WorkerKit.Logging.Serilog.
 src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
 src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
 src/WorkerKit.Sql            SQL Server and PostgreSQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
@@ -19,6 +20,7 @@ samples/Vies                 EU VIES SOAP client, `check-vat`, and the `vies-que
 samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodic worker
 samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
+tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
 tests/WorkerKit.Sql.Tests       dialect, lease, bulk, and migration tests, net8.0 and net10.0
 tests/WorkerKit.Templates.Tests packs the libraries, instantiates the template, and builds it
 tests/ExampleHost.Tests          host composition tests, net10.0
@@ -41,7 +43,7 @@ Library namespaces match the folder under `WorkerKit.*`. The host root namespace
 
 ## Packages and versions
 
-The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed.
+The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed.
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
