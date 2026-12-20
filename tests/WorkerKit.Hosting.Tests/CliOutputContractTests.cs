@@ -360,10 +360,7 @@ public sealed class ConsoleLogRoutingTests
                 environmentName: "Production",
                 operatingSystemIntegration: false).Build();
             host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("stdout-log-marker");
-            if (host.Services.GetService<Serilog.ILogger>() is IDisposable logger)
-            {
-                logger.Dispose();
-            }
+            host.Dispose();
         }
         finally
         {

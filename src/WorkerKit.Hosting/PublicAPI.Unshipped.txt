@@ -17,7 +17,7 @@ const WorkerKit.Hosting.Cli.CommandErrorCodes.CommandFailed = "command_failed" -
 const WorkerKit.Hosting.Cli.CommandErrorCodes.InvalidConfiguration = "invalid_configuration" -> string!
 WorkerKit.Hosting.Cli.ExitCodes
 WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler
-WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.CheckConfigHandler(Microsoft.Extensions.Hosting.IHostEnvironment! environment, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.IServiceProvider! services, WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Instances.IInstanceContext! instance, WorkerKit.Abstractions.Identity.WorkerAppIdentity! application, WorkerKit.Hosting.Configuration.OptionsSectionCatalog! sections, WorkerKit.Abstractions.Security.IRedactor! redactor) -> void
+WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.CheckConfigHandler(Microsoft.Extensions.Hosting.IHostEnvironment! environment, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.IServiceProvider! services, WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Instances.IInstanceContext! instance, WorkerKit.Abstractions.Identity.WorkerAppIdentity! application, WorkerKit.Hosting.Configuration.OptionsSectionCatalog! sections, WorkerKit.Abstractions.Security.IRedactor! redactor, WorkerKit.Hosting.Logging.ILogFileLocation! logFiles) -> void
 WorkerKit.Hosting.Cli.Handlers.CheckConfigHandler.Execute() -> int
 WorkerKit.Hosting.Cli.Handlers.VersionHandler
 WorkerKit.Hosting.Cli.Handlers.VersionHandler.Execute() -> int
@@ -167,7 +167,18 @@ WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.InMemoryWorkQueue(System.TimeProvi
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.Name.get -> string!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.PendingCount.get -> long?
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-WorkerKit.Hosting.SerilogHostBuilderExtensions
+WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions
+WorkerKit.Hosting.Logging.ILogFileLocation
+WorkerKit.Hosting.Logging.ILogFileLocation.Directory.get -> string!
+WorkerKit.Hosting.Logging.ILogFileLocation.FilePattern.get -> string!
+WorkerKit.Hosting.Logging.ILogFileLocation.IsEnabled.get -> bool
+WorkerKit.Hosting.Logging.ILogFileLocation.Writer.get -> string!
+WorkerKit.Hosting.Logging.ILogFlusher
+WorkerKit.Hosting.Logging.ILogFlusher.Flush() -> void
+const WorkerKit.Hosting.Logging.ILogFileLocation.BuiltInWriter = "built-in" -> string!
+WorkerKit.Hosting.Validation.LogFileOptionsValidator
+WorkerKit.Hosting.Validation.LogFileOptionsValidator.LogFileOptionsValidator() -> void
+WorkerKit.Hosting.Validation.LogFileOptionsValidator.Validate(string? name, WorkerKit.Abstractions.Options.LogFileOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
 WorkerKit.Hosting.StartupValidation
 WorkerKit.Hosting.Telemetry.OtlpLogExportSettings
 WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.<Clone>$() -> WorkerKit.Hosting.Telemetry.OtlpLogExportSettings!
@@ -185,7 +196,6 @@ WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.Protocol.init -> void
 WorkerKit.Hosting.Telemetry.OtlpProtocolKind
 WorkerKit.Hosting.Telemetry.OtlpProtocolKind.Grpc = 0 -> WorkerKit.Hosting.Telemetry.OtlpProtocolKind
 WorkerKit.Hosting.Telemetry.OtlpProtocolKind.HttpProtobuf = 1 -> WorkerKit.Hosting.Telemetry.OtlpProtocolKind
-WorkerKit.Hosting.Telemetry.TelemetryExportSuppression
 WorkerKit.Hosting.Telemetry.TelemetryIdentity
 WorkerKit.Hosting.Telemetry.TelemetryIdentity.<Clone>$() -> WorkerKit.Hosting.Telemetry.TelemetryIdentity!
 WorkerKit.Hosting.Telemetry.TelemetryIdentity.Deconstruct(out string! ServiceName, out string! ServiceVersion, out string! InstanceName, out string! HostName, out string! EnvironmentName) -> void
@@ -203,7 +213,7 @@ WorkerKit.Hosting.Telemetry.TelemetryIdentity.ServiceName.init -> void
 WorkerKit.Hosting.Telemetry.TelemetryIdentity.ServiceVersion.get -> string!
 WorkerKit.Hosting.Telemetry.TelemetryIdentity.ServiceVersion.init -> void
 WorkerKit.Hosting.Telemetry.TelemetryIdentity.TelemetryIdentity(string! ServiceName, string! ServiceVersion, string! InstanceName, string! HostName, string! EnvironmentName) -> void
-WorkerKit.Hosting.Telemetry.TelemetryIdentity.ToSerilogAttributes() -> System.Collections.Generic.Dictionary<string!, object!>!
+WorkerKit.Hosting.Telemetry.TelemetryIdentity.ToResourceAttributes() -> System.Collections.Generic.Dictionary<string!, object!>!
 WorkerKit.Hosting.Telemetry.TelemetryPipeline
 WorkerKit.Hosting.Telemetry.TelemetryPipeline.OtlpExporterEnabled.get -> bool
 WorkerKit.Hosting.Telemetry.TelemetryPipeline.TelemetryPipeline(bool otlpExporterEnabled) -> void
@@ -425,7 +435,7 @@ static WorkerKit.Hosting.InstanceLocator.Validate(string! name) -> string!
 static WorkerKit.Hosting.InstanceLock.Acquire(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> WorkerKit.Hosting.InstanceLock!
 static WorkerKit.Hosting.Queues.DeadLetter<T>.operator !=(WorkerKit.Hosting.Queues.DeadLetter<T>? left, WorkerKit.Hosting.Queues.DeadLetter<T>? right) -> bool
 static WorkerKit.Hosting.Queues.DeadLetter<T>.operator ==(WorkerKit.Hosting.Queues.DeadLetter<T>? left, WorkerKit.Hosting.Queues.DeadLetter<T>? right) -> bool
-static WorkerKit.Hosting.SerilogHostBuilderExtensions.AddWorkerSerilog(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, WorkerKit.Abstractions.Instances.IInstanceContext! instance, bool enableTelemetry, WorkerKit.Abstractions.Identity.WorkerAppIdentity? application = null) -> void
+static WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions.AddWorkerFileLogging(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Hosting.StartupValidation.GetFailures(System.IServiceProvider! services) -> System.Collections.Generic.IReadOnlyList<string!>!
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.FromConfiguration(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> WorkerKit.Hosting.Telemetry.OtlpLogExportSettings?
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.IsEnabled(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> bool
@@ -433,7 +443,6 @@ static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.ParseHeaders(string? ra
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.ParseProtocol(string? raw) -> WorkerKit.Hosting.Telemetry.OtlpProtocolKind
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.operator !=(WorkerKit.Hosting.Telemetry.OtlpLogExportSettings? left, WorkerKit.Hosting.Telemetry.OtlpLogExportSettings? right) -> bool
 static WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.operator ==(WorkerKit.Hosting.Telemetry.OtlpLogExportSettings? left, WorkerKit.Hosting.Telemetry.OtlpLogExportSettings? right) -> bool
-static WorkerKit.Hosting.Telemetry.TelemetryExportSuppression.Begin(bool _) -> System.IDisposable!
 static WorkerKit.Hosting.Telemetry.TelemetryIdentity.Create(Microsoft.Extensions.Configuration.IConfiguration! configuration, WorkerKit.Abstractions.Identity.WorkerAppIdentity! application, string! environmentName, WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> WorkerKit.Hosting.Telemetry.TelemetryIdentity!
 static WorkerKit.Hosting.Telemetry.TelemetryIdentity.Create(Microsoft.Extensions.Configuration.IConfiguration! configuration, string! applicationName, string! environmentName, WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> WorkerKit.Hosting.Telemetry.TelemetryIdentity!
 static WorkerKit.Hosting.Telemetry.TelemetryIdentity.ReadServiceVersion() -> string!

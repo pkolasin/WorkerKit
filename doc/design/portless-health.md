@@ -54,7 +54,7 @@ app.Commands.AddMcp(mcp =>
 | `workerkit://health` | `health.json`. Missing, stale, or unreadable is `status: Unknown`, never Healthy. |
 | `workerkit://config` | Effective configuration for sections in `OptionsSectionCatalog`. An empty catalog emits the full configuration tree. Secret keys are masked with `IRedactor.Mask`. Other strings pass through `IRedactor.Redact`. |
 | `workerkit://commands` | The same tool list `McpToolCatalog.Describe` writes: name, description, input schema, annotations. |
-| `workerkit://logs/tail` | Last N lines of the newest file in `IInstanceContext.LogDirectory`, redacted. Listed only when `LogFile:Enabled` is true (the default). Otherwise it is absent from the list. An empty log directory is listed and reads as a short plain-text note. |
+| `workerkit://logs/tail` | Last N lines of the newest file matching `ILogFileLocation.FilePattern`, redacted. Listed only when that location is enabled (`LogFile:Enabled` true by default). Otherwise it is absent from the list. An empty log directory is listed and reads as a short plain-text note. |
 
 `Key`, `Credential`, and `Authorization` are already secret names. The key rule also treats a segment that ends in `Key` with an uppercase `K` (`AccountKey`, `LicenseKey`, `SharedKey`) as secret, still excluding identifier names such as `PrimaryKey`. `IRedactor.MarkKey` remains the explicit opt-in.
 
@@ -64,12 +64,12 @@ app.Commands.AddMcp(mcp =>
 
 `service.name` is the first non-white-space value among `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. Those keys are read from `IConfiguration`, which the generic host fills from the environment. A white-space or empty value falls through to the next source. `service.instance.id` stays the instance name.
 
-`OTEL_RESOURCE_ATTRIBUTES` (`key=value` pairs, commas between pairs, values percent-decoded) adds attributes. `service.name` in that list is only the service-name fallback above. It does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`. Malformed pairs are ignored. The same extra attributes are copied onto the Serilog resource attributes.
+`OTEL_RESOURCE_ATTRIBUTES` (`key=value` pairs, commas between pairs, values percent-decoded) adds attributes. `service.name` in that list is only the service-name fallback above. It does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`. Malformed pairs are ignored. The same attributes are on the OpenTelemetry resource for traces, metrics, and logs.
 
 ## Implementation notes
 
 `Key`, `Credential`, and `Authorization` were already secret names. A segment whose `Key` suffix starts with an uppercase `K` (`AccountKey`, `LicenseKey`, `SharedKey`) is now secret as well. Identifier names such as `PrimaryKey` stay public. `IRedactor.MarkKey` is the explicit opt-in.
 
-`LogFile:Enabled` defaults to true. When it is false, the rolling file sink is not added and `workerkit://logs/tail` is not listed. An empty log directory is still listed and reads as a short note. This option stays the switch for now. When Serilog moves to `WorkerKit.Logging.Serilog`, the switch becomes a DI service registered by that logging package, and the log resource asks that service instead of reading `LogFile:Enabled`.
+`LogFile:Enabled` defaults to true. When it is false, the built-in file provider is not added and `workerkit://logs/tail` is not listed. An empty log directory is still listed and reads as a short note. The resource asks `ILogFileLocation`, which the built-in provider registers. A later logging package can register its own location and replace that provider. With `LogFile:Scope` `Run`, `mcp serve` does not write, and the tail still reads files written by `run`.
 
 `health.json` entries are an array ordered by name. `doc/mcp-tools.json` contains the tool list and the resource list. `workerkit://commands` is the tool list only.

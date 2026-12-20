@@ -32,6 +32,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddValidatedOptions<DataOptions>(configuration.GetSection(DataOptions.SectionName));
         services.AddSingleton<IValidateOptions<DataOptions>, DataOptionsValidator>();
         services.AddValidatedOptions<LogFileOptions>(configuration.GetSection(LogFileOptions.SectionName));
+        services.AddSingleton<IValidateOptions<LogFileOptions>, LogFileOptionsValidator>();
         services.AddValidatedOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName));
         services.AddSingleton<IValidateOptions<InstanceOptions>, InstanceOptionsValidator>();
 

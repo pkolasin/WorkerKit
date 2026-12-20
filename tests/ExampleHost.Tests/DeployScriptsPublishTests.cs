@@ -156,6 +156,11 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
     [Fact]
     public void Systemd_update_dry_run_refuses_a_default_instance_and_keeps_appsettings()
     {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/bash"))
+        {
+            return;
+        }
+
         var publishDir = _fixture.PublishDir;
         var update = Path.Combine(publishDir, "deploy", "systemd", "update.sh");
         var install = Path.Combine(publishDir, "deploy", "systemd", "install.sh");

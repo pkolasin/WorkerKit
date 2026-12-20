@@ -14,8 +14,8 @@ public enum OtlpProtocolKind
 
 /// <summary>
 /// OTLP settings read from the standard <c>OTEL_EXPORTER_OTLP_*</c> configuration keys.
-/// Export stays off until <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set. The .NET exporter and the
-/// Serilog sink both default to gRPC on port 4317 when the protocol is omitted.
+/// Export stays off until <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set. The .NET exporter
+/// defaults to gRPC on port 4317 when the protocol is omitted.
 /// </summary>
 /// <param name="Endpoint">Trimmed <see cref="EndpointKey"/>.</param>
 /// <param name="LogsEndpoint">Trimmed <see cref="LogsEndpointKey"/>, or null when that key is empty.</param>

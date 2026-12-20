@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using WorkerKit.Abstractions.Security;
 
 namespace WorkerKit.Mcp;
@@ -7,11 +8,22 @@ internal static class McpLogTail
 {
     internal const int MaxBytes = 1024 * 1024;
 
-    public static string Read(string directory, int lines, IRedactor redactor)
+    public static string Read(string directory, string filePattern, int lines, IRedactor redactor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePattern);
         ArgumentNullException.ThrowIfNull(redactor);
         if (!Directory.Exists(directory))
+        {
+            return "No log files are in the log directory.\n";
+        }
+
+        Regex pattern;
+        try
+        {
+            pattern = new Regex(filePattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        }
+        catch (RegexParseException)
         {
             return "No log files are in the log directory.\n";
         }
@@ -20,7 +32,7 @@ internal static class McpLogTail
         foreach (var path in Directory.EnumerateFiles(directory))
         {
             var info = new FileInfo(path);
-            if (info.Name.StartsWith('.'))
+            if (!pattern.IsMatch(info.Name))
             {
                 continue;
             }

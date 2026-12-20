@@ -7,6 +7,7 @@ using WorkerKit.Abstractions.Options;
 using WorkerKit.Abstractions.Security;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Health;
+using WorkerKit.Hosting.Logging;
 
 namespace WorkerKit.Mcp;
 
@@ -42,7 +43,7 @@ public static class McpResourceCatalog
 
     /// <summary>
     /// Builds the resources selected on <paramref name="options"/>.
-    /// <see cref="McpResourceList.LogTailUri"/> is omitted when <c>LogFile:Enabled</c> is false.
+    /// <see cref="McpResourceList.LogTailUri"/> is omitted when <see cref="ILogFileLocation.IsEnabled"/> is false.
     /// </summary>
     /// <param name="options">Risk ceiling and resource selection. <see langword="null"/> selects nothing.</param>
     /// <param name="catalog">Command catalog used by <see cref="McpResourceList.CommandsUri"/>.</param>
@@ -138,7 +139,7 @@ public static class McpResourceCatalog
     private static bool FileLoggingEnabled(IServiceScopeFactory scopes)
     {
         using var scope = scopes.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<IOptions<LogFileOptions>>().Value.Enabled;
+        return scope.ServiceProvider.GetService<ILogFileLocation>() is { IsEnabled: true };
     }
 
     private static async Task<string> ReadAsync(
@@ -175,13 +176,12 @@ public static class McpResourceCatalog
 
         if (uri == McpResourceList.LogTailUri)
         {
-            if (!services.GetRequiredService<IOptions<LogFileOptions>>().Value.Enabled)
+            if (services.GetService<ILogFileLocation>() is not { IsEnabled: true } location)
             {
                 return "File logging is not configured.\n";
             }
 
-            var instance = services.GetRequiredService<IInstanceContext>();
-            return McpLogTail.Read(instance.LogDirectory, options.LogTailLines, redactor);
+            return McpLogTail.Read(location.Directory, location.FilePattern, options.LogTailLines, redactor);
         }
 
         return "The resource is not registered.\n";

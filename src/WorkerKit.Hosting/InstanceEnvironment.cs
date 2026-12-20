@@ -141,14 +141,30 @@ public sealed class InstanceEnvironment : IInstanceContext
             : Path.GetFullPath(Path.Combine(instanceDirectory, path));
     }
 
-    private static void CreateWritable(string directory)
+    internal static void CreateWritable(string directory)
     {
-        var probe = Path.Combine(directory, ".write-test");
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(probe, "ok");
-            File.Delete(probe);
+            // A fixed name collides when two processes cold-start the same empty directory.
+            var probe = Path.Combine(directory, ".write-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.WriteAllText(probe, "ok");
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(probe);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
         }
         catch (Exception exception)
         {

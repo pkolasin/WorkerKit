@@ -4,6 +4,7 @@ using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Options;
 using WorkerKit.Hosting.Health;
 using WorkerKit.Hosting.Configuration;
+using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
 
 namespace WorkerKit.Hosting.Cli.Handlers;
@@ -21,6 +22,7 @@ public sealed class CheckConfigHandler
     private readonly WorkerAppIdentity _application;
     private readonly OptionsSectionCatalog _sections;
     private readonly IRedactor _redactor;
+    private readonly ILogFileLocation _logFiles;
 
     /// <summary>Creates a handler from the built host.</summary>
     /// <param name="environment">Host environment whose name and content root are printed.</param>
@@ -31,6 +33,7 @@ public sealed class CheckConfigHandler
     /// <param name="application">Application identity used for the telemetry service name.</param>
     /// <param name="sections">Catalog of option sections whose leaf keys are printed.</param>
     /// <param name="redactor">Masks secret fields and removes secret values from the summary.</param>
+    /// <param name="logFiles">File writer location. <c>check-config</c> prints its writer name.</param>
     public CheckConfigHandler(
         IHostEnvironment environment,
         IConfiguration configuration,
@@ -39,7 +42,8 @@ public sealed class CheckConfigHandler
         IInstanceContext instance,
         WorkerAppIdentity application,
         OptionsSectionCatalog sections,
-        IRedactor redactor)
+        IRedactor redactor,
+        ILogFileLocation logFiles)
     {
         _environment = environment;
         _configuration = configuration;
@@ -49,6 +53,7 @@ public sealed class CheckConfigHandler
         _application = application;
         _sections = sections;
         _redactor = redactor;
+        _logFiles = logFiles;
     }
 
     /// <summary>
@@ -110,6 +115,7 @@ public sealed class CheckConfigHandler
                 ? "disabled"
                 : listenUrl.TrimEnd('/') + "/ (all), " + listenUrl.TrimEnd('/') + "/live (liveness), " + listenUrl.TrimEnd('/') + "/ready (readiness)",
             HealthFile = HealthReportFile.GetPath(_instance),
+            LogWriter = _logFiles.IsEnabled ? _logFiles.Writer : "none",
         };
 
         foreach (var key in _sections.LeafKeys(_configuration))
@@ -133,6 +139,7 @@ public sealed class CheckConfigHandler
         _output.WriteLine($"Data directory: {report.DataDirectory}");
         _output.WriteLine($"Temp directory: {report.TempDirectory}");
         _output.WriteLine($"Log file: {report.LogFile}");
+        _output.WriteLine($"Log writer: {report.LogWriter}");
         foreach (var (key, value) in report.Settings)
         {
             _output.WriteLine($"{key} = {value}");
