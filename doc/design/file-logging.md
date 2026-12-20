@@ -1,6 +1,6 @@
 # Built-in file logging
 
-Phase 1, step 5a. `WorkerKit.Hosting` drops Serilog. Console logging is the Microsoft.Extensions.Logging console provider. Log export is the OpenTelemetry logs exporter. A built-in file provider writes the same rolling compact JSON files the host writes today. `WorkerKit.Logging.Serilog` (step 5b) and the broader docs, template, and samples pass (step 5c) are separate changes. This note is the seam those changes plug into.
+Phase 1, step 5a. `WorkerKit.Hosting` drops Serilog. Console logging is the Microsoft.Extensions.Logging console provider. Log export is the OpenTelemetry logs exporter. A built-in file provider writes the same rolling compact JSON files the host writes today. `WorkerKit.Logging.Serilog` is step 5b. Narrative logging docs are in [doc/logging.md](../logging.md). This note is the seam those changes plug into.
 
 ## Console
 
@@ -60,4 +60,4 @@ Recorded from the owner on Dec 17, 2026.
 
 ## Out of this change
 
-No `WorkerKit.Logging.Serilog` package. No workflow edit: Serilog is a package reference, not a workflow step. The package references and central versions go away with the host. Broader README, template, and sample rewrites wait for step 5c. This change updates only the sentences that would otherwise describe Serilog as the current file logger.
+No workflow edit: Serilog is a package reference, not a workflow step. The package references and central versions go away with the host. The optional Serilog package is step 5b. README, template, and sample logging docs are step 5c and live in [doc/logging.md](../logging.md).

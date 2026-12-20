@@ -8,7 +8,7 @@ A connector calls `WorkerApp.CreateBuilder<TProgram>`, registers `IWorkerCommand
 
 One install can run several processes. The instance directory holds that process's configuration, logs, and data. `dotnet publish` of a host that references WorkerKit.Hosting writes `deploy/` and `workerkit.app.json`. The service scripts read every name from that file. `-p:WorkerKitDeployScripts=false` skips the copy.
 
-`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records them. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run` and `mcp serve`, which ignore the flag. `run` keeps logs on standard output. Other commands, including `mcp serve`, send console logs to standard error. `run` writes `health.json` in the instance directory. `health` reads it. MCP resources are opt-in: `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`.
+`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records them. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run` and `mcp serve`, which ignore the flag. `run` keeps logs on standard output. Other commands, including `mcp serve`, send console logs to standard error. Application code logs through `ILogger<T>`. The host writes compact JSON to `worker-YYYYMMDD.json` and owns OpenTelemetry log export. `WorkerKit.Logging.Serilog` is optional and replaces only the console and file writers. `run` writes `health.json` in the instance directory. `health` reads it. MCP resources are opt-in: `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`.
 
 `WorkerKit.Testing` builds the same host in process. `RunIterationAsync` runs one periodic pass and does not sleep. `RunCommandAsync` invokes the command tree. `CliReference.AssertUpToDate` compares `help --markdown` with `doc/cli.md`.
 
@@ -20,14 +20,15 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/AGENTS.md): rules for changing this repository
 - [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): example host `help --markdown` output
 - [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): publish, `workerkit.app.json`, Windows Service, and systemd
+- [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md): built-in MEL logging, rolling file, OpenTelemetry logs, and optional Serilog
 - [Contributing](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md): build and test command
 - [Security](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md): how to report a vulnerability
 
 ## Packages
 
 - [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md): queues, identity, options, and reflection-free command contracts
-- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, file logging, and OpenTelemetry
-- [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md): optional Serilog console and file writers
+- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, built-in file logging, and OpenTelemetry
+- [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md): optional Serilog console and file writers; OpenTelemetry log export stays on the host
 - [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools for agent-visible commands
 - [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
 - [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): SQL Server and PostgreSQL dialects, leased queues, bulk copy, and schema migrations

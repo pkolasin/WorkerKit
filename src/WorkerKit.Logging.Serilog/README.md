@@ -20,4 +20,6 @@ The rolling file follows `LogFile`. A relative `Path` is rooted at the instance 
 
 `ILogFileLocation` points `workerkit://logs/tail` at the Serilog files. `ILogFlusher` flushes Serilog before a short command returns.
 
+The built-in pipeline, `LogFile` keys, and the migration from a `Serilog` section are in [doc/logging.md](../../doc/logging.md).
+
 Repository: https://github.com/pkolasin/WorkerKit

@@ -4,6 +4,14 @@ Repository: https://github.com/pkolasin/WorkerKit. Agent index: [llms.txt](llms.
 
 Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging, `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, and an outbound MQTT and SMS queue. Copy the host with `dotnet new`, then replace those samples.
 
+## When to use WorkerKit — and when not to
+
+WorkerKit is a host for a standalone process: a data connector, a background worker, or an open-data collector that you install on a machine, in Docker, as a Windows Service, or under systemd. That process gets a CLI, layered configuration, instance directories, a single-instance lock, health probes, structured file logs, optional OpenTelemetry export, and optional MCP diagnostics.
+
+Use it when one install should run as a console app and as a service, when several named instances share that install, and when an operator or an agent needs `check-config`, `health`, and `mcp serve` without a separate control plane.
+
+Choose Hangfire, Quartz, Wolverine, or MassTransit when the problem is a distributed workflow, a job dashboard, or a message-broker topology across many services. WorkerKit's queue contract is `IWorkQueue<T>` with claim, complete, release, and fail. The skeleton does not include a broker, a scheduler cluster, or a web dashboard.
+
 ## Layout
 
 ```
@@ -26,6 +34,7 @@ tests/WorkerKit.Templates.Tests packs the libraries, instantiates the template, 
 tests/ExampleHost.Tests          host composition tests, net10.0
 tests/WorkerKit.Samples.Tests    sample tests, net10.0
 doc/deploy.md                how to publish, install, update, and uninstall a connector
+doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
 ```
 
 `WorkerKit.Sql` is the SQL Server and PostgreSQL package. `Data:Provider` `Dapper` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
@@ -158,9 +167,11 @@ The instance name is `--instance` or `WORKERKITEXAMPLE_INSTANCE`, otherwise the 
 
 ## Logging
 
-Application code logs through `ILogger<T>`. The host adds the console provider, the OpenTelemetry log exporter, and the built-in rolling file provider. Levels come from `Logging:LogLevel`. `run` writes the console provider to standard output. Every other command writes it to standard error.
+Application code logs through `ILogger<T>`. The host adds the Microsoft.Extensions.Logging console provider, the built-in compact JSON file provider, and OpenTelemetry log export. Levels come from `Logging:LogLevel`. `run` writes the console provider to standard output. Every other command, including `mcp serve`, writes it to standard error.
 
-The file provider is on when `LogFile:Enabled` is true (the default). `LogFile:Path` defaults to `logs/worker-.json`. A relative path is rooted at the instance directory, not the content root or the working directory, so a Windows service does not write under System32. The file is `worker-YYYYMMDD.json`, one compact JSON line per event, with `Application` and `Instance` on every line. `LogFile:Scope` `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. `check-config` prints the active writer (`built-in` or `none`). When `run` or another telemetry command has `OTEL_EXPORTER_OTLP_ENDPOINT` set, logs are also exported with the same resource attributes as traces and metrics. A `Serilog` configuration section is ignored.
+The file provider is on when `LogFile:Enabled` is true (the default). `LogFile:Path` defaults to `logs/worker-.json`. A relative path is rooted at the instance directory, not the content root or the working directory, so a Windows service does not write under System32. The file is `worker-YYYYMMDD.json`, one compact JSON line per event, with `Application` and `Instance` on every line. `LogFile:Scope` `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. `check-config` prints the active writer (`built-in`, `serilog`, or `none`). When `run` or another telemetry command has `OTEL_EXPORTER_OTLP_ENDPOINT` set, logs are also exported with the same resource attributes as traces and metrics.
+
+Install `WorkerKit.Logging.Serilog` and call `AddWorkerSerilog` when the connector needs custom Serilog sinks, enrichers, or an existing `Serilog` configuration section. That package replaces only the console writer and the built-in file writer. OpenTelemetry log export stays owned by the host. The full key list, migration notes, and the hooks for a custom logging package are in [doc/logging.md](doc/logging.md).
 
 ## Application builder
 
@@ -434,7 +445,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 ## Design decisions
 
 - **One executable, four hosts.** `AddWindowsService` and `AddSystemd` are the current generic-host equivalents of `UseWindowsService` / `UseSystemd`. They no-op when the process is a console app or a container.
-- **Logging through `ILogger<T>`.** The host owns the console provider, the file provider, and OpenTelemetry log export. Application projects do not reference a logging framework.
+- **Logging through `ILogger<T>`.** The host owns the console provider, the built-in file provider, and OpenTelemetry log export. Application projects do not reference a logging framework unless they opt into `WorkerKit.Logging.Serilog`.
 - **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.

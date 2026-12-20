@@ -18,4 +18,4 @@ The rolling file follows `LogFile`: a relative `Path` is rooted at the instance 
 
 ## Out of this change
 
-`Serilog.Sinks.OpenTelemetry` is not referenced. Broader README, template, and sample rewrites stay in step 5c. Workflow files are unchanged.
+`Serilog.Sinks.OpenTelemetry` is not referenced. Workflow files are unchanged. Narrative logging docs, including the Serilog migration notes, are in [doc/logging.md](../logging.md).

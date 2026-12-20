@@ -7,8 +7,8 @@ Process host for a WorkerKit connector:
 - built-in commands `run`, `check-config`, `health`, `version`, and `help`
 - recursive `--json` writes one document to standard output (`{"ok":true,"data":...}` or `{"ok":false,"error":{"code","message"}}`). `run` ignores it. Other commands send console logs to standard error. `ICommandOutput` is routed with `CommandOutputScope` so a singleton handler writes into the active call. `IRedactor` masks secret configuration in that output and in exception text
 - instance directories, single-instance lock, Windows Service and systemd hooks
-- File logging, health checks, the loopback health endpoint, and `health.json` written on each publish. `health` reads that file
-- OpenTelemetry traces and metrics (`ActivitySource` and `Meter` name `WorkerKit`)
+- Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`, `ILogFileLocation`, `ILogFlusher`), health checks, the loopback health endpoint, and `health.json` written on each publish. `health` reads that file. `run` keeps console logs on standard output. Other commands, including `mcp serve`, send them to standard error. Optional Serilog writers are the separate `WorkerKit.Logging.Serilog` package
+- OpenTelemetry traces, metrics, and logs (`ActivitySource` and `Meter` name `WorkerKit`). Log export stays owned by this host
 - `PeriodicWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>`
 - `PeriodicWorker.Window` waits until `Window.NextOccurrence` before each hosted iteration. `Window.DailyAt` is a local time of day. `RunIterationAsync` does not wait. Inside a subclass the property hides the type, so store `Window.DailyAt` in a field declared with an alias
 - periodic delays use `TimeProvider` (`WorkerContext.Time`, `TimeProvider.System` unless replaced)
