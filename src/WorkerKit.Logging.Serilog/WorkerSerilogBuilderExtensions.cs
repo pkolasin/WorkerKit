@@ -1,0 +1,182 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Console;
+using Serilog;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
+using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting;
+using WorkerKit.Hosting.Cli;
+using WorkerKit.Hosting.Logging;
+
+namespace WorkerKit.Logging.Serilog;
+
+/// <summary>Adds the optional Serilog console and file writers to a WorkerKit host.</summary>
+public static class WorkerSerilogBuilderExtensions
+{
+    /// <summary>
+    /// Registers Serilog on every host this application builds.
+    /// The callback runs before the built-in file provider, so that provider stays out.
+    /// </summary>
+    /// <param name="app">Application builder that receives the host callback.</param>
+    /// <returns><paramref name="app"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
+    public static WorkerAppBuilder AddWorkerSerilog(this WorkerAppBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.ConfigureHost(static builder => builder.AddWorkerSerilog());
+    }
+
+    /// <summary>
+    /// Replaces the Microsoft.Extensions.Logging console provider and the built-in file provider with Serilog.
+    /// OpenTelemetry log export stays owned by the host.
+    /// </summary>
+    /// <param name="builder">Host builder that receives the Serilog writers.</param>
+    /// <returns><paramref name="builder"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The builder has no stored instance, or the log directory cannot be created.</exception>
+    /// <remarks>
+    /// Call this from <c>ConfigureHost</c> or on a builder returned by <see cref="WorkerHostBuilder"/>.
+    /// A missing <c>LogFile:Path</c> falls back to <c>logs/worker-.json</c>, <c>LogFile:RetainedFileCount</c> to 14,
+    /// and <c>LogFile:FlushIntervalSeconds</c> to 1. <c>LogFile:Enabled</c> defaults to true.
+    /// When the <c>Serilog</c> configuration section is absent, the default console sink is attached.
+    /// When the section is present, <c>MinimumLevel</c>, <c>Override</c>, and the configured sinks are honored.
+    /// <c>run</c> writes the console to standard output. Every other command writes it to standard error,
+    /// including a console sink declared in the <c>Serilog</c> section.
+    /// </remarks>
+    public static IHostApplicationBuilder AddWorkerSerilog(this IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        if (builder.Services.Any(static descriptor => descriptor.ServiceType == typeof(SerilogLoggingMarker)))
+        {
+            return builder;
+        }
+
+        var instance = builder.GetInstance();
+        builder.Services.AddSingleton<SerilogLoggingMarker>();
+        RemoveConsoleLoggerProvider(builder.Services);
+        builder.RemoveWorkerFileLogging();
+        builder.Services.RemoveAll<ILogFileLocation>();
+        builder.Services.AddSingleton<ILogFileLocation, SerilogLogFileLocation>();
+
+        if (ConsoleLogRouting.UseStandardError)
+        {
+            builder.Services.Configure<ConsoleLoggerOptions>(options =>
+                options.LogToStandardErrorThreshold = LogLevel.Trace);
+        }
+
+        builder.Services.AddSerilog(
+            (services, configuration) =>
+            {
+                // Read configuration here so later ConfigureHost callbacks, including test settings, are visible.
+                var appConfiguration = builder.Configuration;
+                var fileLogging = appConfiguration.GetValue(LogFileOptions.SectionName + ":Enabled", true);
+                var relativePath = appConfiguration.GetValue(LogFileOptions.SectionName + ":Path", "logs/worker-.json")
+                    ?? "logs/worker-.json";
+                var path = instance.ResolvePath(relativePath);
+                var retained = appConfiguration.GetValue(LogFileOptions.SectionName + ":RetainedFileCount", 14);
+                var flushSeconds = appConfiguration.GetValue(LogFileOptions.SectionName + ":FlushIntervalSeconds", 1);
+                var runOnly = string.Equals(
+                    appConfiguration.GetValue(LogFileOptions.SectionName + ":Scope", "All"),
+                    "Run",
+                    StringComparison.OrdinalIgnoreCase);
+                var writeFile = fileLogging && !(runOnly && ConsoleLogRouting.UseStandardError);
+                var hasSerilogSection = appConfiguration.GetSection("Serilog").Exists();
+
+                if (ConsoleLogRouting.UseStandardError && hasSerilogSection)
+                {
+                    PreferConsoleStandardError(appConfiguration);
+                }
+
+                if (writeFile)
+                {
+                    var directory = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        try
+                        {
+                            Directory.CreateDirectory(directory);
+                        }
+                        catch (Exception exception)
+                        {
+                            throw new InvalidOperationException($"Cannot create log directory '{directory}'.", exception);
+                        }
+                    }
+                }
+
+                configuration
+                    .Enrich.FromLogContext()
+                    .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
+                    .Enrich.WithProperty("Instance", instance.InstanceName);
+
+                if (!hasSerilogSection)
+                {
+                    configuration.MinimumLevel.Information();
+                    if (ConsoleLogRouting.UseStandardError)
+                    {
+                        configuration.WriteTo.Console(standardErrorFromLevel: LogEventLevel.Verbose);
+                    }
+                    else
+                    {
+                        configuration.WriteTo.Console();
+                    }
+                }
+
+                if (writeFile)
+                {
+                    configuration.WriteTo.File(
+                        formatter: new RenderedCompactJsonFormatter(),
+                        path: path,
+                        rollingInterval: RollingInterval.Day,
+                        retainedFileCountLimit: retained,
+                        shared: true,
+                        flushToDiskInterval: TimeSpan.FromSeconds(Math.Max(1, flushSeconds)));
+                }
+
+                configuration
+                    .ReadFrom.Configuration(appConfiguration)
+                    .ReadFrom.Services(services);
+            },
+            preserveStaticLogger: false,
+            writeToProviders: true);
+
+        builder.Services.AddSingleton<ILogFlusher, SerilogLogFlusher>();
+        return builder;
+    }
+
+    private static void RemoveConsoleLoggerProvider(IServiceCollection services)
+    {
+        for (var index = services.Count - 1; index >= 0; index--)
+        {
+            var descriptor = services[index];
+            if (descriptor.ServiceType == typeof(ILoggerProvider)
+                && descriptor.ImplementationType == typeof(ConsoleLoggerProvider))
+            {
+                services.RemoveAt(index);
+            }
+        }
+    }
+
+    private static void PreferConsoleStandardError(IConfiguration configuration)
+    {
+        if (configuration is not IConfigurationBuilder builder)
+        {
+            return;
+        }
+
+        var overrides = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sink in configuration.GetSection("Serilog:WriteTo").GetChildren())
+        {
+            if (string.Equals(sink["Name"], "Console", StringComparison.OrdinalIgnoreCase))
+            {
+                overrides[$"Serilog:WriteTo:{sink.Key}:Args:standardErrorFromLevel"] = "Verbose";
+            }
+        }
+
+        if (overrides.Count > 0)
+        {
+            builder.AddInMemoryCollection(overrides);
+        }
+    }
+
+    private sealed class SerilogLoggingMarker;
+}

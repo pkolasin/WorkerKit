@@ -340,6 +340,28 @@ public sealed class FileLoggerTests
     }
 
     [Fact]
+    public void Remove_worker_file_logging_drops_the_built_in_provider()
+    {
+        var root = NewRoot();
+        var builder = WorkerHostBuilder.Create(
+            [],
+            contentRoot: root,
+            environmentName: "Production",
+            operatingSystemIntegration: false);
+        builder.RemoveWorkerFileLogging();
+        var custom = new CustomLocation();
+        builder.Services.AddSingleton<ILogFileLocation>(custom);
+        using var host = builder.Build();
+        Assert.Same(custom, host.Services.GetRequiredService<ILogFileLocation>());
+        Assert.DoesNotContain(
+            host.Services.GetServices<ILoggerProvider>().Select(provider => provider.GetType().Name),
+            name => name == "FileLoggerProvider");
+        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("after-remove");
+        host.Dispose();
+        Assert.Empty(ReadOwnLines(root));
+    }
+
+    [Fact]
     public void An_existing_log_location_replaces_the_built_in_provider()
     {
         var root = NewRoot();

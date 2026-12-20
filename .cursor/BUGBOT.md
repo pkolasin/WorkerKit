@@ -4,7 +4,7 @@ Flag a diff that breaks one of the checks below. `AGENTS.md` is the repo-wide co
 
 ## Public API
 
-Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit.Mcp`, `src/WorkerKit.Soap`, `src/WorkerKit.Sql`, and `src/WorkerKit.Testing`.
+Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit.Logging.Serilog`, `src/WorkerKit.Mcp`, `src/WorkerKit.Soap`, `src/WorkerKit.Sql`, and `src/WorkerKit.Testing`.
 
 - A new or changed public or protected API must be added to that project's `PublicAPI.Unshipped.txt`.
 - `PublicAPI.Shipped.txt` stays unchanged for an unreleased API.
