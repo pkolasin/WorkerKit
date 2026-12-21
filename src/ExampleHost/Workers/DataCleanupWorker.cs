@@ -7,6 +7,7 @@ namespace ExampleHost.Workers;
 
 /// <summary>
 /// Deletes files under the instance data directory that are older than the retention window.
+/// SQLite database files (<c>*.db</c>, <c>*.db-wal</c>, <c>*.db-shm</c>) are kept so idle queue stores survive cleanup.
 /// The cutoff uses <see cref="WorkerContext.Time"/> so tests can freeze the clock.
 /// </summary>
 public sealed class DataCleanupWorker : ScheduledWorker
@@ -79,7 +80,7 @@ public sealed class DataCleanupWorker : ScheduledWorker
                 continue;
             }
 
-            if (written >= cutoff)
+            if (written >= cutoff || IsSqliteDatabaseFile(path))
             {
                 continue;
             }
@@ -100,6 +101,14 @@ public sealed class DataCleanupWorker : ScheduledWorker
             deleted,
             retentionDays);
         return Task.FromResult(deleted);
+    }
+
+    private static bool IsSqliteDatabaseFile(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.EndsWith(".db", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".db-wal", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".db-shm", StringComparison.OrdinalIgnoreCase);
     }
 
     private int ReadRetentionDays()
