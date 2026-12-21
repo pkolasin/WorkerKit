@@ -21,6 +21,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): example host `help --markdown` output
 - [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): publish, `workerkit.app.json`, Windows Service, and systemd
 - [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md): built-in MEL logging, rolling file, OpenTelemetry logs, and optional Serilog
+- [Aspire](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md): AppHost sample, OTLP environment variables, and ServiceDefaults coexistence
 - [Contributing](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md): build and test command
 - [Security](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md): how to report a vulnerability
 
@@ -49,4 +50,5 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [Example host](https://github.com/pkolasin/WorkerKit/tree/main/src/ExampleHost): composition root used by the repository CLI reference, including the `forecast-summary`, `data-cleanup`, and `vies-refresh` scheduled workers
 - [VIES](https://github.com/pkolasin/WorkerKit/tree/main/samples/Vies): SOAP VAT check, `check-vat`, `vies-queue` with InMemory, Sqlite, PostgreSql, and SqlServer storage, `vies enqueue`, and `vies stats`
 - [Open-Meteo](https://github.com/pkolasin/WorkerKit/tree/main/samples/OpenMeteo): REST client and the `open-meteo` periodic worker
-- [Outbound](https://github.com/pkolasin/WorkerKit/tree/main/samples/Outbound): MQTT and SMS behind `outbound-queue`
+- [Outbound](https://github.com/pkolasin/WorkerKit/tree/main/samples/Outbound): MQTT and SMS behind `outbound-queue`. Runnable host, product `WorkerKitOutbound`.
+- [Aspire AppHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspireAppHost): orchestrates ExampleHost and the outbound host. No Aspire dependency in the published packages.
