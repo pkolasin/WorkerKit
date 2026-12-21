@@ -40,7 +40,6 @@ public static class QueueServiceCollectionExtensions
         services.RememberSection(sectionPath);
         services.AddOptions<QueueWorkerOptions>(workerName)
             .Bind(configuration.GetSection(sectionPath))
-            .ValidateDataAnnotations()
             .ValidateOnStart();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IValidateOptions<QueueWorkerOptions>, QueueWorkerOptionsValidator>());
