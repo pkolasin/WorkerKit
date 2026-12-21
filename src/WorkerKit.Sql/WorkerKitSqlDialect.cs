@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -95,6 +96,13 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     }
 
     /// <inheritdoc />
+    public string? GetErrorCodeText(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return GetErrorCodeTextWalk(exception, 0);
+    }
+
+    /// <inheritdoc />
     public bool IsTransient(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
@@ -167,6 +175,9 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     /// <summary>Maps a staging column onto a provider type, honoring <see cref="BulkColumnDefinition.SqlType"/> and <see cref="BulkColumnDefinition.Length"/>.</summary>
     /// <param name="column">Column definition.</param>
     /// <returns>The provider type name.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="column"/> is null.</exception>
+    /// <exception cref="ArgumentException"><see cref="BulkColumnDefinition.SqlType"/> contains a statement separator, or it names a variable-length type without a length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BulkColumnDefinition.Length"/> is zero or negative.</exception>
     protected string FormatTemporaryColumn(BulkColumnDefinition column)
     {
         ArgumentNullException.ThrowIfNull(column);
@@ -178,14 +189,19 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
                 throw new ArgumentException("SqlType must not contain statement separators.", nameof(column));
             }
 
-            if (column.Length is int length && sqlType.IndexOf('(') < 0)
+            if (sqlType.IndexOf('(') < 0)
             {
-                if (length <= 0)
+                if (column.Length is int length)
                 {
-                    throw new ArgumentOutOfRangeException(nameof(column), "Length must be greater than zero.");
+                    if (length <= 0)
+                    {
+                        throw new ArgumentOutOfRangeException(nameof(column), "Length must be greater than zero.");
+                    }
+
+                    return sqlType + "(" + length + ")";
                 }
 
-                return sqlType + "(" + length + ")";
+                EnsureBareSqlTypeHasLength(sqlType);
             }
 
             return sqlType;
@@ -209,6 +225,15 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     /// <param name="exception">Exception to inspect.</param>
     /// <returns>The code, or null.</returns>
     protected abstract int? GetProviderErrorCode(Exception exception);
+
+    /// <summary>Reads the provider error code as text from one exception.</summary>
+    /// <param name="exception">Exception to inspect.</param>
+    /// <returns>The code text, or null. The default implementation formats <see cref="GetProviderErrorCode"/> with <see cref="CultureInfo.InvariantCulture"/>.</returns>
+    protected virtual string? GetProviderErrorCodeText(Exception exception)
+    {
+        var code = GetProviderErrorCode(exception);
+        return code is int value ? value.ToString(CultureInfo.InvariantCulture) : null;
+    }
 
     /// <summary>Quotes a temporary table name.</summary>
     /// <param name="name">Temporary table name.</param>
@@ -287,6 +312,64 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
         }
 
         return exception.InnerException is null ? null : GetErrorCodeWalk(exception.InnerException, depth + 1);
+    }
+
+    private string? GetErrorCodeTextWalk(Exception exception, int depth)
+    {
+        if (depth > 16)
+        {
+            return null;
+        }
+
+        var code = GetProviderErrorCodeText(exception);
+        if (code is not null)
+        {
+            return code;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
+            {
+                code = GetErrorCodeTextWalk(inner, depth + 1);
+                if (code is not null)
+                {
+                    return code;
+                }
+            }
+        }
+
+        return exception.InnerException is null ? null : GetErrorCodeTextWalk(exception.InnerException, depth + 1);
+    }
+
+    private void EnsureBareSqlTypeHasLength(string sqlType)
+    {
+        var name = sqlType.Trim();
+        if (!RequiresBareSqlTypeLength(name))
+        {
+            return;
+        }
+
+        throw new ArgumentException(
+            $"SqlType '{sqlType}' requires a length. Pass Length, include a length or max in SqlType (such as nvarchar(max)), or omit SqlType to use the default column type.",
+            "column");
+    }
+
+    private bool RequiresBareSqlTypeLength(string sqlType)
+    {
+        if (sqlType.Equals("nvarchar", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("nchar", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("varbinary", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("binary", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("char", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("character", StringComparison.OrdinalIgnoreCase)
+            || sqlType.Equals("bpchar", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return Provider == WorkerKitSqlProvider.SqlServer
+            && sqlType.Equals("varchar", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsTransientWalk(Exception exception, int depth)

@@ -23,7 +23,7 @@ WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compat
 
 `IWorkerKitSqlDialect` quotes identifiers. PostgreSQL and SQLite aliases are quoted because an unquoted alias is folded to lower case. List predicates are `column IN @values` on SQL Server, `column = ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Raw-expression and `NOT IN` forms are also available. Boolean predicates bind a `bool` (`bit`, `boolean`, or SQLite integer). Do not embed `1`/`0` or `true`/`false`.
 
-`CountExpression` casts `COUNT` to a 32-bit integer. `ListPredicate` quotes a column. `ListPredicateExpression` accepts a raw expression such as `RTRIM(code)`. `NotInPredicate` and `NotInPredicateExpression` are the negative forms.
+`CountExpression` casts `COUNT` to a 32-bit integer. `ListPredicate` quotes a column. `ListPredicateExpression` accepts a raw expression such as `RTRIM(code)`. `NotInPredicate` and `NotInPredicateExpression` are the negative forms. `GetErrorCode` returns the SQL Server or SQLite integer. `GetErrorCodeText` returns that integer as text, or the PostgreSQL SQLSTATE such as `40P01`.
 
 Claim SQL takes available rows whose lease is null or expired. Candidate selection aliases the queue table as `target` on every provider. `WorkLeaseSql` can add `ExtraPredicate`, `ExtraAssignments`, `OrderBy`, status-column filters, nullable `AvailableAt`, a bound `LeaseUntilParameter`, same-worker reclaim, and returning aliases. SQL Server uses `READPAST` and `UPDLOCK` and returns rows with `OUTPUT`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` and `RETURNING`. SQLite uses `UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING`. SQLite is single-writer.
 
@@ -39,7 +39,7 @@ Claim SQL takes available rows whose lease is null or expired. Candidate selecti
 
 ## Bulk copy
 
-`IWorkerKitBulkCopy` stages rows into a temporary table through `IWorkerKitBulkStageWriter`. SQL Server uses `SqlBulkCopy`. PostgreSQL uses binary `COPY`. SQLite uses a prepared `INSERT` loop. An empty row list does not touch the database. Caller transactions are honored: the copy never begins a nested transaction when one is supplied. `BulkInsertCountAsync` returns the inserted row count. `BulkUpsertMode.UpdateMatched` updates matched rows. `BulkUpsertReturningKeyIdsAsync` returns key and id pairs. `BulkColumn` can set SQL type, length, nullability, and stage primary-key columns. `BulkCopyOptions` sets `KeepNulls`, `TableLock`, and command timeout.
+`IWorkerKitBulkCopy` stages rows into a temporary table through `IWorkerKitBulkStageWriter`. SQL Server uses `SqlBulkCopy`. PostgreSQL uses binary `COPY`. SQLite uses a prepared `INSERT` loop. An empty row list does not touch the database. Caller transactions are honored: the copy never begins a nested transaction when one is supplied. `BulkInsertCountAsync` returns the inserted row count. `BulkUpsertMode.UpdateMatched` updates matched rows. `BulkUpsertReturningKeyIdsAsync` returns key and id pairs. `BulkColumn` can set SQL type, length, nullability, and stage primary-key columns. A bare variable-length `SqlType` such as `nvarchar`, `nchar`, `char`, `varbinary`, or `binary` requires `Length` or a `(...)` suffix. SQL Server also requires a length for bare `varchar`. `BulkCopyOptions` sets `KeepNulls`, `TableLock`, and command timeout. PostgreSQL binary `COPY` honors `SqlType` and `CommandTimeoutSeconds`.
 
 ## Schema migrations
 

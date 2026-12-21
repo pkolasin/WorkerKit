@@ -123,6 +123,16 @@ public interface IWorkerKitSqlDialect
     int? GetErrorCode(Exception exception);
 
     /// <summary>
+    /// Returns the provider error code as text when <paramref name="exception"/> carries one.
+    /// PostgreSQL SQLSTATE values such as <c>40P01</c> and <c>23505</c> are strings, so <see cref="GetErrorCode"/> returns null for that provider.
+    /// SQL Server and SQLite return the invariant decimal form of <see cref="GetErrorCode"/>.
+    /// </summary>
+    /// <param name="exception">Exception thrown by the provider.</param>
+    /// <returns>PostgreSQL <c>SqlState</c>, the invariant SQL Server or SQLite integer code, or null when this provider has no code.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is null.</exception>
+    string? GetErrorCodeText(Exception exception);
+
+    /// <summary>
     /// True when the operation can be retried: deadlock, lock timeout, command timeout, serialization failure, a PostgreSQL <c>08</c> connection error, or <see cref="System.Data.Common.DbException.IsTransient"/>.
     /// A unique violation is false.
     /// </summary>
@@ -336,7 +346,7 @@ public interface IWorkerKitSqlDialect
     /// <param name="columns">Column names and CLR types.</param>
     /// <returns>The <c>CREATE</c> statement.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="tableName"/> or <paramref name="columns"/> is null.</exception>
-    /// <exception cref="ArgumentException">The name is not valid for this provider, the column list is empty, or a CLR type has no mapping.</exception>
+    /// <exception cref="ArgumentException">The name is not valid for this provider, the column list is empty, a CLR type has no mapping, or <see cref="BulkColumnDefinition.SqlType"/> requires a length that was not supplied.</exception>
     string BuildCreateTemporaryTableSql(string tableName, IReadOnlyList<BulkColumnDefinition> columns);
 
     /// <summary>Drops a temporary table if it exists.</summary>

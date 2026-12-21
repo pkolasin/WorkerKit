@@ -17,6 +17,7 @@ abstract WorkerKit.Sql.WorkerKitSqlDialect.CountExpression(string! alias = "Coun
 abstract WorkerKit.Sql.WorkerKitSqlDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
 abstract WorkerKit.Sql.WorkerKitSqlDialect.FormatTemporaryColumnType(System.Type! clrType) -> string!
 abstract WorkerKit.Sql.WorkerKitSqlDialect.GetProviderErrorCode(System.Exception! exception) -> int?
+virtual WorkerKit.Sql.WorkerKitSqlDialect.GetProviderErrorCodeText(System.Exception! exception) -> string?
 abstract WorkerKit.Sql.WorkerKitSqlDialect.IdentifierClose.get -> char
 abstract WorkerKit.Sql.WorkerKitSqlDialect.IdentifierOpen.get -> char
 abstract WorkerKit.Sql.WorkerKitSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
@@ -174,6 +175,7 @@ WorkerKit.Sql.IWorkerKitSqlDialect.CountExpression(string! alias = "Count") -> s
 WorkerKit.Sql.IWorkerKitSqlDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
 WorkerKit.Sql.IWorkerKitSqlDialect.CreateTemporaryTableName() -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.GetErrorCode(System.Exception! exception) -> int?
+WorkerKit.Sql.IWorkerKitSqlDialect.GetErrorCodeText(System.Exception! exception) -> string?
 WorkerKit.Sql.IWorkerKitSqlDialect.IsDeadlock(System.Exception! exception) -> bool
 WorkerKit.Sql.IWorkerKitSqlDialect.IsTransient(System.Exception! exception) -> bool
 WorkerKit.Sql.IWorkerKitSqlDialect.IsUniqueViolation(System.Exception! exception) -> bool
@@ -249,6 +251,7 @@ WorkerKit.Sql.WorkerKitSqlDialect.Classify(System.Exception! exception) -> Worke
 WorkerKit.Sql.WorkerKitSqlDialect.ColumnList(System.Collections.Generic.IReadOnlyList<string!>! columns) -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.FormatTemporaryColumn(WorkerKit.Sql.BulkColumnDefinition! column) -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.GetErrorCode(System.Exception! exception) -> int?
+WorkerKit.Sql.WorkerKitSqlDialect.GetErrorCodeText(System.Exception! exception) -> string?
 WorkerKit.Sql.WorkerKitSqlDialect.IsDeadlock(System.Exception! exception) -> bool
 WorkerKit.Sql.WorkerKitSqlDialect.IsTransient(System.Exception! exception) -> bool
 WorkerKit.Sql.WorkerKitSqlDialect.IsUniqueViolation(System.Exception! exception) -> bool

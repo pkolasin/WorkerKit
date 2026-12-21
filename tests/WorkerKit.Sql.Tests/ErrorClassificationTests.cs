@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Npgsql;
 using WorkerKit.Sql;
@@ -62,6 +63,8 @@ public sealed class ErrorClassificationTests
         Assert.Equal(kind == WorkerKitSqlErrorKind.UniqueViolation, dialect.IsUniqueViolation(exception));
         Assert.Equal(kind == WorkerKitSqlErrorKind.Deadlock, dialect.IsDeadlock(exception));
         Assert.Null(dialect.GetErrorCode(exception));
+        Assert.Equal(state, dialect.GetErrorCodeText(exception));
+        Assert.Equal(state, dialect.GetErrorCodeText(wrapped));
     }
 
     [Theory]
@@ -83,6 +86,7 @@ public sealed class ErrorClassificationTests
         var exception = new SqliteException("sqlite", code);
         Assert.Equal(kind, dialect.Classify(exception));
         Assert.Equal(code, dialect.GetErrorCode(exception));
+        Assert.Equal(code.ToString(System.Globalization.CultureInfo.InvariantCulture), dialect.GetErrorCodeText(exception));
         Assert.Equal(transient, dialect.IsTransient(exception));
         Assert.Equal(kind == WorkerKitSqlErrorKind.UniqueViolation, dialect.IsUniqueViolation(exception));
     }
@@ -106,5 +110,59 @@ public sealed class ErrorClassificationTests
         Assert.False(new SqlServerDialect().IsUniqueViolation(exception));
         Assert.False(new PostgreSqlDialect().IsDeadlock(exception));
         Assert.Null(new SqlServerDialect().GetErrorCode(exception));
+        Assert.Null(new SqlServerDialect().GetErrorCodeText(exception));
+        Assert.Null(new PostgreSqlDialect().GetErrorCodeText(exception));
+        Assert.Null(new SqliteDialect().GetErrorCodeText(exception));
+    }
+
+    [Fact]
+    public void PostgreSQL_GetErrorCodeText_reads_SQLSTATE_from_wrapped_exceptions()
+    {
+        var dialect = new PostgreSqlDialect();
+        var exception = new PostgresException("deadlock detected", "ERROR", "ERROR", "40P01");
+        var wrapped = new InvalidOperationException("batch", new AggregateException(exception));
+        Assert.Null(dialect.GetErrorCode(exception));
+        Assert.Equal("40P01", dialect.GetErrorCodeText(exception));
+        Assert.Equal("40P01", dialect.GetErrorCodeText(wrapped));
+        Assert.Null(dialect.GetErrorCodeText(new InvalidOperationException("not a provider error")));
+        Assert.Null(dialect.GetErrorCodeText(new PostgresException("missing", "ERROR", "ERROR", "")));
+    }
+
+    [Fact]
+    public void Sqlite_GetErrorCodeText_returns_the_invariant_integer_code()
+    {
+        var dialect = new SqliteDialect();
+        var exception = new SqliteException("busy", 5);
+        var wrapped = new InvalidOperationException("write", exception);
+        Assert.Equal(5, dialect.GetErrorCode(exception));
+        Assert.Equal("5", dialect.GetErrorCodeText(exception));
+        Assert.Equal("5", dialect.GetErrorCodeText(wrapped));
+    }
+
+    [Fact]
+    public void SqlServer_GetErrorCodeText_returns_the_invariant_integer_code()
+    {
+        SqlException exception;
+        try
+        {
+            using var connection = new SqlConnection(
+                "Server=127.0.0.1,1;User ID=sa;Password=x;Connect Timeout=1;TrustServerCertificate=true;Encrypt=false");
+            connection.Open();
+            throw new InvalidOperationException("The SQL Server connection opened unexpectedly.");
+        }
+        catch (SqlException caught)
+        {
+            exception = caught;
+        }
+
+        var dialect = new SqlServerDialect();
+        var wrapped = new InvalidOperationException("connect", exception);
+        Assert.Equal(exception.Number, dialect.GetErrorCode(exception));
+        Assert.Equal(
+            exception.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            dialect.GetErrorCodeText(exception));
+        Assert.Equal(
+            exception.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            dialect.GetErrorCodeText(wrapped));
     }
 }
