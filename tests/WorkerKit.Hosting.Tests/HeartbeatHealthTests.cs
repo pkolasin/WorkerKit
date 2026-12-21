@@ -121,12 +121,12 @@ public sealed class HeartbeatHealthTests
     public async Task Data_store_check_skips_none_and_fails_when_the_factory_is_missing_or_throws()
     {
         var skipped = await new DataStoreHealthCheck(new FixedOptions(new DataOptions { Provider = "None" }), []).CheckHealthAsync(new HealthCheckContext());
-        var missing = await new DataStoreHealthCheck(new FixedOptions(new DataOptions { Provider = "Dapper" }), []).CheckHealthAsync(new HealthCheckContext());
+        var missing = await new DataStoreHealthCheck(new FixedOptions(new DataOptions { Provider = "Custom" }), []).CheckHealthAsync(new HealthCheckContext());
         var broken = await new DataStoreHealthCheck(
-            new FixedOptions(new DataOptions { Provider = "Dapper" }),
+            new FixedOptions(new DataOptions { Provider = "Custom" }),
             [new ThrowingFactory()]).CheckHealthAsync(new HealthCheckContext());
         var answered = await new DataStoreHealthCheck(
-            new FixedOptions(new DataOptions { Provider = "Dapper" }),
+            new FixedOptions(new DataOptions { Provider = "Custom" }),
             [new ProbeFactory()]).CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Healthy, skipped.Status);
