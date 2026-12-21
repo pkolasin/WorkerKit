@@ -59,6 +59,27 @@ public sealed class SqlQueueUnitTests
         Assert.Equal(Path.GetFullPath("/tmp/wk-instance/data/queue.db"), resolved);
     }
 
+    [Fact]
+    public void Queue_ids_are_monotonic_uuid_v7_in_a_tight_loop()
+    {
+        string? previous = null;
+        for (var index = 0; index < 10_000; index++)
+        {
+            var id = SqlQueueUuid.NewId();
+            Assert.Equal(32, id.Length);
+            Assert.Equal('7', id[12]);
+            Assert.Contains(id[16], "89ab");
+            if (previous is not null)
+            {
+                Assert.True(
+                    string.CompareOrdinal(previous, id) < 0,
+                    previous + " is not less than " + id + " at index " + index + ".");
+            }
+
+            previous = id;
+        }
+    }
+
     private sealed class StubInstance(string instanceDirectory, string dataDirectory) : IInstanceContext
     {
         public string InstanceName => "edge";

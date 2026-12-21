@@ -165,6 +165,7 @@ public sealed class ConnectorTemplateTests : IClassFixture<TemplateFeedFixture>
         Assert.Contains("AddNorthwindShippingConnector", program, StringComparison.Ordinal);
         Assert.Contains("NORTHWIND", program, StringComparison.Ordinal);
         Assert.Contains(">net8.0<", File.ReadAllText(Path.Combine(output, "Directory.Build.props")), StringComparison.Ordinal);
+        Assert.Contains("\"rollForward\": \"latestMajor\"", File.ReadAllText(Path.Combine(output, "global.json")), StringComparison.Ordinal);
         AssertAgentsGuide(output, "Northwind.Shipping", "NORTHWIND", "net8.0");
         Assert.Contains("sdk:8.0", File.ReadAllText(Path.Combine(output, "Dockerfile")), StringComparison.Ordinal);
         Assert.Contains("NORTHWIND_INSTANCE_DIR", File.ReadAllText(Path.Combine(output, "Dockerfile")), StringComparison.Ordinal);

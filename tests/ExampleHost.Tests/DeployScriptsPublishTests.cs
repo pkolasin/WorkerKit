@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Management.Automation;
 using System.Management.Automation.Language;
+using System.Management.Automation.Runspaces;
 using System.Text.Json;
 using ExampleHost.Composition;
+using Microsoft.PowerShell;
 using WorkerKit.Abstractions.Identity;
 
 namespace ExampleHost.Tests;
@@ -124,7 +126,15 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
         }
 
         var testScript = Path.Combine(root, "windows", "HttpUrlAcl.Tests.ps1");
-        using var powershell = PowerShell.Create();
+        var sessionState = InitialSessionState.CreateDefault();
+        // InitialSessionState.ExecutionPolicy is Windows-only and throws on Linux.
+        // Bypass lets the unsigned test script run when LocalMachine is AllSigned.
+        if (OperatingSystem.IsWindows())
+        {
+            sessionState.ExecutionPolicy = ExecutionPolicy.Bypass;
+        }
+
+        using var powershell = PowerShell.Create(sessionState);
         powershell.AddCommand(testScript);
         var results = powershell.Invoke();
         var text = string.Join(
