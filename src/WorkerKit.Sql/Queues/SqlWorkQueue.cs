@@ -861,14 +861,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         return JsonSerializer.Deserialize(json, SqlQueueJsonContext.Default.DictionaryStringString);
     }
 
-    private static string NewId()
-    {
-#if NET10_0_OR_GREATER
-        return Guid.CreateVersion7().ToString("n");
-#else
-        return Guid.NewGuid().ToString("n");
-#endif
-    }
+    private static string NewId() => SqlQueueUuid.NewId();
 
     private static InvalidOperationException Stale(string id) =>
         new($"Work item '{id}' lease is no longer current.");

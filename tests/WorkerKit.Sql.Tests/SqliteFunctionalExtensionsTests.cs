@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using WorkerKit.Sql;
 using WorkerKit.Sql.Sqlite;
 
@@ -289,6 +290,7 @@ public sealed class SqliteFunctionalExtensionsTests
 
     private static void TryDelete(string path)
     {
+        SqliteConnection.ClearAllPools();
         try
         {
             File.Delete(path);

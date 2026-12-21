@@ -214,6 +214,7 @@ public sealed class SqliteEndToEndTests
 
     private static void TryDelete(string path)
     {
+        SqliteConnection.ClearAllPools();
         try
         {
             File.Delete(path);

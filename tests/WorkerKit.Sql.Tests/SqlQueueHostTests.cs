@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -50,7 +51,7 @@ public sealed class SqlQueueHostTests
         }
         finally
         {
-            File.Delete(path);
+            DeleteSqliteDatabase(path);
         }
     }
 
@@ -84,7 +85,7 @@ public sealed class SqlQueueHostTests
         }
         finally
         {
-            File.Delete(path);
+            DeleteSqliteDatabase(path);
         }
     }
 
@@ -124,8 +125,17 @@ public sealed class SqlQueueHostTests
         }
         finally
         {
-            File.Delete(path);
+            DeleteSqliteDatabase(path);
         }
+    }
+
+    // Microsoft.Data.Sqlite keeps pooled connections after Dispose, which locks the file on Windows.
+    private static void DeleteSqliteDatabase(string path)
+    {
+        SqliteConnection.ClearAllPools();
+        File.Delete(path);
+        File.Delete(path + "-wal");
+        File.Delete(path + "-shm");
     }
 
     private sealed class ProbeQueueWorker(
