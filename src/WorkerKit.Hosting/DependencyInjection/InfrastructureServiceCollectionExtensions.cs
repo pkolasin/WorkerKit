@@ -24,6 +24,27 @@ public static class InfrastructureServiceCollectionExtensions
     /// <remarks>Registers <see cref="TimeProvider.System"/> as the <see cref="TimeProvider"/> singleton used by the host.</remarks>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        return services.AddWorkerKitInfrastructure(configuration, httpHealthListener: true);
+    }
+
+    /// <summary>
+    /// Registers framework options, health checks, and <see cref="WorkerContext"/>.
+    /// Connector clients, workers, and stores are added from <c>ConfigureHost</c>.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="configuration">Configuration that supplies the framework option sections.</param>
+    /// <param name="httpHealthListener">
+    /// When true, registers <see cref="HealthEndpointWorker"/>. When false, the <c>HttpListener</c> host is omitted
+    /// so an ASP.NET Core application can map health on Kestrel. The default is true.
+    /// </param>
+    /// <returns>The same <paramref name="services"/> instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configuration"/> is null.</exception>
+    /// <remarks>Registers <see cref="TimeProvider.System"/> as the <see cref="TimeProvider"/> singleton used by the host.</remarks>
+    public static IServiceCollection AddWorkerKitInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool httpHealthListener = true)
+    {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -51,7 +72,11 @@ public static class InfrastructureServiceCollectionExtensions
             serviceProvider.GetRequiredService<ILoggerFactory>(),
             serviceProvider.GetService<WorkerTelemetry>(),
             serviceProvider.GetRequiredService<TimeProvider>()));
-        services.AddHostedService<HealthEndpointWorker>();
+        if (httpHealthListener)
+        {
+            services.AddHostedService<HealthEndpointWorker>();
+        }
+
         services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("process is running"), tags: ["live"])
             .AddCheck<WorkerHeartbeatHealthCheck>("workers", tags: ["live", "ready"])

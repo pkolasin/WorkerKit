@@ -45,7 +45,8 @@ public static class HttpClientRegistration
         ArgumentNullException.ThrowIfNull(section);
 
         services.AddValidatedOptions<TOptions>(section);
-        services.AddSingleton<IValidateOptions<TOptions>, HttpClientEndpointOptionsValidator<TOptions>>();
+        services.AddSingleton<IValidateOptions<TOptions>>(
+            new HttpClientEndpointOptionsValidator<TOptions>(requireBaseAddress: true));
 
         var builder = services.AddHttpClient<TClient, TImplementation>((serviceProvider, client) =>
         {
@@ -79,6 +80,8 @@ public static class HttpClientRegistration
     /// <see cref="HttpClient.Timeout"/> is infinite. The caller cancels with the request token.
     /// Connect timeout is <see cref="HttpResilienceOptions.AttemptTimeoutSeconds"/> from <typeparamref name="TOptions"/>.
     /// Call <see cref="SendStreamingAsync"/> or <see cref="HttpClient.GetStreamAsync(string, CancellationToken)"/> so the body is not buffered.
+    /// When <see cref="HttpClientEndpointOptions.BaseAddress"/> is null, empty, or white space, <see cref="HttpClient.BaseAddress"/> stays unset
+    /// and the caller passes an absolute URL. <see cref="HttpClientEndpointOptions.AutomaticDecompression"/> defaults to true.
     /// </summary>
     /// <typeparam name="TClient">Client type resolved by callers.</typeparam>
     /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>.</typeparam>
@@ -110,18 +113,23 @@ public static class HttpClientRegistration
         ArgumentNullException.ThrowIfNull(section);
 
         services.AddValidatedOptions<TOptions>(section);
-        services.AddSingleton<IValidateOptions<TOptions>, HttpClientEndpointOptionsValidator<TOptions>>();
+        services.AddSingleton<IValidateOptions<TOptions>>(
+            new HttpClientEndpointOptionsValidator<TOptions>(requireBaseAddress: false));
 
         var builder = services.AddHttpClient<TClient, TImplementation>((serviceProvider, client) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
-            var address = options.BaseAddress.Trim();
-            if (!address.EndsWith('/'))
+            if (!string.IsNullOrWhiteSpace(options.BaseAddress))
             {
-                address += "/";
+                var address = options.BaseAddress.Trim();
+                if (!address.EndsWith('/'))
+                {
+                    address += "/";
+                }
+
+                client.BaseAddress = new Uri(address, UriKind.Absolute);
             }
 
-            client.BaseAddress = new Uri(address, UriKind.Absolute);
             client.Timeout = Timeout.InfiniteTimeSpan;
             if (!string.IsNullOrWhiteSpace(options.UserAgent))
             {
@@ -137,7 +145,9 @@ public static class HttpClientRegistration
                 ConnectTimeout = TimeSpan.FromSeconds(options.Resilience.AttemptTimeoutSeconds),
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5),
                 ResponseDrainTimeout = TimeSpan.FromSeconds(2),
-                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                AutomaticDecompression = options.AutomaticDecompression
+                    ? System.Net.DecompressionMethods.All
+                    : System.Net.DecompressionMethods.None,
             };
         });
 

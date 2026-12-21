@@ -29,8 +29,10 @@ public static class WorkerDefaultsExtensions
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="instance"/> is null.</exception>
     /// <remarks>
     /// Replaces <see cref="IWorkerIterationObserver"/> with <see cref="TelemetryWorkerIterationObserver"/>.
-    /// The OTLP exporter is attached to traces, metrics, and logs when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set.
-    /// Names from <see cref="TelemetrySourceRegistry"/> are subscribed when that registry is already in the service collection.
+    /// The OTLP exporter is attached to traces, metrics, and logs when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set
+    /// and no OTLP exporter is already registered on the service collection.
+    /// Activity source and meter names from <see cref="TelemetrySourceRegistry"/> are read when the
+    /// tracer and meter providers are built, so a name registered after this call is still subscribed.
     /// </remarks>
     public static IHostApplicationBuilder AddWorkerDefaults(
         this IHostApplicationBuilder builder,
@@ -52,7 +54,8 @@ public static class WorkerDefaultsExtensions
                 builder.Environment.EnvironmentName,
                 instance);
         var export = OtlpLogExportSettings.IsEnabled(builder.Configuration);
-        var extraSources = TelemetrySourceRegistry.Find(builder.Services)?.Names.ToArray() ?? [];
+        var otlpAlreadyConfigured = OtlpExporterRegistration.IsConfigured(builder.Services);
+        var addOtlpExporter = export && !otlpAlreadyConfigured;
         builder.Services.AddSingleton(identity);
         builder.Services.AddSingleton(new TelemetryPipeline(export));
         builder.Services.AddSingleton<WorkerTelemetry>();
@@ -77,13 +80,8 @@ public static class WorkerDefaultsExtensions
             .WithTracing(tracing =>
             {
                 tracing.AddSource(WorkerTelemetry.SourceName);
-                if (extraSources.Length > 0)
-                {
-                    tracing.AddSource(extraSources);
-                }
-
                 tracing.AddHttpClientInstrumentation();
-                if (export)
+                if (addOtlpExporter)
                 {
                     tracing.AddOtlpExporter();
                 }
@@ -91,25 +89,54 @@ public static class WorkerDefaultsExtensions
             .WithMetrics(metrics =>
             {
                 metrics.AddMeter(WorkerTelemetry.MeterName);
-                if (extraSources.Length > 0)
-                {
-                    metrics.AddMeter(extraSources);
-                }
-
                 metrics
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
-                if (export)
+                if (addOtlpExporter)
                 {
                     metrics.AddOtlpExporter();
                 }
             });
 
+        // WithTracing and ConfigureOpenTelemetryTracerProvider(Action<TracerProviderBuilder>)
+        // run when they are registered. The IServiceProvider overload runs when the provider
+        // is built, so names added after AddWorkerDefaults are still subscribed.
+        builder.Services.ConfigureOpenTelemetryTracerProvider(static (serviceProvider, tracing) =>
+        {
+            var registry = serviceProvider.GetService<TelemetrySourceRegistry>();
+            if (registry is null)
+            {
+                return;
+            }
+
+            foreach (var name in registry.ActivitySourceNames)
+            {
+                tracing.AddSource(name);
+            }
+        });
+        builder.Services.ConfigureOpenTelemetryMeterProvider(static (serviceProvider, metrics) =>
+        {
+            var registry = serviceProvider.GetService<TelemetrySourceRegistry>();
+            if (registry is null)
+            {
+                return;
+            }
+
+            foreach (var name in registry.MeterNames)
+            {
+                metrics.AddMeter(name);
+            }
+        });
+
         var logSettings = OtlpLogExportSettings.FromConfiguration(builder.Configuration);
         if (logSettings is not null)
         {
+            // UseOtlpExporter already attached a log exporter. A second signal-specific
+            // AddOtlpExporter on the same collection throws, so skip it when one is present.
             otel.WithLogging(
-                logging => logging.AddOtlpExporter(options => OtlpLogExporterConfiguration.Apply(options, logSettings)),
+                addOtlpExporter
+                    ? logging => logging.AddOtlpExporter(options => OtlpLogExporterConfiguration.Apply(options, logSettings))
+                    : null,
                 options =>
                 {
                     options.IncludeFormattedMessage = true;

@@ -575,3 +575,33 @@ virtual WorkerKit.Hosting.Workers.ScheduledWorker.IsEnabled.get -> bool
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.LogDisabled() -> void
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.RunOnStartup.get -> bool
+static WorkerKit.Hosting.DependencyInjection.InfrastructureServiceCollectionExtensions.AddWorkerKitInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, bool httpHealthListener = true) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.AddActivitySource(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.AddActivitySource(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! name) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.AddMeter(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.AddMeter(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! name) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.ConfigureWorkerMetrics(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<OpenTelemetry.Metrics.MeterProviderBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.ConfigureWorkerMetrics(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<OpenTelemetry.Metrics.MeterProviderBuilder!>! configure) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.ConfigureWorkerTracing(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<OpenTelemetry.Trace.TracerProviderBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.Telemetry.TelemetrySourceBuilderExtensions.ConfigureWorkerTracing(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<OpenTelemetry.Trace.TracerProviderBuilder!>! configure) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.WorkerHostBuilderExtensions.AddWorkerKit(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string![]! args, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configure = null) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+WorkerKit.Hosting.Telemetry.TelemetrySourceRegistry.ActivitySourceNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.Telemetry.TelemetrySourceRegistry.AddActivitySource(string! name) -> void
+WorkerKit.Hosting.Telemetry.TelemetrySourceRegistry.AddMeter(string! name) -> void
+WorkerKit.Hosting.Telemetry.TelemetrySourceRegistry.MeterNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.Validation.HttpClientEndpointOptionsValidator<TOptions>.HttpClientEndpointOptionsValidator(bool requireBaseAddress) -> void
+WorkerKit.Hosting.WorkerHostBuilderExtensions
+WorkerKit.Hosting.WorkerHostOptions
+WorkerKit.Hosting.WorkerHostOptions.ContentRoot.get -> string?
+WorkerKit.Hosting.WorkerHostOptions.ContentRoot.set -> void
+WorkerKit.Hosting.WorkerHostOptions.EnableTelemetry.get -> bool
+WorkerKit.Hosting.WorkerHostOptions.EnableTelemetry.set -> void
+WorkerKit.Hosting.WorkerHostOptions.EnvironmentName.get -> string?
+WorkerKit.Hosting.WorkerHostOptions.EnvironmentName.set -> void
+WorkerKit.Hosting.WorkerHostOptions.HttpHealthListener.get -> bool
+WorkerKit.Hosting.WorkerHostOptions.HttpHealthListener.set -> void
+WorkerKit.Hosting.WorkerHostOptions.Identity.get -> WorkerKit.Abstractions.Identity.WorkerAppIdentity?
+WorkerKit.Hosting.WorkerHostOptions.Identity.set -> void
+WorkerKit.Hosting.WorkerHostOptions.OperatingSystemIntegration.get -> bool
+WorkerKit.Hosting.WorkerHostOptions.OperatingSystemIntegration.set -> void
+WorkerKit.Hosting.WorkerHostOptions.WorkerHostOptions() -> void
