@@ -17,6 +17,7 @@ public static class ExampleConnectorExtensions
         ArgumentNullException.ThrowIfNull(app);
         app.AddVies();
         app.AddOpenMeteo();
+        app.ConfigureHost(static builder => builder.AddExampleScheduledWorkers());
         app.AddViesQueue();
         app.AddOutbound();
         app.Commands.AddMcp(ConfigureMcp);
@@ -36,6 +37,7 @@ public static class ExampleConnectorExtensions
         ArgumentNullException.ThrowIfNull(builder);
         builder.AddVies();
         builder.AddOpenMeteo();
+        builder.AddExampleScheduledWorkers();
         builder.AddViesQueue();
         builder.AddOutbound();
         return builder;

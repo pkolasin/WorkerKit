@@ -9,12 +9,13 @@ Process host for a WorkerKit connector:
 - instance directories, single-instance lock, Windows Service and systemd hooks
 - Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`, `ILogFileLocation`, `ILogFlusher`), health checks, the loopback health endpoint, and `health.json` written on each publish. `health` reads that file. `run` keeps console logs on standard output. Other commands, including `mcp serve`, send them to standard error. Optional Serilog writers are the separate `WorkerKit.Logging.Serilog` package
 - OpenTelemetry traces, metrics, and logs (`ActivitySource` and `Meter` name `WorkerKit`). Log export stays owned by this host
-- `PeriodicWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>`
+- `PeriodicWorker`, `ScheduledWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>`
 - `PeriodicWorker.Window` waits until `Window.NextOccurrence` before each hosted iteration. `Window.DailyAt` is a local time of day. `RunIterationAsync` does not wait. Inside a subclass the property hides the type, so store `Window.DailyAt` in a field declared with an alias
+- `ScheduledWorker` waits until the next `CronSchedule` occurrence. `CronSchedule` wraps cron parsing and next-occurrence math, including daylight-saving transitions. `AddScheduledWorker` binds `Scheduled:{name}` without reflection. The hosted loop splits waits longer than 24 hours
 - periodic delays use `TimeProvider` (`WorkerContext.Time`, `TimeProvider.System` unless replaced)
-- `IsEnabled` (default true; `QueueWorker` reads `QueueWorkerOptions.Enabled`) stops the hosted loop: one log, no heartbeat, so health is unchanged
+- `IsEnabled` (default true; `QueueWorker` reads `QueueWorkerOptions.Enabled`; `ScheduledWorker` can read `ScheduledWorkerOptions.Enabled`) stops the hosted loop: one log, no heartbeat, so health is unchanged
 - `RunIterationAsync` and `RunBatchAsync` ignore `IsEnabled`, run `OnStartingAsync` once per instance, and do not sleep; `WorkerAppBuilder.BuildHost` builds the collected host without parsing a command
-- `AddValidatedOptions`, `AddResilientJsonClient`, `AddStreamingClient`, `AddQueueWorker`, `AddInMemoryQueueWorker`, `AddTelemetrySource`. `AddValidatedOptions` and the HTTP client helpers bind an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project
+- `AddValidatedOptions`, `AddResilientJsonClient`, `AddStreamingClient`, `AddQueueWorker`, `AddInMemoryQueueWorker`, `AddScheduledWorker`, `AddTelemetrySource`. `AddValidatedOptions` and the HTTP client helpers bind an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project. This package sets `IsAotCompatible`
 - `AddStreamingClient` omits the standard resilience handler so a large download is not buffered. `SendStreamingAsync` completes after the response headers (`HttpCompletionOption.ResponseHeadersRead`). `HttpClient.Timeout` is infinite
 - `dotnet publish` of a connector copies `deploy/` scripts and writes `workerkit.app.json` (opt out with `-p:WorkerKitDeployScripts=false`)
 

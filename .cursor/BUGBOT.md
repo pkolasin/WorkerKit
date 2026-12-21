@@ -9,7 +9,10 @@ Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit
 - A new or changed public or protected API must be added to that project's `PublicAPI.Unshipped.txt`.
 - `PublicAPI.Shipped.txt` stays unchanged for an unreleased API.
 - Public and protected members need a `///` comment (`summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply). CS1591 is an error on these projects.
-- `WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection, unless the API is already marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`.
+- `WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection, unless the API is already marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`. Prefer an AOT-safe design even when those attributes would be legal.
+- Flag removal of `<IsAotCompatible>true</IsAotCompatible>` from any AOT-tier package.
+- Flag a new `#pragma warning disable` for IL2xxx or IL3xxx, a `<NoWarn>` that adds IL2xxx or IL3xxx, or `[UnconditionalSuppressMessage("Trimming"|"AOT", ...)]` without explicit justification and approval.
+- Non-AOT packages, due to external reflection dependencies, are WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql until Dapper is removed. Future WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Queues.Sql join the AOT tier when they land.
 
 ## CLI output
 

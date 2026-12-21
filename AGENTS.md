@@ -24,6 +24,16 @@ WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.
 
 Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
 
+## AOT compatibility
+
+AOT-compatible packages set `<IsAotCompatible>true</IsAotCompatible>` and must build with zero IL2xxx/IL3xxx warnings under `-warnaserror`: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing. Future WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Queues.Sql packages join this tier when they land.
+
+Non-AOT packages, because of external reflection dependencies: WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql until Dapper is removed.
+
+Do not remove `<IsAotCompatible>true</IsAotCompatible>` from an AOT-tier package. Do not add `#pragma warning disable` for IL2xxx/IL3xxx, a `<NoWarn>` that includes those warnings, or `[UnconditionalSuppressMessage("Trimming"|"AOT", ...)]` without explicit justification and approval. A new public API in an AOT-tier package stays free of runtime reflection unless it is marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`, and even then prefer an AOT-safe design.
+
+`AotCompatibilityContractTests` in `tests/WorkerKit.Hosting.Tests` checks `IsTrimmable` assembly metadata, `IsAotCompatible` metadata when the target framework emits it, and the project switch.
+
 ## CLI output
 
 `--json` is a recursive global option. Success writes one document, `{ "ok": true, "data": ... }`. Failure writes `{ "ok": false, "error": { "code": "...", "message": "..." } }`. The stable `error.code` values are `invalid_configuration` and `command_failed` (`CommandErrorCodes`). `run` accepts the flag and ignores it. Its console logs stay on standard output, and a host failure is written to standard error. `mcp serve` accepts the flag and ignores it, because standard output is the MCP protocol. Every other command sends console logs to standard error, so standard output stays the command result.

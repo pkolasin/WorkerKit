@@ -22,7 +22,8 @@ Rules that are easy to get wrong:
 - `--json` writes one JSON document to standard output. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. Exit codes stay `0` and `1`, except `health`: `0` is Healthy or Degraded, `1` is Unhealthy, `2` means `health.json` is missing, `3` means it is stale, and `4` means it cannot be read. `run` accepts the flag and ignores it. Text mode stays the default.
 - Write a structured result with `output.WriteResult(value, typeInfo, text: ...)`. `typeInfo` is a source-generated `JsonTypeInfo<T>` from a `JsonSerializerContext`, as in `SampleCommand`. JSON mode serializes `value` into `data` and does not reflect. Text mode writes the `text` delegate. `WriteLine` alone becomes a string `data` value.
 - Commands other than `run` keep standard output for the result. Console logs go to standard error. Mask sensitive values with `IRedactor`: `Mask` for one field, `Redact` for free text, and `MarkKey` or `MarkValue` to opt a key or value in. The host uses that redactor on `--json` output and on exception text.
-- Subclass `PeriodicWorker` or `QueueWorker<T>`. Take scoped services from the iteration's `IServiceProvider`, not the constructor.
+- Subclass `PeriodicWorker`, `ScheduledWorker`, or `QueueWorker<T>`. Take scoped services from the iteration's `IServiceProvider`, not the constructor.
+- Bind a concrete options type by hand for Native AOT. Serialize a command result with `JsonTypeInfo<T>`.
 - After a command change, regenerate `doc/cli.md` and keep `CliReference.AssertUpToDate` green.
 - `run` records telemetry. Export happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 

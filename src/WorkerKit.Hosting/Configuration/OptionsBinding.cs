@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting.Workers;
 
 namespace WorkerKit.Hosting.Configuration;
 
@@ -63,6 +64,17 @@ internal static class OptionsBinding
         SetTimeSpan(section, nameof(QueueWorkerOptions.RetryDelay), value => options.RetryDelay = value);
         SetTimeSpan(section, nameof(QueueWorkerOptions.MinIdleDelay), value => options.MinIdleDelay = value);
         SetTimeSpan(section, nameof(QueueWorkerOptions.MaxIdleDelay), value => options.MaxIdleDelay = value);
+    }
+
+    public static void Bind(ScheduledWorkerOptions options, IConfiguration section)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(section);
+        SetString(section, nameof(ScheduledWorkerOptions.Cron), value => options.Cron = value);
+        SetString(section, nameof(ScheduledWorkerOptions.TimeZone), value => options.TimeZone = value);
+        SetBool(section, nameof(ScheduledWorkerOptions.IncludeSeconds), value => options.IncludeSeconds = value);
+        SetBool(section, nameof(ScheduledWorkerOptions.Enabled), value => options.Enabled = value);
+        SetBool(section, nameof(ScheduledWorkerOptions.RunOnStartup), value => options.RunOnStartup = value);
     }
 
     public static void Bind(HostOptions options, IConfiguration section)

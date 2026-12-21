@@ -529,3 +529,46 @@ static WorkerKit.Hosting.Health.HealthReportFile.Evaluate(string! path, WorkerKi
 static WorkerKit.Hosting.Health.HealthReportFile.Format(WorkerKit.Hosting.Health.HealthReportFileDocument! document) -> string!
 static WorkerKit.Hosting.Health.HealthReportFile.GetPath(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
 static WorkerKit.Hosting.Health.HealthReportFile.WriteAsync(string! path, WorkerKit.Hosting.Health.HealthReportFileDocument! document, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.DependencyInjection.ScheduledServiceCollectionExtensions
+WorkerKit.Hosting.Validation.ScheduledWorkerOptionsValidator
+WorkerKit.Hosting.Validation.ScheduledWorkerOptionsValidator.ScheduledWorkerOptionsValidator() -> void
+WorkerKit.Hosting.Validation.ScheduledWorkerOptionsValidator.Validate(string? name, WorkerKit.Hosting.Workers.ScheduledWorkerOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+WorkerKit.Hosting.Workers.CronSchedule
+WorkerKit.Hosting.Workers.CronSchedule.Expression.get -> string!
+WorkerKit.Hosting.Workers.CronSchedule.GetNextOccurrence(System.DateTimeOffset fromUtc, bool inclusive = false) -> System.DateTimeOffset?
+WorkerKit.Hosting.Workers.CronSchedule.IncludeSeconds.get -> bool
+WorkerKit.Hosting.Workers.CronSchedule.TimeZone.get -> System.TimeZoneInfo!
+WorkerKit.Hosting.Workers.ScheduledWorker
+WorkerKit.Hosting.Workers.ScheduledWorker.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
+WorkerKit.Hosting.Workers.ScheduledWorker.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+WorkerKit.Hosting.Workers.ScheduledWorker.RunIterationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Workers.WorkerIterationResult!>!
+WorkerKit.Hosting.Workers.ScheduledWorker.ScheduledWorker(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.BuildSchedule() -> WorkerKit.Hosting.Workers.CronSchedule!
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.Cron.get -> string?
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.Cron.set -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.Enabled.get -> bool
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.Enabled.set -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.IncludeSeconds.get -> bool
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.IncludeSeconds.set -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.RunOnStartup.get -> bool
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.RunOnStartup.set -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.ScheduledWorkerOptions() -> void
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.TimeZone.get -> string!
+WorkerKit.Hosting.Workers.ScheduledWorkerOptions.TimeZone.set -> void
+abstract WorkerKit.Hosting.Workers.ScheduledWorker.RunOnceAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+abstract WorkerKit.Hosting.Workers.ScheduledWorker.Schedule.get -> WorkerKit.Hosting.Workers.CronSchedule!
+abstract WorkerKit.Hosting.Workers.ScheduledWorker.WorkerName.get -> string!
+const WorkerKit.Hosting.Workers.CronSchedule.DefaultTimeZoneId = "UTC" -> string!
+const WorkerKit.Hosting.Workers.ScheduledWorkerOptions.SectionName = "Scheduled" -> string!
+override WorkerKit.Hosting.Workers.ScheduledWorker.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Hosting.DependencyInjection.ScheduledServiceCollectionExtensions.AddScheduledWorker<TWorker>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.ScheduledServiceCollectionExtensions.AddScheduledWorker<TWorker>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! workerName) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Workers.CronSchedule.Parse(string! expression, System.TimeZoneInfo? timeZone = null, bool includeSeconds = false) -> WorkerKit.Hosting.Workers.CronSchedule!
+static WorkerKit.Hosting.Workers.CronSchedule.ResolveTimeZone(string? timeZoneId) -> System.TimeZoneInfo!
+static WorkerKit.Hosting.Workers.CronSchedule.TryParse(string? expression, out WorkerKit.Hosting.Workers.CronSchedule? schedule, System.TimeZoneInfo? timeZone = null, bool includeSeconds = false) -> bool
+static WorkerKit.Hosting.Workers.CronSchedule.TryResolveTimeZone(string? timeZoneId, out System.TimeZoneInfo? timeZone, out string? error) -> bool
+virtual WorkerKit.Hosting.Workers.ScheduledWorker.IsEnabled.get -> bool
+virtual WorkerKit.Hosting.Workers.ScheduledWorker.LogDisabled() -> void
+virtual WorkerKit.Hosting.Workers.ScheduledWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.ScheduledWorker.RunOnStartup.get -> bool

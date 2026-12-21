@@ -304,7 +304,7 @@ public sealed class WorkerAppTester : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// Runs one iteration of the single hosted <typeparamref name="TWorker"/>.
-    /// The service must implement <see cref="IWorkerIterations"/>.
+    /// The service must implement <see cref="IWorkerIterations"/>, which <see cref="PeriodicWorker"/> and <see cref="ScheduledWorker"/> do.
     /// </summary>
     /// <typeparam name="TWorker">Hosted service type.</typeparam>
     /// <param name="cancellationToken">Token passed to <see cref="IWorkerIterations.RunIterationAsync"/>.</param>
@@ -320,7 +320,7 @@ public sealed class WorkerAppTester : IDisposable, IAsyncDisposable
         var worker = One<TWorker>();
         if (worker is not IWorkerIterations iterations)
         {
-            throw new InvalidOperationException($"{typeof(TWorker).Name} does not expose worker iterations. It must derive from PeriodicWorker.");
+            throw new InvalidOperationException($"{typeof(TWorker).Name} does not expose worker iterations. It must derive from PeriodicWorker or ScheduledWorker.");
         }
 
         return iterations.RunIterationAsync(cancellationToken);
