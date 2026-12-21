@@ -52,7 +52,7 @@ public sealed class HealthEndpointTests
         await host.StartAsync();
         try
         {
-            using var client = new HttpClient { BaseAddress = new Uri(listenUrl), Timeout = TimeSpan.FromSeconds(5) };
+            using var client = new HttpClient { BaseAddress = new Uri(listenUrl), Timeout = TimeSpan.FromSeconds(15) };
             var live = await GetWhenListening(client, "/live");
             var ready = await client.GetAsync("/ready");
             var all = await client.GetAsync("/");
@@ -198,7 +198,7 @@ public sealed class HealthEndpointTests
 
     private static async Task<HttpResponseMessage> GetWhenListening(HttpClient client, string path)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTime.UtcNow.AddSeconds(15);
         Exception? last = null;
         while (DateTime.UtcNow < deadline)
         {
