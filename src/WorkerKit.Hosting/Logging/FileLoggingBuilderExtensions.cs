@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting.Configuration;
 
 namespace WorkerKit.Hosting.Logging;
 
@@ -27,7 +28,7 @@ public static class FileLoggingBuilderExtensions
         }
 
         builder.Services.AddSingleton<ILogFileLocation, BuiltInLogFileLocation>();
-        var enabled = builder.Configuration.GetValue(LogFileOptions.SectionName + ":Enabled", true);
+        var enabled = ConfigurationValues.GetBoolean(builder.Configuration, LogFileOptions.SectionName + ":Enabled", true);
         if (!enabled)
         {
             return builder;

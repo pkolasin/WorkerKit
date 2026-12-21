@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 
 namespace WorkerKit.Mcp;
@@ -44,21 +45,49 @@ public static class McpCommandBuilderExtensions
         var resources = configured.Resources;
         commands.ConfigureHost(builder =>
         {
+            var section = builder.Configuration.GetSection(McpCommandOptions.SectionName);
             builder.Services.AddOptions<McpCommandOptions>()
                 .Configure(options =>
                 {
                     options.AllowedRisk = ceiling;
                     options.LogTailLines = logTailLines;
                     options.Resources.CopyFrom(resources);
+                    Bind(options, section);
                 })
-                .Bind(builder.Configuration.GetSection(McpCommandOptions.SectionName))
                 .Validate(
                     options => Enum.IsDefined(options.AllowedRisk),
                     "Mcp:AllowedRisk must be ReadOnly, Mutating, or Destructive.");
+            builder.Services.AddSingleton<IOptionsChangeTokenSource<McpCommandOptions>>(
+                new ConfigurationChangeTokenSource<McpCommandOptions>(section));
         });
         return commands.AddGroup(
             "mcp",
             "Model Context Protocol server for agent-visible commands.",
             group => group.Add<McpServeCommand>());
+    }
+
+    private static void Bind(McpCommandOptions options, IConfiguration section)
+    {
+        if (section[nameof(McpCommandOptions.AllowedRisk)] is { } riskText)
+        {
+            if (!Enum.TryParse(riskText, ignoreCase: true, out CommandRisk risk))
+            {
+                throw new InvalidOperationException(
+                    "Failed to bind configuration value 'AllowedRisk' to 'WorkerKit.Abstractions.Commands.CommandRisk'.");
+            }
+
+            options.AllowedRisk = risk;
+        }
+
+        if (section[nameof(McpCommandOptions.LogTailLines)] is { } linesText)
+        {
+            if (!int.TryParse(linesText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lines))
+            {
+                throw new InvalidOperationException(
+                    "Failed to bind configuration value 'LogTailLines' to 'System.Int32'.");
+            }
+
+            options.LogTailLines = lines;
+        }
     }
 }

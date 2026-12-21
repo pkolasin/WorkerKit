@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Queues;
 using WorkerKit.Hosting.Validation;
 
@@ -25,7 +27,10 @@ public static class QueueServiceCollectionExtensions
     /// <returns>The same <paramref name="services"/> instance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="configuration"/>, or <paramref name="workerName"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="workerName"/> is empty or whitespace.</exception>
-    public static IServiceCollection AddQueueWorker<TWorker, TPayload, THandler>(
+    public static IServiceCollection AddQueueWorker<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TWorker,
+        TPayload,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(
         this IServiceCollection services,
         IConfiguration configuration,
         string workerName)
@@ -39,8 +44,7 @@ public static class QueueServiceCollectionExtensions
         var sectionPath = $"{QueueWorkerOptions.SectionName}:{workerName}";
         services.RememberSection(sectionPath);
         services.AddOptions<QueueWorkerOptions>(workerName)
-            .Bind(configuration.GetSection(sectionPath))
-            .ValidateDataAnnotations()
+            .BindNamed(configuration.GetSection(sectionPath), OptionsBinding.Bind)
             .ValidateOnStart();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IValidateOptions<QueueWorkerOptions>, QueueWorkerOptionsValidator>());
@@ -63,7 +67,10 @@ public static class QueueServiceCollectionExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="configuration"/>, or <paramref name="workerName"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="workerName"/> is empty or whitespace.</exception>
     /// <remarks>The queue is constructed with the <see cref="TimeProvider"/> registered on <paramref name="services"/>.</remarks>
-    public static IServiceCollection AddInMemoryQueueWorker<TWorker, TPayload, THandler>(
+    public static IServiceCollection AddInMemoryQueueWorker<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TWorker,
+        TPayload,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(
         this IServiceCollection services,
         IConfiguration configuration,
         string workerName)

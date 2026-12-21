@@ -9,7 +9,7 @@ Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit
 - A new or changed public or protected API must be added to that project's `PublicAPI.Unshipped.txt`.
 - `PublicAPI.Shipped.txt` stays unchanged for an unreleased API.
 - Public and protected members need a `///` comment (`summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply). CS1591 is an error on these projects.
-- `WorkerKit.Abstractions` and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection.
+- `WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection, unless the API is already marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`.
 
 ## CLI output
 

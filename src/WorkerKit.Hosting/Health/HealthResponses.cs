@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Reflection;
-using System.Text.Json;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace WorkerKit.Hosting.Health;
@@ -8,8 +6,6 @@ namespace WorkerKit.Hosting.Health;
 /// <summary>JSON bodies, route matching, and status codes for <see cref="HealthEndpointWorker"/>.</summary>
 public static class HealthResponses
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     /// <summary>
     /// Informational version of the entry assembly, then that assembly's version, then <c>unknown</c>.
     /// When there is no entry assembly, uses the assembly that contains <see cref="HealthResponses"/>.
@@ -97,25 +93,6 @@ public static class HealthResponses
     public static string Serialize(HealthReport report, string instanceName, string version)
     {
         ArgumentNullException.ThrowIfNull(report);
-        var entries = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var (name, entry) in report.Entries)
-        {
-            entries[name] = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["status"] = entry.Status.ToString(),
-                ["description"] = entry.Description,
-                ["duration"] = entry.Duration.ToString("c", CultureInfo.InvariantCulture),
-                ["data"] = entry.Data.Count == 0 ? new Dictionary<string, object>() : entry.Data,
-            };
-        }
-
-        var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["status"] = report.Status.ToString(),
-            ["instance"] = instanceName,
-            ["version"] = version,
-            ["entries"] = entries,
-        };
-        return JsonSerializer.Serialize(payload, JsonOptions);
+        return HealthJsonWriter.Serialize(report, instanceName, version);
     }
 }

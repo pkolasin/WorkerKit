@@ -27,13 +27,17 @@ public static class InfrastructureServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddValidatedOptions<HealthOptions>(configuration.GetSection(HealthOptions.SectionName));
+        services.RememberSection(HealthOptions.SectionName);
+        services.AddBoundOptions<HealthOptions>(configuration.GetSection(HealthOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<HealthOptions>, HealthOptionsValidator>();
-        services.AddValidatedOptions<DataOptions>(configuration.GetSection(DataOptions.SectionName));
+        services.RememberSection(DataOptions.SectionName);
+        services.AddBoundOptions<DataOptions>(configuration.GetSection(DataOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<DataOptions>, DataOptionsValidator>();
-        services.AddValidatedOptions<LogFileOptions>(configuration.GetSection(LogFileOptions.SectionName));
+        services.RememberSection(LogFileOptions.SectionName);
+        services.AddBoundOptions<LogFileOptions>(configuration.GetSection(LogFileOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<LogFileOptions>, LogFileOptionsValidator>();
-        services.AddValidatedOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName));
+        services.RememberSection(InstanceOptions.SectionName);
+        services.AddBoundOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<InstanceOptions>, InstanceOptionsValidator>();
 
         services.AddSingleton(TimeProvider.System);

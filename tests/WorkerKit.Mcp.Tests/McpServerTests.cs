@@ -283,6 +283,51 @@ public sealed class McpServerTests
         Assert.Contains("AllowedRisk", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Failure_json_escapes_quotes_and_keeps_the_error_envelope()
+    {
+        await using var session = await Session.Start(app =>
+        {
+            app.Commands.Add<EchoCommand>();
+            app.Commands.AddMcp();
+        });
+
+        var invalid = await session.Client.CallToolAsync("echo", new Dictionary<string, object?>
+        {
+            ["name"] = "ada",
+            ["count"] = "say \"nope\"",
+        });
+        Assert.True(invalid.IsError);
+        var text = Text(invalid);
+        Assert.Contains("\"ok\":false", text, StringComparison.Ordinal);
+        var error = Error(invalid);
+        Assert.Equal(CommandErrorCodes.CommandFailed, error.Code);
+        Assert.Contains("count", error.Message, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(text);
+        Assert.False(document.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(error.Message, document.RootElement.GetProperty("error").GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Config_binds_allowed_risk_ignore_case_and_keeps_the_callback_when_absent()
+    {
+        await using var lowered = await Session.Start(
+            app =>
+            {
+                app.Commands.Add<MutateCommand>();
+                app.Commands.AddMcp(mcp => mcp.AllowedRisk = CommandRisk.Destructive);
+            },
+            settings: new Dictionary<string, string?> { ["Mcp:AllowedRisk"] = "mutating" });
+        Assert.Contains(lowered.Tools, tool => tool.Name == "mutate");
+
+        await using var callback = await Session.Start(app =>
+        {
+            app.Commands.Add<MutateCommand>();
+            app.Commands.AddMcp(mcp => mcp.AllowedRisk = CommandRisk.Mutating);
+        });
+        Assert.Contains(callback.Tools, tool => tool.Name == "mutate");
+    }
+
     private static string Text(CallToolResult result) => ((TextContentBlock)result.Content[0]).Text;
 
     private static (string Code, string Message) Error(CallToolResult result)

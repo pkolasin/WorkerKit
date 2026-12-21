@@ -48,4 +48,14 @@ public sealed class EnumArrayCommandArgument<
 
     /// <summary>Named members of <typeparamref name="TEnum"/>. Each token is one member.</summary>
     public override IReadOnlyList<string>? AllowedValues => MemberNames;
+
+    /// <summary>Builds a <typeparamref name="TEnum"/> array from boxed members.</summary>
+    /// <param name="items">Boxed <typeparamref name="TEnum"/> values.</param>
+    /// <returns>The typed array.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is <see langword="null"/>.</exception>
+    public override TEnum[] CreateBoundArray(IReadOnlyList<object?> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return BoundArrays.CopyEnum<TEnum>(items);
+    }
 }

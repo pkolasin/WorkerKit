@@ -4,6 +4,7 @@
     <TargetFramework></TargetFramework>
     <IsPackable>true</IsPackable>
     <RootNamespace>WorkerKit.Hosting</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Generic host, CLI, health checks, file logging, OpenTelemetry, and worker execution for WorkerKit.</Description>
     <PackageDescription>Generic host, CLI, health checks, file logging, OpenTelemetry, and worker execution for WorkerKit.</PackageDescription>
     <PackageTags>workerkit;worker;hosting</PackageTags>

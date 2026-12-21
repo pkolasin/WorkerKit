@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Http.Resilience;
 using WorkerKit.Hosting.DependencyInjection;
 using WorkerKit.Hosting.Validation;
@@ -21,7 +22,19 @@ public static class HttpClientRegistration
     /// <param name="section">Configuration section bound to <typeparamref name="TOptions"/>.</param>
     /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
-    public static IHttpClientBuilder AddResilientJsonClient<TClient, TImplementation, TOptions>(
+    /// <remarks>
+    /// Options binding uses <see cref="OptionsRegistrationExtensions.AddValidatedOptions{TOptions}"/>, which reflects over <typeparamref name="TOptions"/>.
+    /// </remarks>
+    [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator.")]
+    [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]
+    public static IHttpClientBuilder AddResilientJsonClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation,
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            | DynamicallyAccessedMemberTypes.PublicProperties
+            | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+        TOptions>(
         this IServiceCollection services,
         IConfiguration section)
         where TClient : class
@@ -74,7 +87,19 @@ public static class HttpClientRegistration
     /// <param name="section">Configuration section bound to <typeparamref name="TOptions"/>.</param>
     /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
-    public static IHttpClientBuilder AddStreamingClient<TClient, TImplementation, TOptions>(
+    /// <remarks>
+    /// Options binding uses <see cref="OptionsRegistrationExtensions.AddValidatedOptions{TOptions}"/>, which reflects over <typeparamref name="TOptions"/>.
+    /// </remarks>
+    [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator.")]
+    [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]
+    public static IHttpClientBuilder AddStreamingClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation,
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            | DynamicallyAccessedMemberTypes.PublicProperties
+            | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+        TOptions>(
         this IServiceCollection services,
         IConfiguration section)
         where TClient : class

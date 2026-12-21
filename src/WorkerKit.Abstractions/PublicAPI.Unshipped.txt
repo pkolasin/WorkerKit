@@ -49,8 +49,11 @@ WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultFactory.init -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.get -> T?
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.init -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.HasDefault.get -> bool
+virtual WorkerKit.Abstractions.Commands.CommandValue<T>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> T
 WorkerKit.Abstractions.Commands.CommandValue<T>.TryGetDefault(out T value) -> bool
 override WorkerKit.Abstractions.Commands.CommandValue<T>.ValueType.get -> System.Type!
+override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
+override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.EnumArrayCommandArgument(string! name, string! description) -> void
 override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?

@@ -4,6 +4,7 @@
     <TargetFramework></TargetFramework>
     <IsPackable>true</IsPackable>
     <RootNamespace>WorkerKit.Mcp</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Exposes agent-visible WorkerKit commands as MCP tools over stdio.</Description>
     <PackageDescription>Exposes agent-visible WorkerKit commands as MCP tools over stdio.</PackageDescription>
     <PackageTags>workerkit;mcp</PackageTags>

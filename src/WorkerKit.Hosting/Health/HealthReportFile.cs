@@ -14,11 +14,6 @@ namespace WorkerKit.Hosting.Health;
 /// </summary>
 public static class HealthReportFile
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-    };
-
     /// <summary>File name inside the instance directory. The value is <c>health.json</c>.</summary>
     public const string FileName = "health.json";
 
@@ -109,7 +104,8 @@ public static class HealthReportFile
         var temp = Path.Combine(directory, FileName + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            var json = JsonSerializer.Serialize(document, JsonOptions).ReplaceLineEndings("\n");
+            var json = JsonSerializer.Serialize(document, HealthReportFileJsonContext.Default.HealthReportFileDocument)
+                .ReplaceLineEndings("\n");
             if (!json.EndsWith('\n'))
             {
                 json += "\n";
@@ -180,7 +176,7 @@ public static class HealthReportFile
         HealthReportFileDocument document;
         try
         {
-            document = JsonSerializer.Deserialize<HealthReportFileDocument>(File.ReadAllText(path), JsonOptions)
+            document = JsonSerializer.Deserialize(File.ReadAllText(path), HealthReportFileJsonContext.Default.HealthReportFileDocument)
                 ?? throw new JsonException("health.json was empty.");
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)

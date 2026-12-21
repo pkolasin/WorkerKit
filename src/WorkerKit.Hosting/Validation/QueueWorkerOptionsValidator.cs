@@ -9,7 +9,8 @@ namespace WorkerKit.Hosting.Validation;
 public sealed class QueueWorkerOptionsValidator(IOptionsMonitor<HealthOptions> health) : IValidateOptions<QueueWorkerOptions>
 {
     /// <summary>
-    /// Requires a positive lease of at most one day, a retry delay from zero through one hour,
+    /// Requires batch size, concurrency, and attempts in the annotated ranges,
+    /// a positive lease of at most one day, a retry delay from zero through one hour,
     /// a positive minimum idle delay, and a maximum idle delay at least that large.
     /// When health options can be read, the maximum idle delay must not exceed the grace period for the minimum idle delay.
     /// </summary>
@@ -26,6 +27,30 @@ public sealed class QueueWorkerOptionsValidator(IOptionsMonitor<HealthOptions> h
         ArgumentNullException.ThrowIfNull(options);
         var prefix = string.IsNullOrEmpty(name) ? QueueWorkerOptions.SectionName : $"{QueueWorkerOptions.SectionName}:{name}";
         var errors = new List<string>();
+        DataAnnotationFailures.Range(
+            errors,
+            nameof(QueueWorkerOptions),
+            nameof(QueueWorkerOptions.BatchSize),
+            options.BatchSize,
+            1,
+            10_000,
+            "Queue BatchSize must be between 1 and 10000.");
+        DataAnnotationFailures.Range(
+            errors,
+            nameof(QueueWorkerOptions),
+            nameof(QueueWorkerOptions.MaxConcurrency),
+            options.MaxConcurrency,
+            1,
+            100,
+            "Queue MaxConcurrency must be between 1 and 100.");
+        DataAnnotationFailures.Range(
+            errors,
+            nameof(QueueWorkerOptions),
+            nameof(QueueWorkerOptions.MaxAttempts),
+            options.MaxAttempts,
+            1,
+            100,
+            "Queue MaxAttempts must be between 1 and 100.");
         if (options.LeaseDuration <= TimeSpan.Zero || options.LeaseDuration > TimeSpan.FromDays(1))
         {
             errors.Add($"{prefix}:LeaseDuration must be positive and at most 1 day.");

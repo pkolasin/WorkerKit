@@ -22,4 +22,4 @@ Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
 
 Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
-`WorkerKit.Abstractions` and `WorkerKit.Testing` set `IsAotCompatible`. Public APIs in those packages stay reflection-free and AOT-compatible. Serialize a command result with the `JsonTypeInfo<T>` argument of `ICommandOutput.WriteResult<T>`.
+`WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` set `IsAotCompatible`. Public APIs in those packages stay AOT-compatible. `AddValidatedOptions<TOptions>`, `AddResilientJsonClient`, and `AddStreamingClient` still bind and validate an arbitrary `TOptions` with reflection and are marked `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. A Native AOT application binds a concrete options type in the application project. Serialize a command result with the `JsonTypeInfo<T>` argument of `ICommandOutput.WriteResult<T>`.

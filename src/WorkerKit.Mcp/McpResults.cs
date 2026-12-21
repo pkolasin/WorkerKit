@@ -11,9 +11,9 @@ internal static class McpResults
 
     public static string FailureJson(string code, string message) =>
         "{\"ok\":false,\"error\":{\"code\":"
-        + JsonSerializer.Serialize(code)
+        + JsonSerializer.Serialize(code, McpJsonContext.Default.String)
         + ",\"message\":"
-        + JsonSerializer.Serialize(message)
+        + JsonSerializer.Serialize(message, McpJsonContext.Default.String)
         + "}}";
 
     public static CallToolResult FromJson(string json, bool isError)
