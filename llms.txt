@@ -43,7 +43,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 
 ## Samples
 
-- [Example host](https://github.com/pkolasin/WorkerKit/tree/main/src/ExampleHost): composition root used by the repository CLI reference
+- [Example host](https://github.com/pkolasin/WorkerKit/tree/main/src/ExampleHost): composition root used by the repository CLI reference, including the `forecast-summary` and `data-cleanup` scheduled workers
 - [VIES](https://github.com/pkolasin/WorkerKit/tree/main/samples/Vies): SOAP VAT check, `check-vat`, and `vies-queue`
 - [Open-Meteo](https://github.com/pkolasin/WorkerKit/tree/main/samples/OpenMeteo): REST client and the `open-meteo` periodic worker
 - [Outbound](https://github.com/pkolasin/WorkerKit/tree/main/samples/Outbound): MQTT and SMS behind `outbound-queue`
