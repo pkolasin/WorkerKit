@@ -114,6 +114,50 @@ public sealed class InMemoryWorkQueueTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => queue.CompleteAsync(ghost, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task EnqueueAsync_preserves_headers_delay_and_deduplication()
+    {
+        var time = new ManualTime(Start);
+        var queue = new InMemoryWorkQueue<string>(time, "probe");
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal) { ["traceparent"] = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01" };
+
+        var first = await queue.EnqueueAsync(
+            "one",
+            new WorkItemEnqueueOptions(PartitionKey: "p1", Delay: TimeSpan.FromMinutes(2), DeduplicationKey: "d1", Headers: headers),
+            CancellationToken.None);
+        var duplicate = await queue.EnqueueAsync(
+            "two",
+            new WorkItemEnqueueOptions(DeduplicationKey: "d1"),
+            CancellationToken.None);
+
+        Assert.Equal(first, duplicate);
+        Assert.Empty(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+        time.UtcNow += TimeSpan.FromMinutes(2);
+        var claimed = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+        Assert.Equal(first, claimed.Id);
+        Assert.Equal("p1", claimed.PartitionKey);
+        Assert.Equal(headers["traceparent"], claimed.Headers?["traceparent"]);
+
+        await queue.CompleteAsync(claimed, CancellationToken.None);
+        var reused = await queue.EnqueueAsync("three", new WorkItemEnqueueOptions(DeduplicationKey: "d1"), CancellationToken.None);
+        Assert.NotEqual(first, reused);
+    }
+
+    [Fact]
+    public async Task RenewLease_extends_the_current_lease()
+    {
+        var time = new ManualTime(Start);
+        var queue = new InMemoryWorkQueue<string>(time, "probe");
+        queue.Enqueue("one");
+        var item = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+
+        var renewed = await queue.RenewLeaseAsync(item, TimeSpan.FromMinutes(5), CancellationToken.None);
+
+        Assert.Equal(Start + TimeSpan.FromMinutes(5), renewed);
+        time.UtcNow += TimeSpan.FromMinutes(2);
+        Assert.Empty(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+    }
+
     private static InMemoryWorkQueue<string> NewQueue() => new(TimeProvider.System, "probe");
 
     private sealed class ManualTime(DateTimeOffset start) : TimeProvider

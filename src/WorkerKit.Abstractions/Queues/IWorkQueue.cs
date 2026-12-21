@@ -8,10 +8,12 @@ namespace WorkerKit.Abstractions.Queues;
 /// <para><b>Claim</b> atomically takes up to <c>max</c> items and leases each one for <c>leaseDuration</c>.
 /// Two callers never receive the same item while its lease is still in the future.</para>
 /// <para><b>Complete</b> finishes an item. Call it only after the handler has stored its result.</para>
-/// <para><b>Release</b> returns an item to the queue after a transient failure or a shutdown, optionally delaying the next claim.</para>
+/// <para><b>Release</b> returns an item to the queue after a transient failure or a shutdown, optionally delaying the next claim.
+/// The delay is best-effort on transports and brokers that do not natively support per-message retry delays.</para>
 /// <para><b>Fail</b> quarantines an item that will not succeed. The in-memory queue keeps those items in a dead-letter list.</para>
 /// <para>A lease that expires because the process died returns the item to the queue on a later claim. Delivery is at-least-once.</para>
 /// <para>Order is not guaranteed. When order matters for one key, the implementation must not lease two items with that <see cref="WorkItem{T}.PartitionKey"/> at the same time.</para>
+/// <para><see cref="WorkItem{T}.Headers"/> carries optional transport, correlation, and W3C trace metadata such as <c>traceparent</c>, <c>tracestate</c>, and CloudEvents attributes.</para>
 /// </remarks>
 /// <typeparam name="T">Payload type.</typeparam>
 public interface IWorkQueue<T>
@@ -38,6 +40,10 @@ public interface IWorkQueue<T>
     /// <param name="delay">Optional delay before the item can be claimed again.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the release.</param>
     /// <returns>A task that completes when <paramref name="item"/> is back on the queue.</returns>
+    /// <remarks>
+    /// The delay is best-effort on transports and brokers that do not natively support per-message retry delays.
+    /// Those implementations may make the item available immediately.
+    /// </remarks>
     Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken);
 
     /// <summary>Quarantines <paramref name="item"/> so a later claim will not return it.</summary>
@@ -58,4 +64,15 @@ public interface IWorkQueue<T>
     /// </returns>
     /// <remarks>The default implementation returns <c>Task.FromResult&lt;long?&gt;(null)</c>.</remarks>
     Task<long?> GetPendingCountAsync(CancellationToken cancellationToken) => Task.FromResult<long?>(null);
+
+    /// <summary>
+    /// Extends the lease on <paramref name="item"/> when this caller still holds it.
+    /// The default implementation does not renew and returns <see langword="null"/>.
+    /// </summary>
+    /// <param name="item">Item returned by <see cref="ClaimAsync"/>.</param>
+    /// <param name="leaseDuration">How long the renewed lease lasts from the current clock time.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the renew.</param>
+    /// <returns>The new lease end, or <see langword="null"/> when this queue does not renew leases or the lease is no longer current.</returns>
+    Task<DateTimeOffset?> RenewLeaseAsync(WorkItem<T> item, TimeSpan leaseDuration, CancellationToken cancellationToken) =>
+        Task.FromResult<DateTimeOffset?>(null);
 }

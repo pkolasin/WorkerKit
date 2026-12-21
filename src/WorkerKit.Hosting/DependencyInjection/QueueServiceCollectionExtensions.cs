@@ -54,7 +54,8 @@ public static class QueueServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers <see cref="InMemoryWorkQueue{T}"/> and then <see cref="AddQueueWorker{TWorker,TPayload,THandler}"/>.
+    /// Registers <see cref="InMemoryWorkQueue{T}"/> as <see cref="IWorkQueue{TPayload}"/>, <see cref="IWorkQueueWriter{TPayload}"/>, and <see cref="IQueuePendingSource"/>,
+    /// then calls <see cref="AddQueueWorker{TWorker,TPayload,THandler}"/>.
     /// The in-memory queue is an example and is not durable.
     /// </summary>
     /// <typeparam name="TWorker">Hosted <see cref="QueueWorker{T}"/> implementation.</typeparam>
@@ -83,6 +84,7 @@ public static class QueueServiceCollectionExtensions
 
         services.AddSingleton(sp => new InMemoryWorkQueue<TPayload>(sp.GetRequiredService<TimeProvider>(), workerName));
         services.AddSingleton<IWorkQueue<TPayload>>(sp => sp.GetRequiredService<InMemoryWorkQueue<TPayload>>());
+        services.AddSingleton<IWorkQueueWriter<TPayload>>(sp => sp.GetRequiredService<InMemoryWorkQueue<TPayload>>());
         services.AddSingleton<IQueuePendingSource>(sp => sp.GetRequiredService<InMemoryWorkQueue<TPayload>>());
         return services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, workerName);
     }

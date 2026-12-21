@@ -156,6 +156,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     /// </para>
     /// <para>
     /// When <see cref="System.Diagnostics.Activity.Current"/> has a context, the item span is its child.
+    /// When <see cref="WorkItem{T}.Headers"/> contains <c>traceparent</c> (and optional <c>tracestate</c>), that producer context becomes the parent so traces link across queues.
     /// <see cref="WorkerContext.Telemetry"/> records <c>done</c>, <c>retry</c>, or <c>failed</c> when it is set. A null telemetry object skips those counts. Cancellation releases the item and does not record one.
     /// An exception from complete, fail, or release is thrown after leftover items are released, so the iteration fails.
     /// </para>
@@ -254,9 +255,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         CancellationToken cancellationToken,
         ActivityContext? parent)
     {
-        using var activity = parent is { } context
-            ? WorkerTelemetry.Source.StartActivity($"{WorkerName} item", ActivityKind.Internal, context)
-            : WorkerTelemetry.Source.StartActivity($"{WorkerName} item");
+        using var activity = StartItemActivity(item, parent);
         activity?.SetTag("work.item.id", item.Id);
         activity?.SetTag("work.item.attempt", item.Attempt);
         if (item.PartitionKey is not null)
@@ -298,6 +297,38 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
             await _queue.ReleaseAsync(item, RetryDelay(options, item.Attempt), CancellationToken.None).ConfigureAwait(false);
             _telemetry?.RecordItem(WorkerName, "retry");
         }
+    }
+
+    private Activity? StartItemActivity(WorkItem<T> item, ActivityContext? iteration)
+    {
+        var name = $"{WorkerName} item";
+        if (TryReadProducerContext(item.Headers, out var producer))
+        {
+            ActivityLink[]? links = iteration is { } iterationContext
+                ? [new ActivityLink(iterationContext)]
+                : null;
+            return WorkerTelemetry.Source.StartActivity(name, ActivityKind.Consumer, producer, tags: null, links: links);
+        }
+
+        return iteration is { } context
+            ? WorkerTelemetry.Source.StartActivity(name, ActivityKind.Internal, context)
+            : WorkerTelemetry.Source.StartActivity(name);
+    }
+
+    private static bool TryReadProducerContext(
+        IReadOnlyDictionary<string, string>? headers,
+        out ActivityContext context)
+    {
+        context = default;
+        if (headers is null
+            || !headers.TryGetValue("traceparent", out var traceparent)
+            || string.IsNullOrWhiteSpace(traceparent))
+        {
+            return false;
+        }
+
+        headers.TryGetValue("tracestate", out var tracestate);
+        return ActivityContext.TryParse(traceparent, tracestate, out context);
     }
 
     private void NoteIdle(QueueWorkerOptions options, bool empty)
