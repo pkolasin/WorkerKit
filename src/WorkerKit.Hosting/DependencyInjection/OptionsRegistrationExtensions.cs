@@ -40,10 +40,12 @@ public static class OptionsRegistrationExtensions
             services.RememberSection(path);
         }
 
-        return services.AddOptions<TOptions>()
-            .Bind(section)
+        var builder = services.AddOptions<TOptions>()
+            .Configure(options => ReflectionOptionsBinder.Bind(section, options))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton<IOptionsChangeTokenSource<TOptions>>(new ConfigurationChangeTokenSource<TOptions>(section));
+        return builder;
     }
 
     /// <summary>Records <paramref name="sectionPath"/> on the <see cref="OptionsSectionCatalog"/> for <paramref name="services"/>.</summary>
