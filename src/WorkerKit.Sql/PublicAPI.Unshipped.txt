@@ -1,4 +1,12 @@
 #nullable enable
+WorkerKit.Sql.BulkCopyOptions
+WorkerKit.Sql.BulkCopyOptions.BulkCopyOptions() -> void
+WorkerKit.Sql.BulkCopyOptions.CommandTimeoutSeconds.get -> int
+WorkerKit.Sql.BulkCopyOptions.CommandTimeoutSeconds.init -> void
+WorkerKit.Sql.BulkCopyOptions.KeepNulls.get -> bool
+WorkerKit.Sql.BulkCopyOptions.KeepNulls.init -> void
+WorkerKit.Sql.BulkCopyOptions.TableLock.get -> bool
+WorkerKit.Sql.BulkCopyOptions.TableLock.init -> void
 WorkerKit.Sql.BulkColumn<T>
 WorkerKit.Sql.BulkColumn<T>.BulkColumn(string! name, System.Type! clrType, System.Func<T, object?>! value) -> void
 WorkerKit.Sql.BulkColumn<T>.ClrType.get -> System.Type!
@@ -9,6 +17,13 @@ WorkerKit.Sql.BulkColumnDefinition
 WorkerKit.Sql.BulkColumnDefinition.BulkColumnDefinition(string! name, System.Type! clrType) -> void
 WorkerKit.Sql.BulkColumnDefinition.ClrType.get -> System.Type!
 WorkerKit.Sql.BulkColumnDefinition.Name.get -> string!
+WorkerKit.Sql.BulkUpsertKeyId<TKey>
+WorkerKit.Sql.BulkUpsertKeyId<TKey>.BulkUpsertKeyId(TKey key, long id) -> void
+WorkerKit.Sql.BulkUpsertKeyId<TKey>.Id.get -> long
+WorkerKit.Sql.BulkUpsertKeyId<TKey>.Key.get -> TKey
+WorkerKit.Sql.BulkUpsertMode
+WorkerKit.Sql.BulkUpsertMode.InsertMissing = 0 -> WorkerKit.Sql.BulkUpsertMode
+WorkerKit.Sql.BulkUpsertMode.UpdateMatched = 1 -> WorkerKit.Sql.BulkUpsertMode
 WorkerKit.Sql.ISchemaVersionStore
 WorkerKit.Sql.ISchemaVersionStore.EnsureCreatedAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.ISchemaVersionStore.GetVersionAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
@@ -66,10 +81,27 @@ WorkerKit.Sql.InsertIfMissingSql.IdColumn.get -> string!
 WorkerKit.Sql.InsertIfMissingSql.InsertIfMissingSql(string! table, System.Collections.Generic.IReadOnlyList<string!>! columns, System.Collections.Generic.IReadOnlyList<string!>! keyColumns, string! idColumn = "Id") -> void
 WorkerKit.Sql.InsertIfMissingSql.KeyColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Sql.InsertIfMissingSql.Table.get -> string!
+WorkerKit.Sql.PendingSchemaMigration
+WorkerKit.Sql.PendingSchemaMigration.Checksum.get -> string!
+WorkerKit.Sql.PendingSchemaMigration.Name.get -> string?
+WorkerKit.Sql.PendingSchemaMigration.PendingSchemaMigration(int version, string? name, string! checksum) -> void
+WorkerKit.Sql.PendingSchemaMigration.Version.get -> int
 WorkerKit.Sql.SchemaMigration
 WorkerKit.Sql.SchemaMigration.SchemaMigration(int version, string! sql) -> void
 WorkerKit.Sql.SchemaMigration.Sql.get -> string!
 WorkerKit.Sql.SchemaMigration.Version.get -> int
+WorkerKit.Sql.SchemaMigrationChecksumException
+WorkerKit.Sql.SchemaMigrationChecksumException.ActualChecksum.get -> string!
+WorkerKit.Sql.SchemaMigrationChecksumException.RecordedChecksum.get -> string!
+WorkerKit.Sql.SchemaMigrationChecksumException.SchemaMigrationChecksumException(string! schemaName, int version, string! recordedChecksum, string! actualChecksum) -> void
+WorkerKit.Sql.SchemaMigrationChecksumException.SchemaName.get -> string!
+WorkerKit.Sql.SchemaMigrationChecksumException.Version.get -> int
+WorkerKit.Sql.SchemaMigrationOptions
+WorkerKit.Sql.SchemaMigrationOptions.HistoryTableName.get -> string!
+WorkerKit.Sql.SchemaMigrationOptions.HistoryTableName.init -> void
+WorkerKit.Sql.SchemaMigrationOptions.LockTimeout.get -> System.TimeSpan?
+WorkerKit.Sql.SchemaMigrationOptions.LockTimeout.init -> void
+WorkerKit.Sql.SchemaMigrationOptions.SchemaMigrationOptions() -> void
 WorkerKit.Sql.SchemaMigrationRunner
 WorkerKit.Sql.SchemaMigrationRunner.MigrateAsync(string! schemaName, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.SchemaMigration!>! migrations, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.SchemaMigrationRunner.SchemaMigrationRunner(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, WorkerKit.Sql.ISchemaVersionStore! store, WorkerKit.Abstractions.Data.IDbConnectionFactory! connections) -> void
@@ -78,6 +110,11 @@ WorkerKit.Sql.SchemaVersionStore.EnsureCreatedAsync(System.Data.Common.DbConnect
 WorkerKit.Sql.SchemaVersionStore.GetVersionAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 WorkerKit.Sql.SchemaVersionStore.SchemaVersionStore(WorkerKit.Sql.IWorkerKitSqlDialect! dialect) -> void
 WorkerKit.Sql.SchemaVersionStore.SetVersionAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, int version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.WorkLeaseReturningColumn
+WorkerKit.Sql.WorkLeaseReturningColumn.Alias.get -> string?
+WorkerKit.Sql.WorkLeaseReturningColumn.Column.get -> string!
+WorkerKit.Sql.WorkLeaseReturningColumn.ResultName.get -> string!
+WorkerKit.Sql.WorkLeaseReturningColumn.WorkLeaseReturningColumn(string! column, string? alias = null) -> void
 WorkerKit.Sql.WorkLeaseSql
 WorkerKit.Sql.WorkLeaseSql.AttemptColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.AttemptColumn.init -> void
@@ -174,6 +211,7 @@ abstract WorkerKit.Sql.WorkerKitSqlDialect.IdentifierOpen.get -> char
 abstract WorkerKit.Sql.WorkerKitSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
 abstract WorkerKit.Sql.WorkerKitSqlDialect.RequiresDuplicateKeyRetry.get -> bool
 abstract WorkerKit.Sql.WorkerKitSqlDialect.UtcNowExpression.get -> string!
+const WorkerKit.Sql.SchemaMigrationOptions.DefaultHistoryTableName = "worker_kit_schema_migration" -> string!
 const WorkerKit.Sql.WorkerKitSqlDialect.SchemaVersionTableName = "worker_kit_schema_version" -> string!
 static WorkerKit.Sql.BulkColumn<T>.For<TValue>(string! name, System.Func<T, TValue>! value) -> WorkerKit.Sql.BulkColumn<T>!
 static WorkerKit.Sql.WorkerKitInsert.InsertIfMissingAsync(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, WorkerKit.Sql.InsertIfMissingSql! insert, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, object?>>! parameters, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long?>!
