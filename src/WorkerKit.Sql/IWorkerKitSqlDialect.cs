@@ -1,9 +1,10 @@
+using System.Data;
+
 namespace WorkerKit.Sql;
 
 /// <summary>
-/// Provider-specific SQL for a connector that stores work in SQL Server or PostgreSQL.
-/// Identifiers are quoted. PostgreSQL aliases are quoted because an unquoted alias is folded to lower case.
-/// List predicates do not use <c>IN @values</c> on PostgreSQL: Dapper expands a list parameter only for SqlClient.
+/// Provider-specific SQL for a connector that stores work in SQL Server, PostgreSQL, or SQLite.
+/// Identifiers are quoted. PostgreSQL and SQLite aliases are quoted because an unquoted alias is folded to lower case.
 /// Boolean predicates bind a <see cref="bool"/> rather than a <c>1</c>/<c>0</c> or <c>true</c>/<c>false</c> literal.
 /// </summary>
 public interface IWorkerKitSqlDialect
@@ -11,16 +12,16 @@ public interface IWorkerKitSqlDialect
     /// <summary>Provider this dialect renders.</summary>
     WorkerKitSqlProvider Provider { get; }
 
-    /// <summary>Provider boolean type: <c>bit</c> on SQL Server and <c>boolean</c> on PostgreSQL.</summary>
+    /// <summary>Provider boolean type: <c>bit</c> on SQL Server, <c>boolean</c> on PostgreSQL, and <c>integer</c> on SQLite.</summary>
     string BooleanTypeName { get; }
 
     /// <summary>
     /// True when insert-if-missing is a plain insert and a unique violation means the row is already there.
-    /// SQL Server is true. PostgreSQL is false because the statement uses <c>ON CONFLICT DO NOTHING</c>.
+    /// SQL Server is true. PostgreSQL and SQLite are false because the statement uses <c>ON CONFLICT DO NOTHING</c>.
     /// </summary>
     bool RequiresDuplicateKeyRetry { get; }
 
-    /// <summary>SQL expression for the current UTC time. SQL Server uses <c>SYSUTCDATETIME()</c>. PostgreSQL uses <c>clock_timestamp()</c>.</summary>
+    /// <summary>SQL expression for the current UTC time.</summary>
     string UtcNowExpression { get; }
 
     /// <summary>Quotes a table or column identifier. A schema prefix is <c>schema.table</c>.</summary>
@@ -32,7 +33,7 @@ public interface IWorkerKitSqlDialect
 
     /// <summary>
     /// Quotes a result alias so the reader keeps the caller's casing.
-    /// PostgreSQL folds an unquoted alias to lower case.
+    /// PostgreSQL and SQLite fold an unquoted alias to lower case.
     /// </summary>
     /// <param name="alias">Alias text.</param>
     /// <returns>The quoted alias.</returns>
@@ -53,8 +54,9 @@ public interface IWorkerKitSqlDialect
 
     /// <summary>
     /// Membership predicate for a bound list.
-    /// SQL Server returns <c>column IN @parameter</c> because Dapper expands lists only on SqlClient.
+    /// SQL Server returns <c>column IN @parameter</c>.
     /// PostgreSQL returns <c>column = ANY(@parameter)</c> and the caller binds an array.
+    /// SQLite returns <c>column IN (SELECT value FROM json_each(@parameter))</c> and the caller binds a JSON array.
     /// </summary>
     /// <param name="column">Column name.</param>
     /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
@@ -66,7 +68,6 @@ public interface IWorkerKitSqlDialect
     /// <summary>
     /// <c>COUNT</c> cast to a 32-bit integer and aliased.
     /// SQL Server <c>COUNT_BIG</c> and PostgreSQL <c>count</c> both return a 64-bit integer unless they are cast.
-    /// Dapper then maps the column onto an <see cref="int"/> property.
     /// </summary>
     /// <param name="alias">Result alias. The default is <c>Count</c>.</param>
     /// <returns>The select expression, including <c>AS</c> and the quoted alias.</returns>
@@ -80,12 +81,18 @@ public interface IWorkerKitSqlDialect
     /// <exception cref="ArgumentNullException"><paramref name="exception"/> is null.</exception>
     WorkerKitSqlErrorKind Classify(Exception exception);
 
+    /// <summary>Returns the provider error code when <paramref name="exception"/> carries one.</summary>
+    /// <param name="exception">Exception thrown by the provider.</param>
+    /// <returns>SQL Server <c>Number</c>, SQLite <c>SqliteErrorCode</c>, or null when this provider has no integer code.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is null.</exception>
+    int? GetErrorCode(Exception exception);
+
     /// <summary>
-    /// True when the operation can be retried: deadlock, lock timeout, command timeout, serialization failure, or a PostgreSQL <c>08</c> connection error.
+    /// True when the operation can be retried: deadlock, lock timeout, command timeout, serialization failure, a PostgreSQL <c>08</c> connection error, or <see cref="System.Data.Common.DbException.IsTransient"/>.
     /// A unique violation is false.
     /// </summary>
     /// <param name="exception">Exception thrown by the provider.</param>
-    /// <returns>True when <see cref="Classify"/> is a transient kind.</returns>
+    /// <returns>True when <see cref="Classify"/> is a transient kind or a <see cref="System.Data.Common.DbException"/> reports <see cref="System.Data.Common.DbException.IsTransient"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="exception"/> is null.</exception>
     bool IsTransient(Exception exception);
 
@@ -105,7 +112,8 @@ public interface IWorkerKitSqlDialect
     /// Claims up to <see cref="WorkLeaseSql.MaxParameter"/> available rows whose lease is null or expired.
     /// SQL Server locks the candidates with <c>READPAST</c> and <c>UPDLOCK</c> and returns them with <c>OUTPUT</c>.
     /// PostgreSQL locks them with <c>FOR UPDATE SKIP LOCKED</c> and returns them with <c>RETURNING</c>.
-    /// Both statements increment the attempt and set the lease and the worker.
+    /// SQLite claims with <c>UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING</c>. SQLite is single-writer.
+    /// Both SQL Server and PostgreSQL statements increment the attempt and set the lease and the worker. SQLite does the same.
     /// </summary>
     /// <param name="lease">Table, columns, and parameter names.</param>
     /// <returns>The claim statement.</returns>
@@ -135,7 +143,7 @@ public interface IWorkerKitSqlDialect
 
     /// <summary>
     /// Inserts one row when the key is missing.
-    /// PostgreSQL appends <c>ON CONFLICT DO NOTHING</c>.
+    /// PostgreSQL and SQLite append <c>ON CONFLICT DO NOTHING</c>.
     /// SQL Server is a plain insert whose <c>OUTPUT</c> reads <c>inserted</c> and <see cref="InsertIfMissingSql.IdColumn"/>. <see cref="RequiresDuplicateKeyRetry"/> tells the caller to re-read after errors 2601 and 2627.
     /// The returned id is cast to <see cref="long"/>.
     /// </summary>
@@ -155,7 +163,7 @@ public interface IWorkerKitSqlDialect
     /// <summary>
     /// Splits a migration script into batches.
     /// SQL Server splits on a line whose trimmed text is <c>GO</c> and does not send that line.
-    /// PostgreSQL returns one batch and rejects a <c>GO</c> separator.
+    /// PostgreSQL and SQLite return one batch and reject a <c>GO</c> separator.
     /// </summary>
     /// <param name="script">Migration script.</param>
     /// <returns>Batches in source order. Empty batches are omitted.</returns>
@@ -166,6 +174,7 @@ public interface IWorkerKitSqlDialect
     /// <summary>
     /// Command text that takes the schema lock.
     /// SQL Server calls <c>sp_getapplock</c>. PostgreSQL calls <c>pg_advisory_xact_lock</c>.
+    /// SQLite relies on <c>BEGIN IMMEDIATE</c> from <see cref="BeginWriteTransactionAsync"/>.
     /// <see cref="AcquireSchemaLockAsync"/> binds the parameters and runs it.
     /// </summary>
     /// <returns>The lock statement.</returns>
@@ -175,6 +184,7 @@ public interface IWorkerKitSqlDialect
     /// Takes the exclusive schema lock on <paramref name="transaction"/>.
     /// SQL Server waits in <c>sp_getapplock</c> with the transaction as the lock owner.
     /// PostgreSQL waits in <c>pg_advisory_xact_lock</c>, which releases when the transaction ends.
+    /// SQLite treats the immediate write transaction as the lock.
     /// </summary>
     /// <param name="connection">Open connection.</param>
     /// <param name="transaction">Transaction that owns the lock.</param>
@@ -192,14 +202,43 @@ public interface IWorkerKitSqlDialect
 
     /// <summary>Creates an unopened connection for <see cref="Provider"/>.</summary>
     /// <param name="connectionString">Provider connection string.</param>
-    /// <returns>A <c>SqlConnection</c> or an <c>NpgsqlConnection</c>.</returns>
+    /// <returns>A provider connection.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="connectionString"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="connectionString"/> is empty or white space.</exception>
     DbConnection CreateConnection(string connectionString);
 
+    /// <summary>Applies provider settings after <paramref name="connection"/> opens. The default implementation does nothing.</summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="cancellationToken">Token that cancels the setup commands.</param>
+    /// <returns>A task that completes when the connection is ready.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is null.</exception>
+    Task PrepareConnectionAsync(DbConnection connection, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Begins a write transaction.
+    /// The default implementation starts <see cref="IsolationLevel.ReadCommitted"/>.
+    /// SQLite starts <c>BEGIN IMMEDIATE</c> and may take an in-process write gate.
+    /// </summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="cancellationToken">Token that cancels starting the transaction.</param>
+    /// <returns>The write transaction. The caller commits or rolls it back and disposes it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is null.</exception>
+    Task<DbTransaction> BeginWriteTransactionAsync(
+        DbConnection connection,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the transaction a provider command must enlist in.
+    /// The default implementation returns <paramref name="transaction"/>.
+    /// SQLite unwraps the write-gate wrapper because <c>SqliteCommand</c> requires a <c>SqliteTransaction</c>.
+    /// </summary>
+    /// <param name="transaction">Transaction returned by <see cref="BeginWriteTransactionAsync"/>, or null.</param>
+    /// <returns>The transaction to assign to <see cref="DbCommand.Transaction"/>.</returns>
+    DbTransaction? BindTransaction(DbTransaction? transaction);
+
     /// <summary>
     /// New temporary table name for one staging operation.
-    /// SQL Server names start with <c>#</c>. PostgreSQL names do not.
+    /// SQL Server names start with <c>#</c>. PostgreSQL and SQLite names do not.
     /// </summary>
     /// <returns>The table name, without quotes.</returns>
     string CreateTemporaryTableName();

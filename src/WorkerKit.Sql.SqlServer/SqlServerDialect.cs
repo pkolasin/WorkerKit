@@ -1,0 +1,294 @@
+using System.Text;
+using Microsoft.Data.SqlClient;
+
+namespace WorkerKit.Sql.SqlServer;
+
+/// <summary>SQL Server dialect. Claims use <c>READPAST</c> and <c>UPDLOCK</c>. Insert-if-missing retries duplicate keys.</summary>
+public sealed class SqlServerDialect : WorkerKitSqlDialect
+{
+    /// <summary>Creates the SQL Server dialect.</summary>
+    public SqlServerDialect()
+        : base(WorkerKitSqlProvider.SqlServer)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string BooleanTypeName => "bit";
+
+    /// <inheritdoc />
+    public override bool RequiresDuplicateKeyRetry => true;
+
+    /// <inheritdoc />
+    public override string UtcNowExpression => "SYSUTCDATETIME()";
+
+    /// <inheritdoc />
+    protected override char IdentifierOpen => '[';
+
+    /// <inheritdoc />
+    protected override char IdentifierClose => ']';
+
+    /// <inheritdoc />
+    protected override bool TemporaryNameHasHashPrefix => true;
+
+    /// <inheritdoc />
+    protected override string TemporaryTableKeyword => "";
+
+    /// <inheritdoc />
+    protected override string InsertMissingLockHint => " WITH (UPDLOCK, ROWLOCK)";
+
+    /// <inheritdoc />
+    public override string ListPredicate(string column, string parameterName) =>
+        $"{QuoteIdentifier(column)} IN {ParameterName(parameterName)}";
+
+    /// <inheritdoc />
+    public override string CountExpression(string alias = "Count")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(alias);
+        return $"CAST(COUNT_BIG(*) AS int) AS {QuoteAlias(alias)}";
+    }
+
+    /// <summary>Classifies a SQL Server error number. 1205, 1222, -2, 2601, and 2627 are recognized.</summary>
+    /// <param name="number">Value of <c>SqlException.Number</c>.</param>
+    /// <returns>The kind for that number, or <see cref="WorkerKitSqlErrorKind.None"/>.</returns>
+    public static WorkerKitSqlErrorKind ClassifySqlServerError(int number) => number switch
+    {
+        1205 => WorkerKitSqlErrorKind.Deadlock,
+        1222 => WorkerKitSqlErrorKind.LockTimeout,
+        -2 => WorkerKitSqlErrorKind.Timeout,
+        2601 or 2627 => WorkerKitSqlErrorKind.UniqueViolation,
+        _ => WorkerKitSqlErrorKind.None,
+    };
+
+    /// <inheritdoc />
+    public override DbConnection CreateConnection(string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        return new SqlConnection(connectionString);
+    }
+
+    /// <inheritdoc />
+    public override string BuildClaimSql(WorkLeaseSql lease)
+    {
+        var names = ReadLeaseNames(lease);
+        return $"""
+            ;WITH claim AS (
+                SELECT TOP ({names.Max}) target.{names.Id}
+                FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
+                WHERE target.{names.Available} <= SYSUTCDATETIME()
+                  AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME())
+                ORDER BY target.{names.Available}, target.{names.Id}
+            )
+            UPDATE target
+            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+                {names.Attempt} = target.{names.Attempt} + 1,
+                {names.WorkerColumn} = {names.Worker}
+            OUTPUT {names.Returning}
+            FROM {names.Table} AS target
+            INNER JOIN claim ON target.{names.Id} = claim.{names.Id};
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildClaimByIdSql(WorkLeaseSql lease)
+    {
+        var names = ReadLeaseNames(lease);
+        return $"""
+            UPDATE target
+            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+                {names.Attempt} = target.{names.Attempt} + 1,
+                {names.WorkerColumn} = {names.Worker}
+            OUTPUT {names.Returning}
+            FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME());
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildRenewLeaseSql(WorkLeaseSql lease)
+    {
+        var names = ReadLeaseNames(lease);
+        return $"""
+            UPDATE target
+            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME())
+            OUTPUT {names.Returning}
+            FROM {names.Table} AS target WITH (UPDLOCK, ROWLOCK)
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND target.{names.WorkerColumn} = {names.Worker}
+              AND target.{names.Until} >= SYSUTCDATETIME();
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildInsertIfMissingSql(InsertIfMissingSql insert)
+    {
+        ArgumentNullException.ThrowIfNull(insert);
+        foreach (var key in insert.KeyColumns)
+        {
+            if (!insert.Columns.Contains(key, StringComparer.Ordinal))
+            {
+                throw new ArgumentException(
+                    $"Key column '{key}' must also be one of the inserted columns.",
+                    nameof(insert));
+            }
+        }
+
+        var table = QuoteIdentifier(insert.Table);
+        var columns = insert.Columns.Select(QuoteIdentifier).ToArray();
+        var parameters = insert.Columns.Select(ParameterName).ToArray();
+        var output = CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        return $"""
+            INSERT INTO {table} ({string.Join(", ", columns)})
+            OUTPUT {output}
+            VALUES ({string.Join(", ", parameters)});
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildBulkInsertReturningIdsSql(
+        string destinationTable,
+        string stageTable,
+        string idColumn,
+        IReadOnlyList<string> columns)
+    {
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var columnList = ColumnList(columns);
+        var selectList = string.Join(", ", columns.Select(QuoteIdentifier));
+        var id = CastId($"inserted.{QuoteIdentifier(idColumn)}", QuoteAlias(idColumn));
+        return $"""
+            INSERT INTO {destination} ({columnList})
+            OUTPUT {id}
+            SELECT {selectList}
+            FROM {stage};
+            """;
+    }
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> SplitBatches(string script)
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        var batches = new List<string>();
+        var current = new StringBuilder();
+        using var reader = new StringReader(script);
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.Trim().Equals("GO", StringComparison.OrdinalIgnoreCase))
+            {
+                AddBatch(batches, current);
+                continue;
+            }
+
+            current.AppendLine(line);
+        }
+
+        AddBatch(batches, current);
+        return batches;
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaLockSql() => """
+        DECLARE @result int;
+        EXEC @result = sp_getapplock
+            @Resource = @Resource,
+            @LockMode = 'Exclusive',
+            @LockOwner = 'Transaction',
+            @LockTimeout = -1;
+        SELECT @result;
+        """;
+
+    /// <inheritdoc />
+    public override async Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        var normalized = NormalizeSchemaName(schemaName);
+        await using var command = connection.CreateCommand();
+        command.Transaction = BindTransaction(transaction);
+        command.CommandText = BuildSchemaLockSql();
+        var resource = command.CreateParameter();
+        resource.ParameterName = "@Resource";
+        resource.Value = "WorkerKit.Schema:" + normalized;
+        command.Parameters.Add(resource);
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        if (result is int code && code < 0)
+        {
+            throw new InvalidOperationException($"SQL Server schema lock failed with code {code}.");
+        }
+    }
+
+    /// <inheritdoc />
+    public override string BuildEnsureSchemaVersionTableSql() => """
+        IF OBJECT_ID(N'dbo.worker_kit_schema_version', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.worker_kit_schema_version (
+                schema_name nvarchar(200) NOT NULL CONSTRAINT PK_worker_kit_schema_version PRIMARY KEY,
+                version int NOT NULL,
+                applied_at datetime2 NOT NULL
+            );
+        END
+        """;
+
+    /// <inheritdoc />
+    public override string BuildUpsertSchemaVersionSql() => """
+        UPDATE dbo.worker_kit_schema_version
+        SET version = @Version, applied_at = SYSUTCDATETIME()
+        WHERE schema_name = @SchemaName;
+        IF @@ROWCOUNT = 0
+        BEGIN
+            INSERT INTO dbo.worker_kit_schema_version (schema_name, version, applied_at)
+            VALUES (@SchemaName, @Version, SYSUTCDATETIME());
+        END
+        """;
+
+    /// <inheritdoc />
+    protected override string ReturningList(IReadOnlyList<string> columns)
+    {
+        return string.Join(", ", columns.Select(column =>
+        {
+            var quoted = QuoteIdentifier(column);
+            return $"inserted.{quoted} AS {QuoteAlias(column)}";
+        }));
+    }
+
+    /// <inheritdoc />
+    protected override string FormatTemporaryColumnType(Type clrType) => SqlServerTypeNames.Format(clrType);
+
+    /// <inheritdoc />
+    protected override string CastId(string quotedColumn, string quotedAlias) =>
+        $"CAST({quotedColumn} AS bigint) AS {quotedAlias}";
+
+    /// <inheritdoc />
+    protected override WorkerKitSqlErrorKind ClassifyProviderException(Exception exception)
+    {
+        if (exception is not SqlException sql)
+        {
+            return WorkerKitSqlErrorKind.None;
+        }
+
+        var kind = ClassifySqlServerError(sql.Number);
+        if (kind != WorkerKitSqlErrorKind.None)
+        {
+            return kind;
+        }
+
+        foreach (SqlError error in sql.Errors)
+        {
+            kind = ClassifySqlServerError(error.Number);
+            if (kind != WorkerKitSqlErrorKind.None)
+            {
+                return kind;
+            }
+        }
+
+        return WorkerKitSqlErrorKind.None;
+    }
+
+    /// <inheritdoc />
+    protected override int? GetProviderErrorCode(Exception exception) =>
+        exception is SqlException sql ? sql.Number : null;
+}

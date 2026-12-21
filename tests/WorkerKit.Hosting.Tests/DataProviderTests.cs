@@ -12,10 +12,12 @@ public sealed class DataProviderTests
 {
     [Theory]
     [InlineData("None", null, true)]
-    [InlineData("Dapper", "Server=localhost", true)]
+    [InlineData("Custom", "Server=localhost", true)]
     [InlineData("SqlServer", "Server=localhost", true)]
     [InlineData("PostgreSQL", "Host=localhost", true)]
     [InlineData("Postgres", "Host=localhost", true)]
+    [InlineData("Sqlite", "Data Source=edge.db", true)]
+    [InlineData("SQLite", "Data Source=edge.db", true)]
     [InlineData("SqlServer", null, false)]
     [InlineData("PostgreSQL", " ", false)]
     [InlineData("Oracle", "Server=localhost", false)]
@@ -35,7 +37,7 @@ public sealed class DataProviderTests
 
         if (provider == "Oracle")
         {
-            Assert.Contains("Data:Provider must be None, Dapper, SqlServer, or PostgreSQL.", result.FailureMessage, StringComparison.Ordinal);
+            Assert.Contains("Data:Provider must be None, Custom, SqlServer, PostgreSQL, or Sqlite.", result.FailureMessage, StringComparison.Ordinal);
         }
     }
 
@@ -63,7 +65,7 @@ public sealed class DataProviderTests
         Assert.Equal(ExitCodes.Success, code);
         Assert.Contains(
             output.Lines,
-            line => line.Contains("Data:Provider is PostgreSQL. Call AddWorkerKitSql", StringComparison.Ordinal));
+            line => line.Contains("Data:Provider is PostgreSQL. Call the matching AddWorkerKitSqlServer, AddWorkerKitPostgreSql, or AddWorkerKitSqlite", StringComparison.Ordinal));
         Assert.Contains(output.Lines, line => line.Contains("SELECT 1", StringComparison.Ordinal));
         Assert.DoesNotContain(output.Lines, line => line.Contains("secret", StringComparison.Ordinal));
     }

@@ -1,10 +1,8 @@
-using Dapper;
-
 namespace WorkerKit.Sql;
 
 /// <summary>
 /// Inserts a row when its key is missing and returns the surrogate id.
-/// PostgreSQL uses <c>ON CONFLICT DO NOTHING</c> and re-reads when the statement returns no id.
+/// PostgreSQL and SQLite use <c>ON CONFLICT DO NOTHING</c> and re-read when the statement returns no id.
 /// SQL Server inserts and, on errors 2601 or 2627, re-reads the existing id.
 /// Call the SQL Server path without a transaction: a duplicate key aborts the transaction that contained the insert.
 /// </summary>
@@ -16,9 +14,9 @@ public static class WorkerKitInsert
     /// </summary>
     /// <param name="dialect">Dialect that renders the statements and classifies unique violations.</param>
     /// <param name="connection">Open connection.</param>
-    /// <param name="transaction">Transaction for the PostgreSQL statement. Pass null for SQL Server.</param>
+    /// <param name="transaction">Transaction for the PostgreSQL or SQLite statement. Pass null for SQL Server.</param>
     /// <param name="insert">Table, columns, and key.</param>
-    /// <param name="parameters">Parameter object whose names match <see cref="InsertIfMissingSql.Columns"/>.</param>
+    /// <param name="parameters">Parameter names and values that match <see cref="InsertIfMissingSql.Columns"/>. Enum values are bound as their underlying integer.</param>
     /// <param name="cancellationToken">Token that cancels the commands.</param>
     /// <returns>The existing or new id, or null when the key is not present after the conflict.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
@@ -28,7 +26,7 @@ public static class WorkerKitInsert
         DbConnection connection,
         DbTransaction? transaction,
         InsertIfMissingSql insert,
-        object parameters,
+        IReadOnlyList<KeyValuePair<string, object?>> parameters,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialect);
@@ -37,11 +35,12 @@ public static class WorkerKitInsert
         ArgumentNullException.ThrowIfNull(parameters);
         try
         {
-            var inserted = await connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition(
+            var inserted = await SqlCommands.ExecuteScalarAsync<long?>(
+                connection,
+                dialect.BindTransaction(transaction),
                 dialect.BuildInsertIfMissingSql(insert),
                 parameters,
-                transaction,
-                cancellationToken: cancellationToken)).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false);
             if (inserted is not null)
             {
                 return inserted;
@@ -57,10 +56,11 @@ public static class WorkerKitInsert
             }
         }
 
-        return await connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition(
+        return await SqlCommands.ExecuteScalarAsync<long?>(
+            connection,
+            dialect.BindTransaction(transaction),
             dialect.BuildSelectIdByKeySql(insert),
             parameters,
-            transaction,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            cancellationToken).ConfigureAwait(false);
     }
 }

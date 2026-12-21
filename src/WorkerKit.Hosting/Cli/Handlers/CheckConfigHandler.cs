@@ -180,22 +180,24 @@ public sealed class CheckConfigHandler
     private List<string> DataNotes()
     {
         var provider = _configuration[$"{DataOptions.SectionName}:Provider"]?.Trim() ?? "";
-        if (provider.Equals(DataOptions.DapperProvider, StringComparison.OrdinalIgnoreCase))
+        if (provider.Equals(DataOptions.CustomProvider, StringComparison.OrdinalIgnoreCase))
         {
             return
             [
-                "Data:Provider is Dapper. Register IDbConnectionFactory from ConfigureHost.",
+                "Data:Provider is Custom. Register IDbConnectionFactory from ConfigureHost.",
                 "Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.",
             ];
         }
 
         if (provider.Equals(DataOptions.SqlServerProvider, StringComparison.OrdinalIgnoreCase)
             || provider.Equals(DataOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase)
-            || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
+            || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase)
+            || provider.Equals(DataOptions.SqliteProvider, StringComparison.OrdinalIgnoreCase)
+            || provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
         {
             return
             [
-                $"Data:Provider is {provider}. Call AddWorkerKitSql so the dialect and IDbConnectionFactory are resolved from this value.",
+                $"Data:Provider is {provider}. Call the matching AddWorkerKitSqlServer, AddWorkerKitPostgreSql, or AddWorkerKitSqlite method so the dialect and IDbConnectionFactory are resolved from this value.",
                 "Data store readiness: /ready runs SELECT 1 through IDbConnectionFactory.",
             ];
         }

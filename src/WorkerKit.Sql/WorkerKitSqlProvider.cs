@@ -8,4 +8,7 @@ public enum WorkerKitSqlProvider
 
     /// <summary>PostgreSQL, accessed through Npgsql.</summary>
     PostgreSql = 2,
+
+    /// <summary>SQLite, accessed through <c>Microsoft.Data.Sqlite</c>. Intended for local-disk, single-node, and edge connectors.</summary>
+    Sqlite = 3,
 }

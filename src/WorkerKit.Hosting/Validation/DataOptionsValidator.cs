@@ -3,13 +3,13 @@ using WorkerKit.Abstractions.Options;
 namespace WorkerKit.Hosting.Validation;
 
 /// <summary>
-/// Checks that <see cref="DataOptions.Provider"/> is <c>None</c>, <c>Dapper</c>, <c>SqlServer</c>, or <c>PostgreSQL</c>,
+/// Checks that <see cref="DataOptions.Provider"/> is <c>None</c>, <c>Custom</c>, <c>SqlServer</c>, <c>PostgreSQL</c>, or <c>Sqlite</c>,
 /// and that every provider except <c>None</c> has a connection string.
 /// </summary>
 public sealed class DataOptionsValidator : IValidateOptions<DataOptions>
 {
     /// <summary>
-    /// Accepts <c>None</c>, <c>Dapper</c>, <c>SqlServer</c>, <c>PostgreSQL</c>, and the <c>Postgres</c> alias.
+    /// Accepts <c>None</c>, <c>Custom</c>, <c>SqlServer</c>, <c>PostgreSQL</c>, <c>Sqlite</c>, and the <c>Postgres</c> and <c>SQLite</c> aliases.
     /// Every provider except <c>None</c> requires <see cref="DataOptions.ConnectionString"/>.
     /// </summary>
     /// <param name="name">Named-options name. This validator does not use it.</param>
@@ -20,7 +20,7 @@ public sealed class DataOptionsValidator : IValidateOptions<DataOptions>
         var provider = options.Provider?.Trim() ?? "";
         if (!IsKnown(provider))
         {
-            return ValidateOptionsResult.Fail("Data:Provider must be None, Dapper, SqlServer, or PostgreSQL.");
+            return ValidateOptionsResult.Fail("Data:Provider must be None, Custom, SqlServer, PostgreSQL, or Sqlite.");
         }
 
         if (!provider.Equals(DataOptions.NoneProvider, StringComparison.OrdinalIgnoreCase)
@@ -34,8 +34,10 @@ public sealed class DataOptionsValidator : IValidateOptions<DataOptions>
 
     private static bool IsKnown(string provider) =>
         provider.Equals(DataOptions.NoneProvider, StringComparison.OrdinalIgnoreCase)
-        || provider.Equals(DataOptions.DapperProvider, StringComparison.OrdinalIgnoreCase)
+        || provider.Equals(DataOptions.CustomProvider, StringComparison.OrdinalIgnoreCase)
         || provider.Equals(DataOptions.SqlServerProvider, StringComparison.OrdinalIgnoreCase)
         || provider.Equals(DataOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase)
-        || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase);
+        || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase)
+        || provider.Equals(DataOptions.SqliteProvider, StringComparison.OrdinalIgnoreCase)
+        || provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase);
 }

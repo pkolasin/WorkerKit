@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 using WorkerKit.Sql;
+using WorkerKit.Sql.PostgreSql;
+using WorkerKit.Sql.Sqlite;
+using WorkerKit.Sql.SqlServer;
 
 namespace WorkerKit.Sql.Tests;
 
@@ -9,6 +12,7 @@ public sealed class DialectSqlTests
     {
         new SqlServerDialect(),
         new PostgreSqlDialect(),
+        new SqliteDialect(),
     };
 
     [Theory]
@@ -45,6 +49,14 @@ public sealed class DialectSqlTests
         Assert.False(postgres.RequiresDuplicateKeyRetry);
         Assert.Equal("SYSUTCDATETIME()", sqlServer.UtcNowExpression);
         Assert.Equal("clock_timestamp()", postgres.UtcNowExpression);
+
+        var sqlite = new SqliteDialect();
+        Assert.Equal("integer", sqlite.BooleanTypeName);
+        Assert.Equal("\"Active\" = @Active", sqlite.BooleanPredicate("Active", "Active"));
+        Assert.Equal("\"Code\" IN (SELECT value FROM json_each(@Codes))", sqlite.ListPredicate("Code", "Codes"));
+        Assert.Equal("CAST(COUNT(*) AS integer) AS \"Count\"", sqlite.CountExpression());
+        Assert.False(sqlite.RequiresDuplicateKeyRetry);
+        Assert.Contains("strftime", sqlite.UtcNowExpression, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -86,6 +98,14 @@ public sealed class DialectSqlTests
         Assert.DoesNotContain("+ 1", postgresRenew, StringComparison.Ordinal);
         Assert.Contains("target.\"LeasedBy\" = @Worker", postgresRenew, StringComparison.Ordinal);
         Assert.Contains("RETURNING", postgresRenew, StringComparison.Ordinal);
+
+        var sqlite = new SqliteDialect();
+        var sqliteClaim = sqlite.BuildClaimSql(lease);
+        Assert.Contains("LIMIT @Max", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("RETURNING", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("\"Attempt\" = \"Attempt\" + 1", sqliteClaim, StringComparison.Ordinal);
+        Assert.DoesNotContain("SKIP LOCKED", sqliteClaim, StringComparison.Ordinal);
+        Assert.DoesNotContain("READPAST", sqliteClaim, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,6 +119,9 @@ public sealed class DialectSqlTests
         Assert.DoesNotContain("ON CONFLICT", sqlServer, StringComparison.Ordinal);
         Assert.Contains("ON CONFLICT (\"Code\") DO NOTHING", postgres, StringComparison.Ordinal);
         Assert.Contains("RETURNING \"Id\"::bigint AS \"Id\"", postgres, StringComparison.Ordinal);
+        var sqlite = new SqliteDialect().BuildInsertIfMissingSql(insert);
+        Assert.Contains("ON CONFLICT (\"Code\") DO NOTHING", sqlite, StringComparison.Ordinal);
+        Assert.Contains("RETURNING CAST(\"Id\" AS integer) AS \"Id\"", sqlite, StringComparison.Ordinal);
         Assert.Contains("\"Code\" = @Code", new PostgreSqlDialect().BuildSelectIdByKeySql(insert), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => new SqlServerDialect().BuildInsertIfMissingSql(
             new InsertIfMissingSql("Register", ["Code"], ["Missing"])));
@@ -170,6 +193,15 @@ public sealed class DialectSqlTests
         Assert.Contains("CREATE TABLE IF NOT EXISTS", postgres.BuildEnsureSchemaVersionTableSql(), StringComparison.Ordinal);
         Assert.Contains("ON CONFLICT (schema_name)", postgres.BuildUpsertSchemaVersionSql(), StringComparison.Ordinal);
         Assert.Contains("SYSUTCDATETIME()", sqlServer.BuildUpsertSchemaVersionSql(), StringComparison.Ordinal);
+
+        var sqlite = new SqliteDialect();
+        var sqliteTemp = sqlite.CreateTemporaryTableName();
+        Assert.StartsWith("wk", sqliteTemp, StringComparison.Ordinal);
+        var sqliteCreate = sqlite.BuildCreateTemporaryTableSql(sqliteTemp, columns);
+        Assert.StartsWith("CREATE TEMP TABLE", sqliteCreate, StringComparison.Ordinal);
+        Assert.Contains("TEXT", sqliteCreate, StringComparison.Ordinal);
+        Assert.Contains("INTEGER", sqliteCreate, StringComparison.Ordinal);
+        Assert.Contains("ON CONFLICT (schema_name)", sqlite.BuildUpsertSchemaVersionSql(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -239,6 +271,9 @@ public sealed class DialectSqlTests
         var exception = Assert.Throws<InvalidOperationException>(() => new PostgreSqlDialect().SplitBatches("SELECT 1\nGO\n"));
         Assert.Contains("GO", exception.Message, StringComparison.Ordinal);
         Assert.Equal(["SELECT 1"], new PostgreSqlDialect().SplitBatches("SELECT 1"));
+        var sqliteGo = Assert.Throws<InvalidOperationException>(() => new SqliteDialect().SplitBatches("SELECT 1\nGO\n"));
+        Assert.Contains("GO", sqliteGo.Message, StringComparison.Ordinal);
+        Assert.Equal(["SELECT 1"], new SqliteDialect().SplitBatches("SELECT 1"));
     }
 
     [Fact]

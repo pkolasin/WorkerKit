@@ -4,15 +4,15 @@ Flag a diff that breaks one of the checks below. `AGENTS.md` is the repo-wide co
 
 ## Public API
 
-Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit.Logging.Serilog`, `src/WorkerKit.Mcp`, `src/WorkerKit.Soap`, `src/WorkerKit.Sql`, and `src/WorkerKit.Testing`.
+Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit.Logging.Serilog`, `src/WorkerKit.Mcp`, `src/WorkerKit.Soap`, `src/WorkerKit.Sql`, `src/WorkerKit.Sql.PostgreSql`, `src/WorkerKit.Sql.Sqlite`, `src/WorkerKit.Sql.SqlServer`, and `src/WorkerKit.Testing`.
 
 - A new or changed public or protected API must be added to that project's `PublicAPI.Unshipped.txt`.
 - `PublicAPI.Shipped.txt` stays unchanged for an unreleased API.
 - Public and protected members need a `///` comment (`summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply). CS1591 is an error on these projects.
-- `WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection, unless the API is already marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`. Prefer an AOT-safe design even when those attributes would be legal.
+- `WorkerKit.Abstractions`, `WorkerKit.Hosting`, `WorkerKit.Mcp`, `WorkerKit.Sql`, `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Testing` set `IsAotCompatible`. Flag a new public API on those packages that needs runtime reflection, unless the API is already marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`. Prefer an AOT-safe design even when those attributes would be legal.
 - Flag removal of `<IsAotCompatible>true</IsAotCompatible>` from any AOT-tier package.
 - Flag a new `#pragma warning disable` for IL2xxx or IL3xxx, a `<NoWarn>` that adds IL2xxx or IL3xxx, or `[UnconditionalSuppressMessage("Trimming"|"AOT", ...)]` without explicit justification and approval.
-- Non-AOT packages, due to external reflection dependencies, are WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql until Dapper is removed. Future WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Queues.Sql join the AOT tier when they land.
+- Non-AOT packages, due to external reflection dependencies, are WorkerKit.Logging.Serilog, WorkerKit.Soap, and WorkerKit.Sql.SqlServer. Future WorkerKit.Queues.Sql joins the AOT tier when it lands.
 
 ## CLI output
 
@@ -47,7 +47,7 @@ For files under `src/WorkerKit.Hosting/build/deploy/`:
 
 ## SQL dialects
 
-A change to SQL text, identifier quoting, or error classification must cover both `SqlServerDialect` and `PostgreSqlDialect`. Shared rendering lives in `WorkerKitSqlDialect`. Flag a one-sided change. Identifiers go through `QuoteIdentifier`.
+A change to SQL text, identifier quoting, or error classification must cover `SqlServerDialect`, `PostgreSqlDialect`, and `SqliteDialect`. Shared rendering lives in `WorkerKitSqlDialect`. Flag a one-sided change. Identifiers go through `QuoteIdentifier`.
 
 SQL Server `WorkerKitInsert.InsertIfMissingAsync` re-reads after errors 2601 or 2627 only when `transaction` is null. Flag a SQL Server call that passes a transaction, or a retry of that duplicate key inside one.
 

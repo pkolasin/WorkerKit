@@ -8,11 +8,11 @@ public interface IWorkerKitBulkCopy
 {
     /// <summary>
     /// Writes <paramref name="rows"/> into an existing temporary table.
-    /// SQL Server uses <c>SqlBulkCopy</c>. PostgreSQL uses binary <c>COPY</c>.
+    /// The registered <see cref="IWorkerKitBulkStageWriter"/> performs the provider write.
     /// </summary>
     /// <typeparam name="T">Row type.</typeparam>
-    /// <param name="connection">Open <c>SqlConnection</c> or <c>NpgsqlConnection</c>.</param>
-    /// <param name="transaction">Transaction the SQL Server bulk copy enlists in. PostgreSQL binary import uses the connection.</param>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="transaction">Transaction the stage writer enlists in, or null.</param>
     /// <param name="temporaryTable">Temporary table that already exists and has the mapped columns.</param>
     /// <param name="columns">Column maps. The list is not empty.</param>
     /// <param name="rows">Rows to write. An empty list completes the copy without adding rows.</param>

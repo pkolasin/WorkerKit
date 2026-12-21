@@ -1,26 +1,27 @@
 using System.Data;
-using Dapper;
-using Npgsql;
-using NpgsqlTypes;
 
 namespace WorkerKit.Sql;
 
 /// <summary>
 /// Copies rows into a temporary table and inserts or upserts them into a permanent table.
-/// SQL Server uses <c>SqlBulkCopy</c>. PostgreSQL uses binary <c>COPY</c>.
+/// Provider packages supply <see cref="IWorkerKitBulkStageWriter"/> for the staging write.
 /// Upsert inserts missing keys in key order inside a short transaction and re-selects after a unique violation or a deadlock.
 /// </summary>
 public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
 {
     private readonly IWorkerKitSqlDialect _dialect;
+    private readonly IWorkerKitBulkStageWriter _stageWriter;
 
-    /// <summary>Stores <paramref name="dialect"/>.</summary>
+    /// <summary>Stores <paramref name="dialect"/> and <paramref name="stageWriter"/>.</summary>
     /// <param name="dialect">Dialect that renders the staging SQL and classifies conflicts.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="dialect"/> is null.</exception>
-    public WorkerKitBulkCopy(IWorkerKitSqlDialect dialect)
+    /// <param name="stageWriter">Provider writer that copies rows into the temporary table.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="dialect"/> or <paramref name="stageWriter"/> is null.</exception>
+    public WorkerKitBulkCopy(IWorkerKitSqlDialect dialect, IWorkerKitBulkStageWriter stageWriter)
     {
         ArgumentNullException.ThrowIfNull(dialect);
+        ArgumentNullException.ThrowIfNull(stageWriter);
         _dialect = dialect;
+        _stageWriter = stageWriter;
     }
 
     /// <inheritdoc />
@@ -41,20 +42,8 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
             throw new ArgumentException("At least one column is required.", nameof(columns));
         }
 
-        if (connection is Microsoft.Data.SqlClient.SqlConnection sql)
-        {
-            await CopySqlServerAsync(sql, transaction, temporaryTable, columns, rows, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        if (connection is NpgsqlConnection npgsql)
-        {
-            await CopyPostgreSqlAsync(npgsql, temporaryTable, columns, rows, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        throw new InvalidOperationException(
-            "CopyToTemporaryAsync requires an open SqlConnection or NpgsqlConnection.");
+        await _stageWriter.WriteAsync(_dialect, connection, transaction, temporaryTable, columns, rows, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -83,9 +72,7 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
             await CopyToTemporaryAsync(connection, null, stage, columns, rows, cancellationToken).ConfigureAwait(false);
             var names = columns.Select(column => column.Name).ToArray();
             var sql = _dialect.BuildBulkInsertReturningIdsSql(destinationTable, stage, idColumn, names);
-            var ids = await connection.QueryAsync<long>(
-                new CommandDefinition(sql, cancellationToken: cancellationToken)).ConfigureAwait(false);
-            return ids.ToArray();
+            return await SqlCommands.QueryScalarsAsync<long>(connection, null, sql, null, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -166,13 +153,12 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
             }
 
             var selected = _dialect.BuildReselectIdsSql(destinationTable, stage, idColumn, keyColumns);
-            var ids = (await connection.QueryAsync<long>(
-                new CommandDefinition(selected, cancellationToken: cancellationToken)).ConfigureAwait(false)).ToArray();
+            var ids = await SqlCommands.QueryScalarsAsync<long>(connection, null, selected, null, cancellationToken).ConfigureAwait(false);
             var expected = await CountStagedKeysAsync(connection, stage, keyColumns, cancellationToken).ConfigureAwait(false);
-            if (ids.Length < expected)
+            if (ids.Count < expected)
             {
                 throw new InvalidOperationException(
-                    $"Bulk upsert re-selected {ids.Length} of {expected} staged keys in '{destinationTable}'.");
+                    $"Bulk upsert re-selected {ids.Count} of {expected} staged keys in '{destinationTable}'.");
             }
 
             return ids;
@@ -207,9 +193,9 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
 
     private async Task ExecuteInShortTransactionAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
     {
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
+        command.Transaction = _dialect.BindTransaction(transaction);
         command.CommandText = sql;
         command.CommandTimeout = 0;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -226,8 +212,7 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
         CancellationToken cancellationToken)
     {
         var sql = _dialect.BuildCountStagedKeysSql(stage, keyColumns);
-        return await connection.ExecuteScalarAsync<int>(
-            new CommandDefinition(sql, cancellationToken: cancellationToken)).ConfigureAwait(false);
+        return await SqlCommands.ExecuteScalarAsync<int>(connection, null, sql, null, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<int> CountMatchedKeysAsync(
@@ -238,8 +223,7 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
         CancellationToken cancellationToken)
     {
         var sql = _dialect.BuildCountMatchedKeysSql(destination, stage, keyColumns);
-        return await connection.ExecuteScalarAsync<int>(
-            new CommandDefinition(sql, cancellationToken: cancellationToken)).ConfigureAwait(false);
+        return await SqlCommands.ExecuteScalarAsync<int>(connection, null, sql, null, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task CreateStageAsync<T>(
@@ -275,146 +259,5 @@ public sealed class WorkerKitBulkCopy : IWorkerKitBulkCopy
         {
             throw new InvalidOperationException("The connection must be open.");
         }
-    }
-
-    private static async Task CopySqlServerAsync<T>(
-        Microsoft.Data.SqlClient.SqlConnection connection,
-        DbTransaction? transaction,
-        string temporaryTable,
-        IReadOnlyList<BulkColumn<T>> columns,
-        IReadOnlyList<T> rows,
-        CancellationToken cancellationToken)
-    {
-        using var table = new System.Data.DataTable();
-        foreach (var column in columns)
-        {
-            var dataColumn = table.Columns.Add(column.Name, column.ClrType == typeof(DateOnly) ? typeof(DateTime) : column.ClrType);
-            dataColumn.AllowDBNull = true;
-        }
-
-        foreach (var row in rows)
-        {
-            var values = new object[columns.Count];
-            for (var index = 0; index < columns.Count; index++)
-            {
-                values[index] = Box(columns[index].Value(row));
-            }
-
-            table.Rows.Add(values);
-        }
-
-        using var bulk = new Microsoft.Data.SqlClient.SqlBulkCopy(
-            connection,
-            Microsoft.Data.SqlClient.SqlBulkCopyOptions.TableLock,
-            transaction as Microsoft.Data.SqlClient.SqlTransaction)
-        {
-            DestinationTableName = temporaryTable,
-            BulkCopyTimeout = 0,
-        };
-        foreach (System.Data.DataColumn column in table.Columns)
-        {
-            bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
-        }
-
-        await bulk.WriteToServerAsync(table, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task CopyPostgreSqlAsync<T>(
-        NpgsqlConnection connection,
-        string temporaryTable,
-        IReadOnlyList<BulkColumn<T>> columns,
-        IReadOnlyList<T> rows,
-        CancellationToken cancellationToken)
-    {
-        var table = _dialect.QuoteIdentifier(temporaryTable);
-        var names = string.Join(", ", columns.Select(column => _dialect.QuoteIdentifier(column.Name)));
-        await using var writer = await connection.BeginBinaryImportAsync(
-            $"COPY {table} ({names}) FROM STDIN (FORMAT BINARY)",
-            cancellationToken).ConfigureAwait(false);
-        foreach (var row in rows)
-        {
-            await writer.StartRowAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var column in columns)
-            {
-                await WritePostgreSqlValueAsync(writer, column.Value(row), cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task WritePostgreSqlValueAsync(
-        NpgsqlBinaryImporter writer,
-        object? value,
-        CancellationToken cancellationToken)
-    {
-        if (value is null)
-        {
-            await writer.WriteNullAsync(cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        switch (value)
-        {
-            case string text:
-                await writer.WriteAsync(text, NpgsqlDbType.Text, cancellationToken).ConfigureAwait(false);
-                break;
-            case int number:
-                await writer.WriteAsync(number, NpgsqlDbType.Integer, cancellationToken).ConfigureAwait(false);
-                break;
-            case long number:
-                await writer.WriteAsync(number, NpgsqlDbType.Bigint, cancellationToken).ConfigureAwait(false);
-                break;
-            case short number:
-                await writer.WriteAsync(number, NpgsqlDbType.Smallint, cancellationToken).ConfigureAwait(false);
-                break;
-            case byte number:
-                await writer.WriteAsync((short)number, NpgsqlDbType.Smallint, cancellationToken).ConfigureAwait(false);
-                break;
-            case bool flag:
-                await writer.WriteAsync(flag, NpgsqlDbType.Boolean, cancellationToken).ConfigureAwait(false);
-                break;
-            case DateTime instant:
-                await writer.WriteAsync(instant, NpgsqlDbType.Timestamp, cancellationToken).ConfigureAwait(false);
-                break;
-            case DateTimeOffset instant:
-                await writer.WriteAsync(instant, NpgsqlDbType.TimestampTz, cancellationToken).ConfigureAwait(false);
-                break;
-            case DateOnly date:
-                await writer.WriteAsync(date, NpgsqlDbType.Date, cancellationToken).ConfigureAwait(false);
-                break;
-            case Guid id:
-                await writer.WriteAsync(id, NpgsqlDbType.Uuid, cancellationToken).ConfigureAwait(false);
-                break;
-            case decimal number:
-                await writer.WriteAsync(number, NpgsqlDbType.Numeric, cancellationToken).ConfigureAwait(false);
-                break;
-            case double number:
-                await writer.WriteAsync(number, NpgsqlDbType.Double, cancellationToken).ConfigureAwait(false);
-                break;
-            case float number:
-                await writer.WriteAsync(number, NpgsqlDbType.Real, cancellationToken).ConfigureAwait(false);
-                break;
-            case byte[] bytes:
-                await writer.WriteAsync(bytes, NpgsqlDbType.Bytea, cancellationToken).ConfigureAwait(false);
-                break;
-            default:
-                throw new InvalidOperationException($"Cannot copy a value of type '{value.GetType().FullName}'.");
-        }
-    }
-
-    private static object Box(object? value)
-    {
-        if (value is null)
-        {
-            return DBNull.Value;
-        }
-
-        if (value is DateOnly date)
-        {
-            return date.ToDateTime(TimeOnly.MinValue);
-        }
-
-        return value;
     }
 }

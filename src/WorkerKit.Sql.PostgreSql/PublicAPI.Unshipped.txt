@@ -1,0 +1,27 @@
+#nullable enable
+WorkerKit.Sql.PostgreSql.NpgsqlBulkStageWriter
+WorkerKit.Sql.PostgreSql.NpgsqlBulkStageWriter.NpgsqlBulkStageWriter() -> void
+WorkerKit.Sql.PostgreSql.NpgsqlBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, string! temporaryTable, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumn<T>!>! columns, System.Collections.Generic.IReadOnlyList<T>! rows, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.PostgreSql.PostgreSqlDialect
+WorkerKit.Sql.PostgreSql.PostgreSqlDialect.PostgreSqlDialect() -> void
+WorkerKit.Sql.PostgreSql.PostgreSqlDialect.PostgreSqlDialect(WorkerKit.Sql.PostgreSql.PostgreSqlOptions? options) -> void
+WorkerKit.Sql.PostgreSql.PostgreSqlOptions
+WorkerKit.Sql.PostgreSql.PostgreSqlOptions.PostgreSqlOptions() -> void
+WorkerKit.Sql.PostgreSql.PostgreSqlOptions.Timezone.get -> string!
+WorkerKit.Sql.PostgreSql.PostgreSqlOptions.Timezone.set -> void
+WorkerKit.Sql.PostgreSql.PostgreSqlServiceCollectionExtensions
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BooleanTypeName.get -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildSchemaLockSql() -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildUpsertSchemaVersionSql() -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.CountExpression(string! alias = "Count") -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.RequiresDuplicateKeyRetry.get -> bool
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.UtcNowExpression.get -> string!
+static WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ClassifyPostgreSqlState(string? sqlState) -> WorkerKit.Sql.WorkerKitSqlErrorKind
+static WorkerKit.Sql.PostgreSql.PostgreSqlServiceCollectionExtensions.AddWorkerKitPostgreSql(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<WorkerKit.Sql.PostgreSql.PostgreSqlOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

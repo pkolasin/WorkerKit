@@ -1,12 +1,12 @@
 ---
 description: XML documentation, PublicAPI files, and AOT-compatible public APIs for the WorkerKit library projects
-globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**, src/WorkerKit.Logging.Serilog/**, src/WorkerKit.Mcp/**, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Testing/**
+globs: src/WorkerKit.Abstractions/**, src/WorkerKit.Hosting/**, src/WorkerKit.Logging.Serilog/**, src/WorkerKit.Mcp/**, src/WorkerKit.Soap/**, src/WorkerKit.Sql/**, src/WorkerKit.Sql.PostgreSql/**, src/WorkerKit.Sql.Sqlite/**, src/WorkerKit.Sql.SqlServer/**, src/WorkerKit.Testing/**
 alwaysApply: false
 ---
 
 # Public API and XML docs
 
-`Directory.Build.props` sets `GenerateDocumentationFile` and adds CS1591 to `WarningsAsErrors` for WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing. The SDK reads `GenerateDocumentationFile` before `Directory.Build.targets`, so the property is set in the props file and the compiler receives `/doc`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
+`Directory.Build.props` sets `GenerateDocumentationFile` and adds CS1591 to `WarningsAsErrors` for WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, and WorkerKit.Testing. The SDK reads `GenerateDocumentationFile` before `Directory.Build.targets`, so the property is set in the props file and the compiler receives `/doc`. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply.
 
 `Directory.Build.targets` adds the Roslyn `Microsoft.CodeAnalysis.PublicApiAnalyzers` package for packable projects (`IsPackable == 'true'`), unless `WorkerKitPublicApiAnalyzers` is `false`. `WorkerKit.Templates` sets that property to false and opts out. Samples, tests, and ExampleHost are not packable and do not ship XML docs.
 
@@ -18,15 +18,18 @@ Record a new or changed public API in that project's `PublicAPI.Unshipped.txt`:
 - `src/WorkerKit.Mcp/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Soap/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Sql/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Sql.PostgreSql/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Sql.Sqlite/PublicAPI.Unshipped.txt`
+- `src/WorkerKit.Sql.SqlServer/PublicAPI.Unshipped.txt`
 - `src/WorkerKit.Testing/PublicAPI.Unshipped.txt`
 
 Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
 ## AOT tiers
 
-AOT-compatible packages set `<IsAotCompatible>true</IsAotCompatible>`. The build treats IL2xxx and IL3xxx as errors through `-warnaserror`. Those packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing. Future WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Queues.Sql join this tier when they land.
+AOT-compatible packages set `<IsAotCompatible>true</IsAotCompatible>`. The build treats IL2xxx and IL3xxx as errors through `-warnaserror`. Those packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing. Future WorkerKit.Queues.Sql joins this tier when it lands.
 
-Non-AOT packages, because of external reflection dependencies: WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql until Dapper is removed.
+Non-AOT packages, because of external reflection dependencies: WorkerKit.Logging.Serilog, WorkerKit.Soap, and WorkerKit.Sql.SqlServer.
 
 Public APIs in AOT-tier packages stay AOT-compatible. `AddValidatedOptions<TOptions>`, `AddResilientJsonClient`, and `AddStreamingClient` still bind and validate an arbitrary `TOptions` with reflection and are marked `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`. A Native AOT application binds a concrete options type in the application project. Serialize a command result with the `JsonTypeInfo<T>` argument of `ICommandOutput.WriteResult<T>`. `ScheduledWorkerOptions` is bound by hand in `OptionsBinding`.
 

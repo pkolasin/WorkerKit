@@ -1,5 +1,9 @@
+using Microsoft.Data.Sqlite;
 using Npgsql;
 using WorkerKit.Sql;
+using WorkerKit.Sql.PostgreSql;
+using WorkerKit.Sql.Sqlite;
+using WorkerKit.Sql.SqlServer;
 
 namespace WorkerKit.Sql.Tests;
 
@@ -17,7 +21,7 @@ public sealed class ErrorClassificationTests
         WorkerKitSqlErrorKind kind,
         bool transient)
     {
-        Assert.Equal(kind, WorkerKitSqlDialect.ClassifySqlServerError(number));
+        Assert.Equal(kind, SqlServerDialect.ClassifySqlServerError(number));
         var dialect = new SqlServerDialect();
         if (kind == WorkerKitSqlErrorKind.None)
         {
@@ -43,7 +47,7 @@ public sealed class ErrorClassificationTests
         WorkerKitSqlErrorKind kind,
         bool transient)
     {
-        Assert.Equal(kind, WorkerKitSqlDialect.ClassifyPostgreSqlState(state));
+        Assert.Equal(kind, PostgreSqlDialect.ClassifyPostgreSqlState(state));
         if (string.IsNullOrEmpty(state) || kind == WorkerKitSqlErrorKind.None)
         {
             return;
@@ -57,6 +61,40 @@ public sealed class ErrorClassificationTests
         Assert.Equal(transient, dialect.IsTransient(wrapped));
         Assert.Equal(kind == WorkerKitSqlErrorKind.UniqueViolation, dialect.IsUniqueViolation(exception));
         Assert.Equal(kind == WorkerKitSqlErrorKind.Deadlock, dialect.IsDeadlock(exception));
+        Assert.Null(dialect.GetErrorCode(exception));
+    }
+
+    [Theory]
+    [InlineData(5, WorkerKitSqlErrorKind.LockTimeout, true)]
+    [InlineData(6, WorkerKitSqlErrorKind.LockTimeout, true)]
+    [InlineData(19, WorkerKitSqlErrorKind.UniqueViolation, false)]
+    [InlineData(2067, WorkerKitSqlErrorKind.UniqueViolation, false)]
+    [InlineData(1555, WorkerKitSqlErrorKind.UniqueViolation, false)]
+    [InlineData(1, WorkerKitSqlErrorKind.None, false)]
+    public void Sqlite_codes_classify_busy_and_unique_violations(int code, WorkerKitSqlErrorKind kind, bool transient)
+    {
+        Assert.Equal(kind, SqliteDialect.ClassifySqliteError(code));
+        if (kind == WorkerKitSqlErrorKind.None)
+        {
+            return;
+        }
+
+        var dialect = new SqliteDialect();
+        var exception = new SqliteException("sqlite", code);
+        Assert.Equal(kind, dialect.Classify(exception));
+        Assert.Equal(code, dialect.GetErrorCode(exception));
+        Assert.Equal(transient, dialect.IsTransient(exception));
+        Assert.Equal(kind == WorkerKitSqlErrorKind.UniqueViolation, dialect.IsUniqueViolation(exception));
+    }
+
+    [Fact]
+    public void TimeoutException_is_classified_as_timeout()
+    {
+        var exception = new TimeoutException("command timed out");
+        Assert.Equal(WorkerKitSqlErrorKind.Timeout, new SqlServerDialect().Classify(exception));
+        Assert.Equal(WorkerKitSqlErrorKind.Timeout, new PostgreSqlDialect().Classify(exception));
+        Assert.Equal(WorkerKitSqlErrorKind.Timeout, new SqliteDialect().Classify(exception));
+        Assert.True(new SqliteDialect().IsTransient(exception));
     }
 
     [Fact]
@@ -67,5 +105,6 @@ public sealed class ErrorClassificationTests
         Assert.False(new PostgreSqlDialect().IsTransient(exception));
         Assert.False(new SqlServerDialect().IsUniqueViolation(exception));
         Assert.False(new PostgreSqlDialect().IsDeadlock(exception));
+        Assert.Null(new SqlServerDialect().GetErrorCode(exception));
     }
 }

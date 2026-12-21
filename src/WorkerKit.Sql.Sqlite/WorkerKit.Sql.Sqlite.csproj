@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>WorkerKit.Sql.Sqlite</RootNamespace>
+    <Description>SQLite dialect, WAL edge defaults, and serialized writes for WorkerKit.Sql.</Description>
+    <PackageDescription>SQLite dialect, WAL edge defaults, and serialized writes for WorkerKit.Sql.</PackageDescription>
+    <PackageTags>workerkit;sql;sqlite</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WorkerKit.Abstractions\WorkerKit.Abstractions.csproj" />
+    <ProjectReference Include="..\WorkerKit.Sql\WorkerKit.Sql.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

@@ -5,8 +5,8 @@ namespace WorkerKit.Abstractions.Data;
 /// <summary>
 /// Opens a database connection for the configured <c>Data</c> provider.
 /// The readiness check runs <c>SELECT 1</c> on the connection. The host does not register
-/// an implementation. A connector registers one when <c>Data:Provider</c> is <c>Dapper</c>.
-/// WorkerKit.Sql registers one when <c>Data:Provider</c> is <c>SqlServer</c> or <c>PostgreSQL</c>.
+/// an implementation. A connector registers one when <c>Data:Provider</c> is <c>Custom</c>.
+/// WorkerKit.Sql registers one when a SQL provider package is added.
 /// </summary>
 public interface IDbConnectionFactory
 {

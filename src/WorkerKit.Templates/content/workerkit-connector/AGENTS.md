@@ -92,7 +92,7 @@ A client launches that command, or an SSH command that runs the published execut
 
 `Sample:Enabled` defaults to false. `Sample:ItemId` empty makes `SamplePollingWorker` log and skip HTTP. `SampleApi:BaseAddress` is `https://example.invalid/api/` until you replace it. Register a real client with `AddResilientJsonClient`. A large download uses `AddStreamingClient` and `SendStreamingAsync`, because the resilience handler buffers the body. Do not call `new HttpClient()`.
 
-`Data:Provider` `SqlServer` or `PostgreSQL` is read by `AddWorkerKitSql` (package WorkerKit.Sql) when the dialect is resolved, so a test `UseSetting` still selects the provider. `Dapper` means this connector registers `IDbConnectionFactory`. Map Dapper rows to a class with settable properties and cast `COUNT` to `int`.
+`Data:Provider` `SqlServer`, `PostgreSQL`, or `Sqlite` is read when the dialect is resolved, so a test `UseSetting` still selects the provider. Call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `Custom` means this connector registers `IDbConnectionFactory`. Cast `COUNT` to `int`. SQLite is single-writer and belongs on a local disk.
 
 Later sources win: install `appsettings.json`, environment-specific JSON, instance JSON when the instance is not `default`, user secrets in Development, environment variables, then the command line. `run` and `check-config` also accept `--Section:Key value`. The content root is the install directory, not the process working directory.
 

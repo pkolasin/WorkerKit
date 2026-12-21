@@ -1,15 +1,15 @@
 namespace WorkerKit.Sql;
 
-/// <summary>Creates a dialect from <c>Data:Provider</c> without reading configuration at registration.</summary>
+/// <summary>Parses <c>Data:Provider</c> without reading configuration at registration.</summary>
 public static class WorkerKitSql
 {
     /// <summary>
     /// Parses <paramref name="provider"/>.
-    /// Accepted values are <c>SqlServer</c>, <c>PostgreSQL</c>, and <c>Postgres</c>. Comparison is case-insensitive.
+    /// Accepted values are <c>SqlServer</c>, <c>PostgreSQL</c>, <c>Postgres</c>, <c>Sqlite</c>, and <c>SQLite</c>. Comparison is case-insensitive.
     /// </summary>
     /// <param name="provider">Value of <c>Data:Provider</c>.</param>
     /// <param name="parsed">The provider when this method returns true.</param>
-    /// <returns>True when <paramref name="provider"/> names SQL Server or PostgreSQL.</returns>
+    /// <returns>True when <paramref name="provider"/> names SQL Server, PostgreSQL, or SQLite.</returns>
     public static bool TryParseProvider(string? provider, out WorkerKitSqlProvider parsed)
     {
         var value = provider?.Trim() ?? "";
@@ -26,24 +26,14 @@ public static class WorkerKitSql
             return true;
         }
 
-        parsed = default;
-        return false;
-    }
-
-    /// <summary>Creates the dialect for <paramref name="provider"/>.</summary>
-    /// <param name="provider">Value of <c>Data:Provider</c>.</param>
-    /// <returns>A <see cref="SqlServerDialect"/> or a <see cref="PostgreSqlDialect"/>.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="provider"/> is not SQL Server or PostgreSQL.</exception>
-    public static IWorkerKitSqlDialect CreateDialect(string? provider)
-    {
-        if (!TryParseProvider(provider, out var parsed))
+        if (value.Equals(DataOptions.SqliteProvider, StringComparison.OrdinalIgnoreCase)
+            || value.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "Data:Provider must be SqlServer or PostgreSQL when the WorkerKit SQL dialect is resolved. The value is read when the dialect is first resolved, not when AddWorkerKitSql is called.");
+            parsed = WorkerKitSqlProvider.Sqlite;
+            return true;
         }
 
-        return parsed == WorkerKitSqlProvider.SqlServer
-            ? new SqlServerDialect()
-            : new PostgreSqlDialect();
+        parsed = default;
+        return false;
     }
 }
