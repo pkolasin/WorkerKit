@@ -103,7 +103,8 @@ public sealed class DialectSqlTests
         var sqliteClaim = sqlite.BuildClaimSql(lease);
         Assert.Contains("LIMIT @Max", sqliteClaim, StringComparison.Ordinal);
         Assert.Contains("RETURNING", sqliteClaim, StringComparison.Ordinal);
-        Assert.Contains("\"Attempt\" = \"Attempt\" + 1", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("target.\"Attempt\" + 1", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("AS target", sqliteClaim, StringComparison.Ordinal);
         Assert.DoesNotContain("SKIP LOCKED", sqliteClaim, StringComparison.Ordinal);
         Assert.DoesNotContain("READPAST", sqliteClaim, StringComparison.Ordinal);
     }

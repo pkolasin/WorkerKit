@@ -92,17 +92,22 @@ public sealed class PostgreSqlDialect : WorkerKitSqlDialect
     public override string BuildClaimSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"clock_timestamp() + ({names.Seconds} * interval '1 second')");
         return $"""
             UPDATE {names.Table} AS target
-            SET {names.Until} = clock_timestamp() + ({names.Seconds} * interval '1 second'),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             WHERE target.{names.Id} IN (
-                SELECT candidate.{names.Id}
-                FROM {names.Table} AS candidate
-                WHERE candidate.{names.Available} <= clock_timestamp()
-                  AND (candidate.{names.Until} IS NULL OR candidate.{names.Until} < clock_timestamp())
-                ORDER BY candidate.{names.Available}, candidate.{names.Id}
+                SELECT target.{names.Id}
+                FROM {names.Table} AS target
+                WHERE {names.AvailablePredicate}
+                  AND (target.{names.Until} IS NULL OR target.{names.Until} < clock_timestamp())
+                  {names.StatusFilter}
+                  {names.ExtraPredicate}
+                ORDER BY {names.OrderBy}
                 LIMIT {names.Max}
                 FOR UPDATE SKIP LOCKED
             )
@@ -114,16 +119,19 @@ public sealed class PostgreSqlDialect : WorkerKitSqlDialect
     public override string BuildClaimByIdSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"clock_timestamp() + ({names.Seconds} * interval '1 second')");
         return $"""
             UPDATE {names.Table} AS target
-            SET {names.Until} = clock_timestamp() + ({names.Seconds} * interval '1 second'),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             WHERE target.{names.Id} = (
-                SELECT candidate.{names.Id}
-                FROM {names.Table} AS candidate
-                WHERE candidate.{names.Id} = {names.IdParameter}
-                  AND (candidate.{names.Until} IS NULL OR candidate.{names.Until} < clock_timestamp())
+                SELECT target.{names.Id}
+                FROM {names.Table} AS target
+                WHERE target.{names.Id} = {names.IdParameter}
+                  AND {names.ClaimByIdLeasePredicate}
                 FOR UPDATE SKIP LOCKED
             )
             RETURNING {names.Returning};
@@ -134,9 +142,10 @@ public sealed class PostgreSqlDialect : WorkerKitSqlDialect
     public override string BuildRenewLeaseSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"clock_timestamp() + ({names.Seconds} * interval '1 second')");
         return $"""
             UPDATE {names.Table} AS target
-            SET {names.Until} = clock_timestamp() + ({names.Seconds} * interval '1 second')
+            SET {names.Until} = {until}
             WHERE target.{names.Id} = {names.IdParameter}
               AND target.{names.WorkerColumn} = {names.Worker}
               AND target.{names.Until} >= clock_timestamp()

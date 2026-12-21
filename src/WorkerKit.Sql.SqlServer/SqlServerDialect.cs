@@ -70,18 +70,23 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildClaimSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             ;WITH claim AS (
                 SELECT TOP ({names.Max}) target.{names.Id}
                 FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
-                WHERE target.{names.Available} <= SYSUTCDATETIME()
+                WHERE {names.AvailablePredicate}
                   AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME())
-                ORDER BY target.{names.Available}, target.{names.Id}
+                  {names.StatusFilter}
+                  {names.ExtraPredicate}
+                ORDER BY {names.OrderBy}
             )
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target
             INNER JOIN claim ON target.{names.Id} = claim.{names.Id};
@@ -92,15 +97,18 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildClaimByIdSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
             WHERE target.{names.Id} = {names.IdParameter}
-              AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME());
+              AND {names.ClaimByIdLeasePredicate};
             """;
     }
 
@@ -108,9 +116,10 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildRenewLeaseSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME())
+            SET {names.Until} = {until}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target WITH (UPDLOCK, ROWLOCK)
             WHERE target.{names.Id} = {names.IdParameter}
@@ -246,12 +255,12 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
         """;
 
     /// <inheritdoc />
-    protected override string ReturningList(IReadOnlyList<string> columns)
+    protected override string ReturningList(IReadOnlyList<WorkLeaseReturningColumn> columns)
     {
         return string.Join(", ", columns.Select(column =>
         {
-            var quoted = QuoteIdentifier(column);
-            return $"inserted.{quoted} AS {QuoteAlias(column)}";
+            var quoted = QuoteIdentifier(column.Column);
+            return $"inserted.{quoted} AS {QuoteAlias(column.ResultName)}";
         }));
     }
 

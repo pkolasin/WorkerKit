@@ -146,20 +146,27 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildClaimSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds'),
-                {names.Attempt} = {names.Attempt} + 1,
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until},
+                {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
-            WHERE {names.Id} IN (
-                SELECT candidate.{names.Id}
-                FROM {names.Table} AS candidate
-                WHERE candidate.{names.Available} <= {UtcNowExpression}
-                  AND (candidate.{names.Until} IS NULL OR candidate.{names.Until} < {UtcNowExpression})
-                ORDER BY candidate.{names.Available}, candidate.{names.Id}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
+            WHERE target.{names.Id} IN (
+                SELECT target.{names.Id}
+                FROM {names.Table} AS target
+                WHERE {names.AvailablePredicate}
+                  AND (target.{names.Until} IS NULL OR target.{names.Until} < {UtcNowExpression})
+                  {names.StatusFilter}
+                  {names.ExtraPredicate}
+                ORDER BY {names.OrderBy}
                 LIMIT {names.Max}
             )
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -167,14 +174,19 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildClaimByIdSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds'),
-                {names.Attempt} = {names.Attempt} + 1,
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until},
+                {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
-            WHERE {names.Id} = {names.IdParameter}
-              AND ({names.Until} IS NULL OR {names.Until} < {UtcNowExpression})
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND {names.ClaimByIdLeasePredicate}
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -182,13 +194,16 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildRenewLeaseSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')
-            WHERE {names.Id} = {names.IdParameter}
-              AND {names.WorkerColumn} = {names.Worker}
-              AND {names.Until} >= {UtcNowExpression}
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until}
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND target.{names.WorkerColumn} = {names.Worker}
+              AND target.{names.Until} >= {UtcNowExpression}
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -248,13 +263,6 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     /// <inheritdoc />
     protected override int? GetProviderErrorCode(Exception exception) =>
         exception is SqliteException sqlite ? sqlite.SqliteErrorCode : null;
-
-    private string ReturningWithoutSource(IReadOnlyList<string> columns) =>
-        string.Join(", ", columns.Select(column =>
-        {
-            var quoted = QuoteIdentifier(column);
-            return $"{quoted} AS {QuoteAlias(column)}";
-        }));
 
     private static async Task ExecutePragmaAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
     {

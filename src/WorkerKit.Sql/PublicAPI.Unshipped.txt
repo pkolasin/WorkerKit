@@ -116,10 +116,18 @@ WorkerKit.Sql.WorkLeaseReturningColumn.Column.get -> string!
 WorkerKit.Sql.WorkLeaseReturningColumn.ResultName.get -> string!
 WorkerKit.Sql.WorkLeaseReturningColumn.WorkLeaseReturningColumn(string! column, string? alias = null) -> void
 WorkerKit.Sql.WorkLeaseSql
+WorkerKit.Sql.WorkLeaseSql.AllowSameWorkerReclaim.get -> bool
+WorkerKit.Sql.WorkLeaseSql.AllowSameWorkerReclaim.init -> void
 WorkerKit.Sql.WorkLeaseSql.AttemptColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.AttemptColumn.init -> void
 WorkerKit.Sql.WorkLeaseSql.AvailableAtColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.AvailableAtColumn.init -> void
+WorkerKit.Sql.WorkLeaseSql.AvailableAtNullable.get -> bool
+WorkerKit.Sql.WorkLeaseSql.AvailableAtNullable.init -> void
+WorkerKit.Sql.WorkLeaseSql.ExtraAssignments.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Sql.WorkLeaseSql.ExtraAssignments.init -> void
+WorkerKit.Sql.WorkLeaseSql.ExtraPredicate.get -> string?
+WorkerKit.Sql.WorkLeaseSql.ExtraPredicate.init -> void
 WorkerKit.Sql.WorkLeaseSql.IdColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.IdColumn.init -> void
 WorkerKit.Sql.WorkLeaseSql.IdParameter.get -> string!
@@ -128,12 +136,24 @@ WorkerKit.Sql.WorkLeaseSql.LeaseSecondsParameter.get -> string!
 WorkerKit.Sql.WorkLeaseSql.LeaseSecondsParameter.init -> void
 WorkerKit.Sql.WorkLeaseSql.LeaseUntilColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.LeaseUntilColumn.init -> void
+WorkerKit.Sql.WorkLeaseSql.LeaseUntilParameter.get -> string?
+WorkerKit.Sql.WorkLeaseSql.LeaseUntilParameter.init -> void
 WorkerKit.Sql.WorkLeaseSql.LeasedByColumn.get -> string!
 WorkerKit.Sql.WorkLeaseSql.LeasedByColumn.init -> void
 WorkerKit.Sql.WorkLeaseSql.MaxParameter.get -> string!
 WorkerKit.Sql.WorkLeaseSql.MaxParameter.init -> void
+WorkerKit.Sql.WorkLeaseSql.OrderBy.get -> string?
+WorkerKit.Sql.WorkLeaseSql.OrderBy.init -> void
+WorkerKit.Sql.WorkLeaseSql.ProcessingStatusValue.get -> string?
+WorkerKit.Sql.WorkLeaseSql.ProcessingStatusValue.init -> void
+WorkerKit.Sql.WorkLeaseSql.ReadyStatusValue.get -> string?
+WorkerKit.Sql.WorkLeaseSql.ReadyStatusValue.init -> void
+WorkerKit.Sql.WorkLeaseSql.Returning.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.WorkLeaseReturningColumn!>?
+WorkerKit.Sql.WorkLeaseSql.Returning.init -> void
 WorkerKit.Sql.WorkLeaseSql.ReturningColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Sql.WorkLeaseSql.ReturningColumns.init -> void
+WorkerKit.Sql.WorkLeaseSql.StatusColumn.get -> string?
+WorkerKit.Sql.WorkLeaseSql.StatusColumn.init -> void
 WorkerKit.Sql.WorkLeaseSql.Table.get -> string!
 WorkerKit.Sql.WorkLeaseSql.WorkLeaseSql(string! table) -> void
 WorkerKit.Sql.WorkLeaseSql.WorkerParameter.get -> string!
@@ -160,11 +180,20 @@ WorkerKit.Sql.WorkerKitSqlDialect.IsUniqueViolation(System.Exception! exception)
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Attempt.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Available.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.AvailablePredicate.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.ClaimByIdLeasePredicate.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.ExtraAssignments.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.ExtraPredicate.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Id.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.IdParameter.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.LeaseUntilParameter.get -> string?
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Max.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.OrderBy.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Returning.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.ReturningWithoutSource.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Seconds.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.StatusAssignment.get -> string!
+WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.StatusFilter.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Table.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Until.get -> string!
 WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames.Worker.get -> string!
@@ -238,7 +267,10 @@ virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildSelectIdByKeySql(WorkerKit.Sql.In
 virtual WorkerKit.Sql.WorkerKitSqlDialect.CreateTemporaryTableName() -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.InsertMissingLockHint.get -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.PrepareConnectionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static WorkerKit.Sql.WorkerKitSqlDialect.LeaseUntilAssignment(WorkerKit.Sql.WorkerKitSqlDialect.LeaseSqlNames! names, string! secondsExpression) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.ReturningList(System.Collections.Generic.IReadOnlyList<string!>! columns) -> string!
+virtual WorkerKit.Sql.WorkerKitSqlDialect.ReturningList(System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.WorkLeaseReturningColumn!>! columns) -> string!
+virtual WorkerKit.Sql.WorkerKitSqlDialect.ReturningListWithoutSource(System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.WorkLeaseReturningColumn!>! columns) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.SplitBatches(string! script) -> System.Collections.Generic.IReadOnlyList<string!>!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.TemporaryNameHasHashPrefix.get -> bool
 virtual WorkerKit.Sql.WorkerKitSqlDialect.TemporaryTableKeyword.get -> string!
