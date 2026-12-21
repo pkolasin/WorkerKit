@@ -56,7 +56,7 @@ Retention counts files that match this provider's own pattern, including size-ro
 
 `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records it. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
-When that endpoint is set, the host adds the OpenTelemetry logs exporter beside traces and metrics. Log export uses `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` when those keys are set. Service-name precedence is `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. The same resource attributes are on traces, metrics, and logs.
+When that endpoint is set, the host adds the OpenTelemetry logs exporter beside traces and metrics. Log export uses `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` when those keys are set. Aspire sets the shared `OTEL_EXPORTER_OTLP_*` variables and `OTEL_SERVICE_NAME` for each resource. That path, and coexistence with `UseOtlpExporter`, is described in [aspire.md](aspire.md). Service-name precedence is `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. The same resource attributes are on traces, metrics, and logs.
 
 A short command flushes traces, metrics, and logs before it returns. Host shutdown force-flushes the OpenTelemetry log provider.
 

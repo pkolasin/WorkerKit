@@ -2,7 +2,7 @@
 
 Repository: https://github.com/pkolasin/WorkerKit. Agent index: [llms.txt](llms.txt). Contributor rules: [AGENTS.md](AGENTS.md).
 
-Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging, `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, and an outbound MQTT and SMS queue. Copy the host with `dotnet new`, then replace those samples.
+Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging, `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, an outbound MQTT and SMS queue, and an Aspire AppHost that runs ExampleHost and the outbound worker. Copy the host with `dotnet new`, then replace those samples. Aspire wiring is in [doc/aspire.md](doc/aspire.md).
 
 ## When to use WorkerKit — and when not to
 
@@ -29,22 +29,25 @@ src/WorkerKit.Templates      `dotnet new workerkit-connector`. Packs as WorkerKi
 src/ExampleHost              sample composition root. Assembly ExampleHost, product WorkerKitExample.
 samples/Vies                 EU VIES SOAP client, `check-vat`, `vies-queue`, and `vies enqueue` / `vies stats`
 samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodic worker
-samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`
+samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`. Also a runnable host.
+samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
 tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
 tests/WorkerKit.Sql.Tests       dialect, lease, bulk, and migration tests, net8.0 and net10.0
 tests/WorkerKit.Templates.Tests packs the libraries, instantiates the template, and builds it
 tests/ExampleHost.Tests          host composition tests, net10.0
 tests/WorkerKit.Samples.Tests    sample tests, net10.0
+tests/WorkerKit.Aspire.Tests     Aspire AppHost model test, net10.0. No Docker.
 doc/deploy.md                how to publish, install, update, and uninstall a connector
 doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
+doc/aspire.md                Aspire AppHost, OTLP environment variables, and ServiceDefaults coexistence
 ```
 
 `WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
 
 `Program.cs` creates a `WorkerApp` and calls `AddExampleConnector`. That extension is the sample composition root: `check-vat` plus the Open-Meteo, VIES queue, and outbound queue workers. `WorkerHostBuilder` does not reference the samples. A connector passes its own `ConfigureHost` delegates.
 
-Library namespaces match the folder under `WorkerKit.*`. The host root namespace is `ExampleHost`. Sample namespaces are `WorkerKit.Samples.Vies`, `WorkerKit.Samples.OpenMeteo`, and `WorkerKit.Samples.Outbound`. The executable is `ExampleHost`. The product and Windows service name are `WorkerKitExample`, and the environment prefix is `WORKERKITEXAMPLE`. None of the sample projects are packed.
+Library namespaces match the folder under `WorkerKit.*`. The host root namespace is `ExampleHost`. Sample namespaces are `WorkerKit.Samples.Vies`, `WorkerKit.Samples.OpenMeteo`, and `WorkerKit.Samples.Outbound`. The example executable is `ExampleHost`. The outbound sample is also an executable (`WorkerKitOutbound`, prefix `WORKERKITOUTBOUND`). The product and Windows service name of ExampleHost are `WorkerKitExample`, and the environment prefix is `WORKERKITEXAMPLE`. `samples/AspireAppHost` orchestrates those two executables. None of the sample projects are packed.
 
 ## Prerequisites
 
@@ -423,6 +426,8 @@ Resource attributes on traces, metrics, and logs:
 | `deployment.environment.name` | host environment |
 
 Traces cover `HttpClient` (Open-Meteo and, through `HttpClient`, the SOAP transport), each `PeriodicWorker` iteration (`{worker} iteration`), a SOAP span named `Vies checkVat`, and one span per queue item (`{worker} item`, a child of that iteration). `check-vat` and a VIES queue item place that SOAP span under the current activity. The library `ActivitySource` and `Meter` are named `WorkerKit`. Metrics cover those HTTP clients, the runtime, `worker.iterations` (`outcome` = `success` or `failure`), `worker.iteration.duration`, `worker.items.processed` (queue items add `outcome` = `done`, `retry`, or `failed`), `worker.last_success.time`, `worker.queue.pending`, and `worker.health.status`. The VIES sample records `vies.client.duration` on the `WorkerKit.Samples.Vies` meter and registers that name with `builder.AddTelemetrySource`.
+
+An Aspire AppHost can start the same process with no Aspire reference in WorkerKit. `run --instance <name>` is the argument list, and Aspire's `OTEL_EXPORTER_OTLP_*` and `OTEL_SERVICE_NAME` variables turn export on. `AddServiceDefaults` (`UseOtlpExporter`) belongs before `AddWorkerDefaults`. The sample and the registration order are in [doc/aspire.md](doc/aspire.md).
 
 Aspire Dashboard is enough for a local look. It keeps data in memory and does not authenticate OTLP, so it is not a production store.
 
