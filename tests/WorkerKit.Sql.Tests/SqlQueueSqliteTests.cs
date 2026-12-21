@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using WorkerKit.Abstractions.Queues;
 using WorkerKit.Sql.Queues;
 using WorkerKit.Sql.Sqlite;
@@ -209,6 +210,7 @@ public sealed class SqlQueueSqliteTests
 
         public ValueTask DisposeAsync()
         {
+            SqliteConnection.ClearAllPools();
             TryDelete(_path);
             TryDelete(_path + "-wal");
             TryDelete(_path + "-shm");
