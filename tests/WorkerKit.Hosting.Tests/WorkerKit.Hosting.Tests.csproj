@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\WorkerKit.Abstractions\WorkerKit.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Soap\WorkerKit.Soap.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Testing\WorkerKit.Testing.csproj" />
     <ProjectReference Include="..\WorkerKit.FileLogProbe\WorkerKit.FileLogProbe.csproj" />
   </ItemGroup>
