@@ -3,7 +3,7 @@ namespace WorkerKit.Sql;
 public abstract partial class WorkerKitSqlDialect
 {
     /// <inheritdoc />
-    public string BuildCreateTemporaryTableSql(string tableName, IReadOnlyList<BulkColumnDefinition> columns)
+    public virtual string BuildCreateTemporaryTableSql(string tableName, IReadOnlyList<BulkColumnDefinition> columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
         if (columns.Count == 0)
@@ -13,17 +13,16 @@ public abstract partial class WorkerKitSqlDialect
 
         var table = QuoteTemporary(tableName);
         var definitions = string.Join(", ", columns.Select(column =>
-            $"{QuoteIdentifier(column.Name)} {SqlTypeNames.Format(column.ClrType, IsSqlServer)} NULL"));
-        var temporary = IsSqlServer ? "" : "TEMP ";
-        return $"CREATE {temporary}TABLE {table} ({definitions});";
+            $"{QuoteIdentifier(column.Name)} {FormatTemporaryColumnType(column.ClrType)} NULL"));
+        return $"CREATE {TemporaryTableKeyword}TABLE {table} ({definitions});";
     }
 
     /// <inheritdoc />
-    public string BuildDropTemporaryTableSql(string tableName) =>
+    public virtual string BuildDropTemporaryTableSql(string tableName) =>
         $"DROP TABLE IF EXISTS {QuoteTemporary(tableName)};";
 
     /// <inheritdoc />
-    public string BuildBulkInsertReturningIdsSql(
+    public virtual string BuildBulkInsertReturningIdsSql(
         string destinationTable,
         string stageTable,
         string idColumn,
@@ -33,17 +32,6 @@ public abstract partial class WorkerKitSqlDialect
         var stage = QuoteTemporary(stageTable);
         var columnList = ColumnList(columns);
         var selectList = string.Join(", ", columns.Select(QuoteIdentifier));
-        if (IsSqlServer)
-        {
-            var id = CastId($"inserted.{QuoteIdentifier(idColumn)}", QuoteAlias(idColumn));
-            return $"""
-                INSERT INTO {destination} ({columnList})
-                OUTPUT {id}
-                SELECT {selectList}
-                FROM {stage};
-                """;
-        }
-
         var returning = CastId(QuoteIdentifier(idColumn), QuoteAlias(idColumn));
         return $"""
             INSERT INTO {destination} ({columnList})
@@ -54,7 +42,7 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public string BuildInsertMissingSql(
+    public virtual string BuildInsertMissingSql(
         string destinationTable,
         string stageTable,
         IReadOnlyList<string> columns,
@@ -72,7 +60,6 @@ public abstract partial class WorkerKitSqlDialect
             var quoted = QuoteIdentifier(column);
             return $"existing.{quoted} = stage.{quoted}";
         }));
-        var lockHint = IsSqlServer ? " WITH (UPDLOCK, ROWLOCK)" : "";
         return $"""
             INSERT INTO {destination} ({columnList})
             SELECT {selected}
@@ -84,7 +71,7 @@ public abstract partial class WorkerKitSqlDialect
             WHERE stage.wk_rn = 1
               AND NOT EXISTS (
                   SELECT 1
-                  FROM {destination} AS existing{lockHint}
+                  FROM {destination} AS existing{InsertMissingLockHint}
                   WHERE {match}
               )
             ORDER BY {string.Join(", ", keyColumns.Select(column => $"stage.{QuoteIdentifier(column)}"))};
@@ -92,7 +79,7 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public string BuildReselectIdsSql(
+    public virtual string BuildReselectIdsSql(
         string destinationTable,
         string stageTable,
         string idColumn,
@@ -126,7 +113,7 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public string BuildCountStagedKeysSql(string stageTable, IReadOnlyList<string> keyColumns)
+    public virtual string BuildCountStagedKeysSql(string stageTable, IReadOnlyList<string> keyColumns)
     {
         ArgumentNullException.ThrowIfNull(keyColumns);
         if (keyColumns.Count == 0)
@@ -147,7 +134,7 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public string BuildCountMatchedKeysSql(string destinationTable, string stageTable, IReadOnlyList<string> keyColumns)
+    public virtual string BuildCountMatchedKeysSql(string destinationTable, string stageTable, IReadOnlyList<string> keyColumns)
     {
         ArgumentNullException.ThrowIfNull(keyColumns);
         if (keyColumns.Count == 0)
@@ -174,7 +161,10 @@ public abstract partial class WorkerKitSqlDialect
             """;
     }
 
-    private string ColumnList(IReadOnlyList<string> columns)
+    /// <summary>Joins quoted column names.</summary>
+    /// <param name="columns">Column names.</param>
+    /// <returns>The comma-separated quoted list.</returns>
+    protected string ColumnList(IReadOnlyList<string> columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
         if (columns.Count == 0)
@@ -185,7 +175,10 @@ public abstract partial class WorkerKitSqlDialect
         return string.Join(", ", columns.Select(QuoteIdentifier));
     }
 
-    private static void EnsureKeys(IReadOnlyList<string> columns, IReadOnlyList<string> keyColumns)
+    /// <summary>Checks that every key column is also a staged column.</summary>
+    /// <param name="columns">Staged columns.</param>
+    /// <param name="keyColumns">Key columns.</param>
+    protected static void EnsureKeys(IReadOnlyList<string> columns, IReadOnlyList<string> keyColumns)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(keyColumns);

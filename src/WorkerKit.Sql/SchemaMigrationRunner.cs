@@ -59,7 +59,7 @@ public sealed class SchemaMigrationRunner
         }
 
         await using var connection = await _connections.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken).ConfigureAwait(false);
         await _dialect.AcquireSchemaLockAsync(connection, transaction, name, cancellationToken).ConfigureAwait(false);
         await _store.EnsureCreatedAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var current = await _store.GetVersionAsync(connection, transaction, name, cancellationToken).ConfigureAwait(false);
@@ -73,7 +73,7 @@ public sealed class SchemaMigrationRunner
             foreach (var batch in _dialect.SplitBatches(migration.Sql))
             {
                 await using var command = connection.CreateCommand();
-                command.Transaction = transaction;
+                command.Transaction = _dialect.BindTransaction(transaction);
                 command.CommandText = batch;
                 command.CommandTimeout = 0;
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

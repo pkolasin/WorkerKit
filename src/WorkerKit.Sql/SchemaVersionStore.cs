@@ -1,5 +1,3 @@
-using Dapper;
-
 namespace WorkerKit.Sql;
 
 /// <summary><see cref="ISchemaVersionStore"/> that uses <see cref="IWorkerKitSqlDialect"/> for the version table.</summary>
@@ -23,10 +21,12 @@ public sealed class SchemaVersionStore : ISchemaVersionStore
         CancellationToken cancellationToken = default)
     {
         Require(connection, transaction);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await SqlCommands.ExecuteAsync(
+            connection,
+            _dialect.BindTransaction(transaction),
             _dialect.BuildEnsureSchemaVersionTableSql(),
-            transaction: transaction,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            null,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -38,11 +38,12 @@ public sealed class SchemaVersionStore : ISchemaVersionStore
     {
         Require(connection, transaction);
         var name = SqlText.NormalizeSchemaName(schemaName);
-        var version = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(
+        var version = await SqlCommands.ExecuteScalarAsync<int?>(
+            connection,
+            _dialect.BindTransaction(transaction),
             _dialect.BuildGetSchemaVersionSql(),
-            new { SchemaName = name },
-            transaction,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            [new KeyValuePair<string, object?>("SchemaName", name)],
+            cancellationToken).ConfigureAwait(false);
         return version ?? 0;
     }
 
@@ -61,11 +62,15 @@ public sealed class SchemaVersionStore : ISchemaVersionStore
         }
 
         var name = SqlText.NormalizeSchemaName(schemaName);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await SqlCommands.ExecuteAsync(
+            connection,
+            _dialect.BindTransaction(transaction),
             _dialect.BuildUpsertSchemaVersionSql(),
-            new { SchemaName = name, Version = version },
-            transaction,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            [
+                new KeyValuePair<string, object?>("SchemaName", name),
+                new KeyValuePair<string, object?>("Version", version),
+            ],
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static void Require(DbConnection connection, DbTransaction transaction)

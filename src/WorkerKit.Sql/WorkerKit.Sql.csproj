@@ -3,21 +3,18 @@
     <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
     <TargetFramework></TargetFramework>
     <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
     <RootNamespace>WorkerKit.Sql</RootNamespace>
-    <Description>SQL Server and PostgreSQL helpers for WorkerKit connectors: dialects, leased queues, bulk copy, and schema migrations.</Description>
-    <PackageDescription>SQL Server and PostgreSQL helpers for WorkerKit connectors: dialects, leased queues, bulk copy, and schema migrations.</PackageDescription>
-    <PackageTags>workerkit;sql;dapper;sqlserver;postgresql</PackageTags>
+    <Description>Provider-neutral SQL helpers for WorkerKit connectors: dialects, leased queues, bulk copy, and schema migrations.</Description>
+    <PackageDescription>Provider-neutral SQL helpers for WorkerKit connectors: dialects, leased queues, bulk copy, and schema migrations.</PackageDescription>
+    <PackageTags>workerkit;sql;aot</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\WorkerKit.Abstractions\WorkerKit.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Dapper" />
-    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
-    <PackageReference Include="Npgsql" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
-    <PackageReference Include="System.Security.Cryptography.Xml" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 </Project>

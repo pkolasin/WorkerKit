@@ -1,5 +1,3 @@
-using Dapper;
-
 namespace WorkerKit.Sql;
 
 /// <summary>

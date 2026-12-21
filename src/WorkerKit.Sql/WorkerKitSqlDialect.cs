@@ -1,15 +1,14 @@
 using System.Buffers.Binary;
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Data.SqlClient;
-using Npgsql;
 
 namespace WorkerKit.Sql;
 
 /// <summary>
-/// Shared SQL Server and PostgreSQL dialect.
-/// <see cref="SqlServerDialect"/> and <see cref="PostgreSqlDialect"/> select the provider.
-/// The provider is fixed for the instance. <see cref="WorkerKitSql.CreateDialect"/> reads <c>Data:Provider</c> when the service is resolved.
+/// Shared dialect for SQL Server, PostgreSQL, and SQLite.
+/// Provider packages subclass this type and override the members that differ.
+/// The provider is fixed for the instance. Provider packages register the dialect; core services select it when <see cref="IWorkerKitSqlDialect"/> is first resolved.
 /// </summary>
 public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
 {
@@ -31,17 +30,32 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     /// <summary>Provider passed to the constructor.</summary>
     public WorkerKitSqlProvider Provider => _provider;
 
-    /// <summary><c>bit</c> for SQL Server and <c>boolean</c> for PostgreSQL.</summary>
-    public string BooleanTypeName => IsSqlServer ? "bit" : "boolean";
+    /// <summary>Provider boolean type.</summary>
+    public abstract string BooleanTypeName { get; }
 
-    /// <summary>True for SQL Server, whose insert-if-missing statement has no <c>ON CONFLICT</c> clause.</summary>
-    public bool RequiresDuplicateKeyRetry => IsSqlServer;
+    /// <summary>True when insert-if-missing retries a unique violation.</summary>
+    public abstract bool RequiresDuplicateKeyRetry { get; }
 
-    /// <summary><c>SYSUTCDATETIME()</c> for SQL Server and <c>clock_timestamp()</c> for PostgreSQL.</summary>
-    public string UtcNowExpression => IsSqlServer ? "SYSUTCDATETIME()" : "clock_timestamp()";
+    /// <summary>SQL expression for the current UTC time.</summary>
+    public abstract string UtcNowExpression { get; }
+
+    /// <summary>Opening quote for an identifier.</summary>
+    protected abstract char IdentifierOpen { get; }
+
+    /// <summary>Closing quote for an identifier.</summary>
+    protected abstract char IdentifierClose { get; }
+
+    /// <summary>True when a temporary table name starts with <c>#</c>.</summary>
+    protected virtual bool TemporaryNameHasHashPrefix => false;
+
+    /// <summary>Keyword between <c>CREATE</c> and <c>TABLE</c> for a temporary table. PostgreSQL and SQLite use <c>TEMP </c>.</summary>
+    protected virtual string TemporaryTableKeyword => "TEMP ";
+
+    /// <summary>Lock hint appended to the destination table in insert-missing SQL.</summary>
+    protected virtual string InsertMissingLockHint => "";
 
     /// <inheritdoc />
-    public string QuoteIdentifier(string identifier) => SqlText.Quote(identifier, Open, Close);
+    public string QuoteIdentifier(string identifier) => SqlText.Quote(identifier, IdentifierOpen, IdentifierClose);
 
     /// <inheritdoc />
     public string QuoteAlias(string alias) => QuoteIdentifier(alias);
@@ -51,20 +65,10 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
         $"{QuoteIdentifier(column)} = {SqlText.Parameter(parameterName)}";
 
     /// <inheritdoc />
-    public string ListPredicate(string column, string parameterName)
-    {
-        var quoted = QuoteIdentifier(column);
-        var parameter = SqlText.Parameter(parameterName);
-        return IsSqlServer ? $"{quoted} IN {parameter}" : $"{quoted} = ANY({parameter})";
-    }
+    public abstract string ListPredicate(string column, string parameterName);
 
     /// <inheritdoc />
-    public string CountExpression(string alias = "Count")
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(alias);
-        var cast = IsSqlServer ? "CAST(COUNT_BIG(*) AS int)" : "COUNT(*)::int";
-        return $"{cast} AS {QuoteAlias(alias)}";
-    }
+    public abstract string CountExpression(string alias = "Count");
 
     /// <inheritdoc />
     public WorkerKitSqlErrorKind Classify(Exception exception)
@@ -74,57 +78,33 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public bool IsTransient(Exception exception) => Classify(exception) is WorkerKitSqlErrorKind.Deadlock
-        or WorkerKitSqlErrorKind.LockTimeout
-        or WorkerKitSqlErrorKind.Timeout
-        or WorkerKitSqlErrorKind.SerializationFailure
-        or WorkerKitSqlErrorKind.Connection;
+    public int? GetErrorCode(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return GetErrorCodeWalk(exception, 0);
+    }
+
+    /// <inheritdoc />
+    public bool IsTransient(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (Classify(exception) is WorkerKitSqlErrorKind.Deadlock
+            or WorkerKitSqlErrorKind.LockTimeout
+            or WorkerKitSqlErrorKind.Timeout
+            or WorkerKitSqlErrorKind.SerializationFailure
+            or WorkerKitSqlErrorKind.Connection)
+        {
+            return true;
+        }
+
+        return IsTransientWalk(exception, 0);
+    }
 
     /// <inheritdoc />
     public bool IsUniqueViolation(Exception exception) => Classify(exception) == WorkerKitSqlErrorKind.UniqueViolation;
 
     /// <inheritdoc />
     public bool IsDeadlock(Exception exception) => Classify(exception) == WorkerKitSqlErrorKind.Deadlock;
-
-    /// <summary>Classifies a SQL Server error number. 1205, 1222, -2, 2601, and 2627 are recognized.</summary>
-    /// <param name="number">Value of <c>SqlException.Number</c>.</param>
-    /// <returns>The kind for that number, or <see cref="WorkerKitSqlErrorKind.None"/>.</returns>
-    public static WorkerKitSqlErrorKind ClassifySqlServerError(int number) => number switch
-    {
-        1205 => WorkerKitSqlErrorKind.Deadlock,
-        1222 => WorkerKitSqlErrorKind.LockTimeout,
-        -2 => WorkerKitSqlErrorKind.Timeout,
-        2601 or 2627 => WorkerKitSqlErrorKind.UniqueViolation,
-        _ => WorkerKitSqlErrorKind.None,
-    };
-
-    /// <summary>
-    /// Classifies a PostgreSQL SQLSTATE.
-    /// <c>40P01</c>, <c>40001</c>, <c>23505</c>, <c>55P03</c>, and every state that starts with <c>08</c> are recognized.
-    /// </summary>
-    /// <param name="sqlState">Five-character SQLSTATE, or null.</param>
-    /// <returns>The kind for that state, or <see cref="WorkerKitSqlErrorKind.None"/>.</returns>
-    public static WorkerKitSqlErrorKind ClassifyPostgreSqlState(string? sqlState)
-    {
-        if (string.IsNullOrEmpty(sqlState))
-        {
-            return WorkerKitSqlErrorKind.None;
-        }
-
-        if (sqlState.StartsWith("08", StringComparison.Ordinal))
-        {
-            return WorkerKitSqlErrorKind.Connection;
-        }
-
-        return sqlState switch
-        {
-            "40P01" => WorkerKitSqlErrorKind.Deadlock,
-            "40001" => WorkerKitSqlErrorKind.SerializationFailure,
-            "23505" => WorkerKitSqlErrorKind.UniqueViolation,
-            "55P03" => WorkerKitSqlErrorKind.LockTimeout,
-            _ => WorkerKitSqlErrorKind.None,
-        };
-    }
 
     /// <summary>Stable <c>pg_advisory_xact_lock</c> key for <paramref name="schemaName"/>.</summary>
     /// <param name="schemaName">Logical schema name.</param>
@@ -141,28 +121,70 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public DbConnection CreateConnection(string connectionString)
+    public abstract DbConnection CreateConnection(string connectionString);
+
+    /// <inheritdoc />
+    public virtual Task PrepareConnectionAsync(DbConnection connection, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        return IsSqlServer
-            ? new SqlConnection(connectionString)
-            : new NpgsqlConnection(connectionString);
+        ArgumentNullException.ThrowIfNull(connection);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public string CreateTemporaryTableName()
+    public virtual async Task<DbTransaction> BeginWriteTransactionAsync(
+        DbConnection connection,
+        CancellationToken cancellationToken = default)
     {
-        var token = Guid.NewGuid().ToString("N")[..16];
-        return IsSqlServer ? "#wk" + token : "wk" + token;
+        ArgumentNullException.ThrowIfNull(connection);
+        return await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
     }
 
-    private bool IsSqlServer => _provider == WorkerKitSqlProvider.SqlServer;
+    /// <inheritdoc />
+    public virtual DbTransaction? BindTransaction(DbTransaction? transaction) => transaction;
 
-    private char Open => IsSqlServer ? '[' : '"';
+    /// <inheritdoc />
+    public virtual string CreateTemporaryTableName()
+    {
+        var token = Guid.NewGuid().ToString("N")[..16];
+        return TemporaryNameHasHashPrefix ? "#wk" + token : "wk" + token;
+    }
 
-    private char Close => IsSqlServer ? ']' : '"';
+    /// <summary>Maps a CLR type onto a temporary-table column type.</summary>
+    /// <param name="clrType">CLR type of the column.</param>
+    /// <returns>The provider type name.</returns>
+    protected abstract string FormatTemporaryColumnType(Type clrType);
 
-    private string QuoteTemporary(string name) => SqlText.QuoteTemporary(name, Open, Close, IsSqlServer);
+    /// <summary>Casts an id expression to <see cref="long"/> and aliases it.</summary>
+    /// <param name="quotedColumn">Quoted column or <c>inserted.column</c> expression.</param>
+    /// <param name="quotedAlias">Quoted alias.</param>
+    /// <returns>The cast expression.</returns>
+    protected abstract string CastId(string quotedColumn, string quotedAlias);
+
+    /// <summary>Classifies one exception for this provider. Inner exceptions are walked by <see cref="Classify"/>.</summary>
+    /// <param name="exception">Exception to classify.</param>
+    /// <returns>The kind, or <see cref="WorkerKitSqlErrorKind.None"/>.</returns>
+    protected abstract WorkerKitSqlErrorKind ClassifyProviderException(Exception exception);
+
+    /// <summary>Reads the provider error code from one exception.</summary>
+    /// <param name="exception">Exception to inspect.</param>
+    /// <returns>The code, or null.</returns>
+    protected abstract int? GetProviderErrorCode(Exception exception);
+
+    /// <summary>Quotes a temporary table name.</summary>
+    /// <param name="name">Temporary table name.</param>
+    /// <returns>The quoted name.</returns>
+    protected string QuoteTemporary(string name) =>
+        SqlText.QuoteTemporary(name, IdentifierOpen, IdentifierClose, TemporaryNameHasHashPrefix);
+
+    /// <summary>Formats a parameter name with a leading <c>@</c>.</summary>
+    /// <param name="name">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The parameter token.</returns>
+    protected static string ParameterName(string name) => SqlText.Parameter(name);
+
+    /// <summary>Trims and validates a logical schema name.</summary>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <returns>The trimmed name.</returns>
+    protected static string NormalizeSchemaName(string schemaName) => SqlText.NormalizeSchemaName(schemaName);
 
     private WorkerKitSqlErrorKind ClassifyWalk(Exception exception, int depth)
     {
@@ -171,7 +193,12 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
             return WorkerKitSqlErrorKind.None;
         }
 
-        var kind = ClassifyOne(exception);
+        if (exception is TimeoutException)
+        {
+            return WorkerKitSqlErrorKind.Timeout;
+        }
+
+        var kind = ClassifyProviderException(exception);
         if (kind != WorkerKitSqlErrorKind.None)
         {
             return kind;
@@ -194,31 +221,57 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
             : ClassifyWalk(exception.InnerException, depth + 1);
     }
 
-    private WorkerKitSqlErrorKind ClassifyOne(Exception exception)
+    private int? GetErrorCodeWalk(Exception exception, int depth)
     {
-        if (IsSqlServer && exception is SqlException sql)
+        if (depth > 16)
         {
-            var kind = ClassifySqlServerError(sql.Number);
-            if (kind != WorkerKitSqlErrorKind.None)
-            {
-                return kind;
-            }
+            return null;
+        }
 
-            foreach (SqlError error in sql.Errors)
+        var code = GetProviderErrorCode(exception);
+        if (code is not null)
+        {
+            return code;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
             {
-                kind = ClassifySqlServerError(error.Number);
-                if (kind != WorkerKitSqlErrorKind.None)
+                code = GetErrorCodeWalk(inner, depth + 1);
+                if (code is not null)
                 {
-                    return kind;
+                    return code;
                 }
             }
         }
 
-        if (!IsSqlServer && exception is PostgresException postgres)
+        return exception.InnerException is null ? null : GetErrorCodeWalk(exception.InnerException, depth + 1);
+    }
+
+    private static bool IsTransientWalk(Exception exception, int depth)
+    {
+        if (depth > 16)
         {
-            return ClassifyPostgreSqlState(postgres.SqlState);
+            return false;
         }
 
-        return WorkerKitSqlErrorKind.None;
+        if (exception is DbException { IsTransient: true })
+        {
+            return true;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
+            {
+                if (IsTransientWalk(inner, depth + 1))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return exception.InnerException is not null && IsTransientWalk(exception.InnerException, depth + 1);
     }
 }

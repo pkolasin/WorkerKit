@@ -3,28 +3,16 @@ namespace WorkerKit.Sql;
 public abstract partial class WorkerKitSqlDialect
 {
     /// <inheritdoc />
-    public string BuildClaimSql(WorkLeaseSql lease)
-    {
-        var names = LeaseNames.Read(this, lease);
-        return IsSqlServer ? names.SqlServerClaim() : names.PostgreSqlClaim();
-    }
+    public abstract string BuildClaimSql(WorkLeaseSql lease);
 
     /// <inheritdoc />
-    public string BuildClaimByIdSql(WorkLeaseSql lease)
-    {
-        var names = LeaseNames.Read(this, lease);
-        return IsSqlServer ? names.SqlServerClaimById() : names.PostgreSqlClaimById();
-    }
+    public abstract string BuildClaimByIdSql(WorkLeaseSql lease);
 
     /// <inheritdoc />
-    public string BuildRenewLeaseSql(WorkLeaseSql lease)
-    {
-        var names = LeaseNames.Read(this, lease);
-        return IsSqlServer ? names.SqlServerRenew() : names.PostgreSqlRenew();
-    }
+    public abstract string BuildRenewLeaseSql(WorkLeaseSql lease);
 
     /// <inheritdoc />
-    public string BuildInsertIfMissingSql(InsertIfMissingSql insert)
+    public virtual string BuildInsertIfMissingSql(InsertIfMissingSql insert)
     {
         ArgumentNullException.ThrowIfNull(insert);
         EnsureKeysAreColumns(insert);
@@ -33,28 +21,18 @@ public abstract partial class WorkerKitSqlDialect
         var parameters = insert.Columns.Select(SqlText.Parameter).ToArray();
         var columnList = string.Join(", ", columns);
         var valueList = string.Join(", ", parameters);
-        if (!IsSqlServer)
-        {
-            var keys = string.Join(", ", insert.KeyColumns.Select(QuoteIdentifier));
-            var returning = CastId(QuoteIdentifier(insert.IdColumn), QuoteAlias(insert.IdAlias));
-            return $"""
-                INSERT INTO {table} ({columnList})
-                VALUES ({valueList})
-                ON CONFLICT ({keys}) DO NOTHING
-                RETURNING {returning};
-                """;
-        }
-
-        var output = CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        var keys = string.Join(", ", insert.KeyColumns.Select(QuoteIdentifier));
+        var returning = CastId(QuoteIdentifier(insert.IdColumn), QuoteAlias(insert.IdAlias));
         return $"""
             INSERT INTO {table} ({columnList})
-            OUTPUT {output}
-            VALUES ({valueList});
+            VALUES ({valueList})
+            ON CONFLICT ({keys}) DO NOTHING
+            RETURNING {returning};
             """;
     }
 
     /// <inheritdoc />
-    public string BuildSelectIdByKeySql(InsertIfMissingSql insert)
+    public virtual string BuildSelectIdByKeySql(InsertIfMissingSql insert)
     {
         ArgumentNullException.ThrowIfNull(insert);
         var table = QuoteIdentifier(insert.Table);
@@ -68,29 +46,15 @@ public abstract partial class WorkerKitSqlDialect
             """;
     }
 
-    private string CastId(string quotedColumn, string quotedAlias)
-    {
-        return IsSqlServer
-            ? $"CAST({quotedColumn} AS bigint) AS {quotedAlias}"
-            : $"{quotedColumn}::bigint AS {quotedAlias}";
-    }
+    /// <summary>Reads quoted lease names from <paramref name="lease"/>.</summary>
+    /// <param name="lease">Lease table and parameter names.</param>
+    /// <returns>The quoted names.</returns>
+    protected LeaseSqlNames ReadLeaseNames(WorkLeaseSql lease) => LeaseSqlNames.Read(this, lease);
 
-    private static void EnsureKeysAreColumns(InsertIfMissingSql insert)
+    /// <summary>Quoted lease column and parameter names.</summary>
+    protected sealed class LeaseSqlNames
     {
-        foreach (var key in insert.KeyColumns)
-        {
-            if (!insert.Columns.Contains(key, StringComparer.Ordinal))
-            {
-                throw new ArgumentException(
-                    $"Key column '{key}' must also be one of the inserted columns.",
-                    nameof(insert));
-            }
-        }
-    }
-
-    private sealed class LeaseNames
-    {
-        private LeaseNames(
+        private LeaseSqlNames(
             string table,
             string id,
             string available,
@@ -116,29 +80,44 @@ public abstract partial class WorkerKitSqlDialect
             IdParameter = idParameter;
         }
 
-        private string Table { get; }
+        /// <summary>Quoted table.</summary>
+        public string Table { get; }
 
-        private string Id { get; }
+        /// <summary>Quoted id column.</summary>
+        public string Id { get; }
 
-        private string Available { get; }
+        /// <summary>Quoted available-at column.</summary>
+        public string Available { get; }
 
-        private string Until { get; }
+        /// <summary>Quoted lease-until column.</summary>
+        public string Until { get; }
 
-        private string Attempt { get; }
+        /// <summary>Quoted attempt column.</summary>
+        public string Attempt { get; }
 
-        private string WorkerColumn { get; }
+        /// <summary>Quoted leased-by column.</summary>
+        public string WorkerColumn { get; }
 
-        private string Returning { get; }
+        /// <summary>Returning list.</summary>
+        public string Returning { get; }
 
-        private string Max { get; }
+        /// <summary>Max parameter.</summary>
+        public string Max { get; }
 
-        private string Seconds { get; }
+        /// <summary>Lease seconds parameter.</summary>
+        public string Seconds { get; }
 
-        private string Worker { get; }
+        /// <summary>Worker parameter.</summary>
+        public string Worker { get; }
 
-        private string IdParameter { get; }
+        /// <summary>Id parameter.</summary>
+        public string IdParameter { get; }
 
-        public static LeaseNames Read(WorkerKitSqlDialect dialect, WorkLeaseSql lease)
+        /// <summary>Reads and quotes the names.</summary>
+        /// <param name="dialect">Dialect that quotes identifiers.</param>
+        /// <param name="lease">Lease names.</param>
+        /// <returns>The quoted names.</returns>
+        public static LeaseSqlNames Read(WorkerKitSqlDialect dialect, WorkLeaseSql lease)
         {
             ArgumentNullException.ThrowIfNull(lease);
             if (lease.ReturningColumns is null || lease.ReturningColumns.Count == 0)
@@ -146,7 +125,7 @@ public abstract partial class WorkerKitSqlDialect
                 throw new ArgumentException("At least one returning column is required.", nameof(lease));
             }
 
-            return new LeaseNames(
+            return new LeaseSqlNames(
                 dialect.QuoteIdentifier(lease.Table),
                 dialect.QuoteIdentifier(lease.IdColumn),
                 dialect.QuoteIdentifier(lease.AvailableAtColumn),
@@ -159,94 +138,30 @@ public abstract partial class WorkerKitSqlDialect
                 SqlText.Parameter(lease.WorkerParameter),
                 SqlText.Parameter(lease.IdParameter));
         }
-
-        public string SqlServerClaim() => $"""
-            ;WITH claim AS (
-                SELECT TOP ({Max}) target.{Id}
-                FROM {Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
-                WHERE target.{Available} <= SYSUTCDATETIME()
-                  AND (target.{Until} IS NULL OR target.{Until} < SYSUTCDATETIME())
-                ORDER BY target.{Available}, target.{Id}
-            )
-            UPDATE target
-            SET {Until} = DATEADD(second, {Seconds}, SYSUTCDATETIME()),
-                {Attempt} = target.{Attempt} + 1,
-                {WorkerColumn} = {Worker}
-            OUTPUT {Returning}
-            FROM {Table} AS target
-            INNER JOIN claim ON target.{Id} = claim.{Id};
-            """;
-
-        public string PostgreSqlClaim() => $"""
-            UPDATE {Table} AS target
-            SET {Until} = clock_timestamp() + ({Seconds} * interval '1 second'),
-                {Attempt} = target.{Attempt} + 1,
-                {WorkerColumn} = {Worker}
-            WHERE target.{Id} IN (
-                SELECT candidate.{Id}
-                FROM {Table} AS candidate
-                WHERE candidate.{Available} <= clock_timestamp()
-                  AND (candidate.{Until} IS NULL OR candidate.{Until} < clock_timestamp())
-                ORDER BY candidate.{Available}, candidate.{Id}
-                LIMIT {Max}
-                FOR UPDATE SKIP LOCKED
-            )
-            RETURNING {Returning};
-            """;
-
-        public string SqlServerClaimById() => $"""
-            UPDATE target
-            SET {Until} = DATEADD(second, {Seconds}, SYSUTCDATETIME()),
-                {Attempt} = target.{Attempt} + 1,
-                {WorkerColumn} = {Worker}
-            OUTPUT {Returning}
-            FROM {Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
-            WHERE target.{Id} = {IdParameter}
-              AND (target.{Until} IS NULL OR target.{Until} < SYSUTCDATETIME());
-            """;
-
-        public string PostgreSqlClaimById() => $"""
-            UPDATE {Table} AS target
-            SET {Until} = clock_timestamp() + ({Seconds} * interval '1 second'),
-                {Attempt} = target.{Attempt} + 1,
-                {WorkerColumn} = {Worker}
-            WHERE target.{Id} = (
-                SELECT candidate.{Id}
-                FROM {Table} AS candidate
-                WHERE candidate.{Id} = {IdParameter}
-                  AND (candidate.{Until} IS NULL OR candidate.{Until} < clock_timestamp())
-                FOR UPDATE SKIP LOCKED
-            )
-            RETURNING {Returning};
-            """;
-
-        public string SqlServerRenew() => $"""
-            UPDATE target
-            SET {Until} = DATEADD(second, {Seconds}, SYSUTCDATETIME())
-            OUTPUT {Returning}
-            FROM {Table} AS target WITH (UPDLOCK, ROWLOCK)
-            WHERE target.{Id} = {IdParameter}
-              AND target.{WorkerColumn} = {Worker}
-              AND target.{Until} >= SYSUTCDATETIME();
-            """;
-
-        public string PostgreSqlRenew() => $"""
-            UPDATE {Table} AS target
-            SET {Until} = clock_timestamp() + ({Seconds} * interval '1 second')
-            WHERE target.{Id} = {IdParameter}
-              AND target.{WorkerColumn} = {Worker}
-              AND target.{Until} >= clock_timestamp()
-            RETURNING {Returning};
-            """;
     }
 
-    private string ReturningList(IReadOnlyList<string> columns)
+    /// <summary>Builds the returning column list. The default source is <c>target</c>.</summary>
+    /// <param name="columns">Returning columns.</param>
+    /// <returns>The returning list.</returns>
+    protected virtual string ReturningList(IReadOnlyList<string> columns)
     {
-        var source = IsSqlServer ? "inserted" : "target";
         return string.Join(", ", columns.Select(column =>
         {
             var quoted = QuoteIdentifier(column);
-            return $"{source}.{quoted} AS {QuoteAlias(column)}";
+            return $"target.{quoted} AS {QuoteAlias(column)}";
         }));
+    }
+
+    private static void EnsureKeysAreColumns(InsertIfMissingSql insert)
+    {
+        foreach (var key in insert.KeyColumns)
+        {
+            if (!insert.Columns.Contains(key, StringComparer.Ordinal))
+            {
+                throw new ArgumentException(
+                    $"Key column '{key}' must also be one of the inserted columns.",
+                    nameof(insert));
+            }
+        }
     }
 }

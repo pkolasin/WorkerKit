@@ -1,1 +1,25 @@
 #nullable enable
+WorkerKit.Sql.SqlServer.SqlServerBulkStageWriter
+WorkerKit.Sql.SqlServer.SqlServerBulkStageWriter.SqlServerBulkStageWriter() -> void
+WorkerKit.Sql.SqlServer.SqlServerBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, string! temporaryTable, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumn<T>!>! columns, System.Collections.Generic.IReadOnlyList<T>! rows, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.SqlServer.SqlServerDialect
+WorkerKit.Sql.SqlServer.SqlServerDialect.SqlServerDialect() -> void
+WorkerKit.Sql.SqlServer.SqlServerServiceCollectionExtensions
+override WorkerKit.Sql.SqlServer.SqlServerDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BooleanTypeName.get -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildBulkInsertReturningIdsSql(string! destinationTable, string! stageTable, string! idColumn, System.Collections.Generic.IReadOnlyList<string!>! columns) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertIfMissingSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildSchemaLockSql() -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildUpsertSchemaVersionSql() -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.CountExpression(string! alias = "Count") -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.RequiresDuplicateKeyRetry.get -> bool
+override WorkerKit.Sql.SqlServer.SqlServerDialect.SplitBatches(string! script) -> System.Collections.Generic.IReadOnlyList<string!>!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.UtcNowExpression.get -> string!
+static WorkerKit.Sql.SqlServer.SqlServerDialect.ClassifySqlServerError(int number) -> WorkerKit.Sql.WorkerKitSqlErrorKind
+static WorkerKit.Sql.SqlServer.SqlServerServiceCollectionExtensions.AddWorkerKitSqlServer(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

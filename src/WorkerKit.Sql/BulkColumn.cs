@@ -1,7 +1,7 @@
 namespace WorkerKit.Sql;
 
 /// <summary>Maps one property of <typeparamref name="T"/> onto a staging column.</summary>
-/// <typeparam name="T">Row type. A Dapper result type is a class with settable properties; this map does not have to be one.</typeparam>
+/// <typeparam name="T">Row type.</typeparam>
 public sealed class BulkColumn<T>
 {
     /// <summary>Stores the column name, the CLR type, and the value selector.</summary>

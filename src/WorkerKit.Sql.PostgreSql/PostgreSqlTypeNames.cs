@@ -1,19 +1,19 @@
-namespace WorkerKit.Sql;
+namespace WorkerKit.Sql.PostgreSql;
 
-internal static class SqlTypeNames
+internal static class PostgreSqlTypeNames
 {
-    public static string Format(Type clrType, bool sqlServer)
+    public static string Format(Type clrType)
     {
         ArgumentNullException.ThrowIfNull(clrType);
         var type = Nullable.GetUnderlyingType(clrType) ?? clrType;
         if (type == typeof(string))
         {
-            return sqlServer ? "nvarchar(max)" : "text";
+            return "text";
         }
 
         if (type == typeof(int))
         {
-            return sqlServer ? "int" : "integer";
+            return "integer";
         }
 
         if (type == typeof(long))
@@ -23,22 +23,22 @@ internal static class SqlTypeNames
 
         if (type == typeof(short) || type == typeof(byte))
         {
-            return sqlServer ? (type == typeof(byte) ? "tinyint" : "smallint") : "smallint";
+            return "smallint";
         }
 
         if (type == typeof(bool))
         {
-            return sqlServer ? "bit" : "boolean";
+            return "boolean";
         }
 
         if (type == typeof(DateTime))
         {
-            return sqlServer ? "datetime2" : "timestamp";
+            return "timestamp";
         }
 
         if (type == typeof(DateTimeOffset))
         {
-            return sqlServer ? "datetimeoffset" : "timestamptz";
+            return "timestamptz";
         }
 
         if (type == typeof(DateOnly))
@@ -48,17 +48,17 @@ internal static class SqlTypeNames
 
         if (type == typeof(Guid))
         {
-            return sqlServer ? "uniqueidentifier" : "uuid";
+            return "uuid";
         }
 
         if (type == typeof(decimal))
         {
-            return sqlServer ? "decimal(38, 12)" : "numeric";
+            return "numeric";
         }
 
         if (type == typeof(double))
         {
-            return sqlServer ? "float" : "double precision";
+            return "double precision";
         }
 
         if (type == typeof(float))
@@ -68,7 +68,7 @@ internal static class SqlTypeNames
 
         if (type == typeof(byte[]))
         {
-            return sqlServer ? "varbinary(max)" : "bytea";
+            return "bytea";
         }
 
         throw new ArgumentException(
