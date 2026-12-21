@@ -5,7 +5,7 @@ namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
 /// Infrastructure services a connector worker used to take one by one.
-/// A <see cref="PeriodicWorker"/> or <see cref="QueueWorker{T}"/> takes this object
+/// A <see cref="PeriodicWorker"/>, <see cref="ScheduledWorker"/>, or <see cref="QueueWorker{T}"/> takes this object
 /// and keeps its own options and clients beside it.
 /// </summary>
 public sealed class WorkerContext

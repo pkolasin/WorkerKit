@@ -1,15 +1,15 @@
 namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
-/// One pass of a <see cref="PeriodicWorker"/>, shared by the hosted loop and tests.
-/// <see cref="RunIterationAsync"/> does not sleep and ignores <see cref="PeriodicWorker.IsEnabled"/>.
+/// One pass of a <see cref="PeriodicWorker"/> or <see cref="ScheduledWorker"/>, shared by the hosted loop and tests.
+/// <see cref="RunIterationAsync"/> does not sleep and ignores the worker's enabled switch.
 /// The hosted loop honors that switch: a disabled worker logs once and does not register a heartbeat.
 /// </summary>
 public interface IWorkerIterations
 {
     /// <summary>
     /// Runs one iteration and records the heartbeat. Does not delay and ignores
-    /// <see cref="PeriodicWorker.IsEnabled"/>.
+    /// <see cref="PeriodicWorker.IsEnabled"/> and <see cref="ScheduledWorker.IsEnabled"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the iteration.</param>
     /// <returns>The outcome of that single pass.</returns>
