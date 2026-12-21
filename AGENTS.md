@@ -16,19 +16,19 @@ In-repo projects reference WorkerKit with `ProjectReference`. A `PackageReferenc
 
 ## Packages
 
-Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog is packed from this repository; adding it to those workflow pack lines is an owner change.
+Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog and the three SQL provider packages are packed from this repository; adding them to those workflow pack lines is an owner change.
 
 ## Public API and XML docs
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
-Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
+Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
 
 ## AOT compatibility
 
-AOT-compatible packages set `<IsAotCompatible>true</IsAotCompatible>` and must build with zero IL2xxx/IL3xxx warnings under `-warnaserror`: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing. Future WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Queues.Sql packages join this tier when they land.
+AOT-compatible packages set `<IsAotCompatible>true</IsAotCompatible>` and must build with zero IL2xxx/IL3xxx warnings under `-warnaserror`: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing. Future WorkerKit.Queues.Sql packages join this tier when they land.
 
-Non-AOT packages, because of external reflection dependencies: WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql until Dapper is removed.
+Non-AOT packages, because of external reflection dependencies: WorkerKit.Logging.Serilog, WorkerKit.Soap, and WorkerKit.Sql.SqlServer.
 
 Do not remove `<IsAotCompatible>true</IsAotCompatible>` from an AOT-tier package. Do not add `#pragma warning disable` for IL2xxx/IL3xxx, a `<NoWarn>` that includes those warnings, or `[UnconditionalSuppressMessage("Trimming"|"AOT", ...)]` without explicit justification and approval. A new public API in an AOT-tier package stays free of runtime reflection unless it is marked `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`, and even then prefer an AOT-safe design.
 
@@ -71,7 +71,7 @@ The script writes `samples/Vies/Generated/CheckVatService.cs` and removes the ne
 ## Paths with their own rules
 
 - Deploy scripts under `src/WorkerKit.Hosting/build/deploy/` read the service name, environment prefix, executable, and install paths from `workerkit.app.json`. PowerShell 5.1 syntax, `shellcheck`, and line endings are in `.cursor/rules/deploy-scripts.mdc`.
-- SQL dialect changes cover both SQL Server and PostgreSQL. Quoting, insert-if-missing, and the integration-test skip are in `.cursor/rules/sql-dialects.mdc`.
+- SQL dialect changes cover SQL Server, PostgreSQL, and SQLite. Quoting, insert-if-missing, and the integration-test skip are in `.cursor/rules/sql-dialects.mdc`.
 - When host behavior or a connector convention changes, update `src/WorkerKit.Templates/content/workerkit-connector/` and its `AGENTS.md` in the same change. Tokens and `dotnet new` conditionals are in `.cursor/rules/template.mdc`.
 
 ## Optional integration tests

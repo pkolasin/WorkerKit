@@ -20,7 +20,10 @@ src/WorkerKit.Hosting        host, CLI, health, file logging, OpenTelemetry, wor
 src/WorkerKit.Logging.Serilog optional Serilog console and file writers. Packs as WorkerKit.Logging.Serilog.
 src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
 src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
-src/WorkerKit.Sql            SQL Server and PostgreSQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
+src/WorkerKit.Sql            provider-neutral SQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
+src/WorkerKit.Sql.PostgreSql PostgreSQL dialect, binary COPY, and advisory locks. Packs as WorkerKit.Sql.PostgreSql.
+src/WorkerKit.Sql.Sqlite     SQLite dialect, WAL edge defaults, and serialized writes. Packs as WorkerKit.Sql.Sqlite.
+src/WorkerKit.Sql.SqlServer  SQL Server dialect, SqlBulkCopy, and application locks. Packs as WorkerKit.Sql.SqlServer.
 src/WorkerKit.Testing        in-process host, one-iteration workers, and CLI capture for tests. Packs as WorkerKit.Testing.
 src/WorkerKit.Templates      `dotnet new workerkit-connector`. Packs as WorkerKit.Templates.
 src/ExampleHost              sample composition root. Assembly ExampleHost, product WorkerKitExample.
@@ -37,7 +40,7 @@ doc/deploy.md                how to publish, install, update, and uninstall a co
 doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
 ```
 
-`WorkerKit.Sql` is the SQL Server and PostgreSQL package. `Data:Provider` `Dapper` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
+`WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
 
 `Program.cs` creates a `WorkerApp` and calls `AddExampleConnector`. That extension is the sample composition root: `check-vat` plus the Open-Meteo, VIES queue, and outbound queue workers. `WorkerHostBuilder` does not reference the samples. A connector passes its own `ConfigureHost` delegates.
 
@@ -336,17 +339,17 @@ dotnet tool install --global dotnet-svcutil --version 8.0.0
 
 ## Add a database
 
-The host does not reference a SQL client. `Data:Provider` `None` skips the probe. Set it to `Dapper` and register `IDbConnectionFactory` from `ConfigureHost` when a connector supplies its own connection. Set it to `SqlServer` or `PostgreSQL` and call `AddWorkerKitSql` from the `WorkerKit.Sql` package when the connector uses the built-in dialect. `check-config` masks the connection string. If the provider is not `None` and no factory is registered, the readiness check `data-store` is Unhealthy. A registered factory makes `/ready` run `SELECT 1`.
+The host does not reference a SQL client. `Data:Provider` `None` skips the probe. Set it to `Custom` and register `IDbConnectionFactory` from `ConfigureHost` when a connector supplies its own connection. Set it to `SqlServer`, `PostgreSQL`, or `Sqlite` and call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `check-config` masks the connection string. If the provider is not `None` and no factory is registered, the readiness check `data-store` is Unhealthy. A registered factory makes `/ready` run `SELECT 1`.
 
-`AddWorkerKitSql` does not read `Data:Provider` while it registers services. The dialect, the connection factory, bulk copy, and the schema runner read `IOptionsMonitor<DataOptions>` when they are first resolved. A test that calls `UseSetting` after `ConfigureHost` still selects the provider.
+Provider registration does not read `Data:Provider` while it registers services. The dialect, the connection factory, bulk copy, and the schema runner read `IOptionsMonitor<DataOptions>` when they are first resolved. When exactly one dialect is registered and the provider is unset, that dialect is selected. A test that calls `UseSetting` after `ConfigureHost` still selects the provider.
 
-`IWorkerKitSqlDialect` quotes identifiers and aliases. PostgreSQL folds an unquoted alias to lower case. List predicates are `IN @values` on SQL Server and `= ANY(@values)` on PostgreSQL, because Dapper expands a list only for SqlClient. Boolean predicates bind a `bool`. `CountExpression` casts `COUNT` to `int`. Claim SQL uses `READPAST`/`UPDLOCK` and `OUTPUT` on SQL Server, and `FOR UPDATE SKIP LOCKED` and `RETURNING` on PostgreSQL. `BuildClaimByIdSql` reclaims an expired lease and increments the attempt. `BuildRenewLeaseSql` extends the current worker's lease and does not increment the attempt.
+`IWorkerKitSqlDialect` quotes identifiers and aliases. PostgreSQL and SQLite fold an unquoted alias to lower case. List predicates are `IN @values` on SQL Server, `= ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Boolean predicates bind a `bool`. `CountExpression` casts `COUNT` to `int`. Claim SQL uses `READPAST`/`UPDLOCK` and `OUTPUT` on SQL Server, `FOR UPDATE SKIP LOCKED` and `RETURNING` on PostgreSQL, and `UPDATE ... LIMIT @Max RETURNING` on SQLite. `BuildClaimByIdSql` reclaims an expired lease and increments the attempt. `BuildRenewLeaseSql` extends the current worker's lease and does not increment the attempt. SQLite is single-writer and belongs on a local disk.
 
-Map Dapper results to a class with settable properties. A positional record can fail when the provider's CLR type differs from the constructor parameter: PostgreSQL returns `bigint` as `long` and `date` as `DateOnly`, while SQL Server returns an uncast `COUNT` as `long` and `date` as `DateTime`. Cast counts with `CountExpression`.
+Cast counts with `CountExpression`. PostgreSQL returns `bigint` as `long` and `date` as `DateOnly`. SQL Server returns an uncast `COUNT` as `long` and `date` as `DateTime`.
 
-`IWorkerKitBulkCopy` loads a temporary table with `SqlBulkCopy` or PostgreSQL binary `COPY`, then inserts or upserts into the destination. Upsert inserts missing keys in key order inside a short transaction and re-selects after a unique violation or a deadlock. On a register ingestion workload, PostgreSQL binary `COPY` plus `SKIP LOCKED` scaled as parallel writers were added. The same shape on SQL Server did not.
+`IWorkerKitBulkCopy` loads a temporary table through the provider `IWorkerKitBulkStageWriter`, then inserts or upserts into the destination. Upsert inserts missing keys in key order inside a short transaction and re-selects after a unique violation or a deadlock.
 
-`SchemaMigrationRunner` applies numbered scripts while holding `sp_getapplock` (SQL Server, split on a `GO` line) or `pg_advisory_xact_lock` (PostgreSQL). It does not downgrade.
+`SchemaMigrationRunner` applies numbered scripts while holding `sp_getapplock` (SQL Server, split on a `GO` line), `pg_advisory_xact_lock` (PostgreSQL), or a SQLite `BEGIN IMMEDIATE` write transaction. It does not downgrade.
 
 A daily schedule is `Window.DailyAt`. The property on `PeriodicWorker` hides the type name inside the worker class, so keep the window in a field typed with an alias:
 
@@ -456,7 +459,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
 - **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, and `samples/Outbound` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. MQTTnet is referenced from the outbound sample.
-- **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Dapper` means the connector registered `IDbConnectionFactory`. `SqlServer` and `PostgreSQL` mean `AddWorkerKitSql` registered the dialect, and the provider is read when that dialect is resolved.
+- **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Custom` means the connector registered `IDbConnectionFactory`. `SqlServer`, `PostgreSQL`, and `Sqlite` mean the matching provider package registered the dialect, and the provider is read when that dialect is resolved.
 - **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
 - **The queue in the skeleton is an abstraction plus an in-memory example.** `IWorkQueue<T>` lives in Core. `InMemoryWorkQueue<T>` is not durable. A RabbitMQ, Azure Service Bus, or SQL implementation belongs in its own project and is registered as `IWorkQueue<T>`.
 - **OpenTelemetry exports only OTLP, and only when telemetry is on.** `run`, `mcp serve`, and a connector command that opts in record traces, metrics, and logs. With no `OTEL_EXPORTER_OTLP_ENDPOINT`, the process still records traces and metrics and does not send them. Log export uses the same gate.
