@@ -8,6 +8,24 @@ namespace WorkerKit.Samples.Vies;
 /// </summary>
 public static partial class ViesVatNumber
 {
+    /// <summary>
+    /// Splits one VAT id such as <c>DE123456789</c> into a normalized country code and number.
+    /// Spaces are removed. The first two characters are the country code.
+    /// </summary>
+    public static (string CountryCode, string VatNumber) Parse(string vatId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(vatId);
+        var compact = vatId.Trim().Replace(" ", "", StringComparison.Ordinal);
+        if (compact.Length < 4)
+        {
+            throw new ArgumentException("VAT id must start with a two-letter country code and include a VAT number.", nameof(vatId));
+        }
+
+        var country = NormalizeCountry(compact[..2]);
+        var number = NormalizeNumber(country, compact[2..]);
+        return (country, number);
+    }
+
     public static string NormalizeCountry(string countryCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(countryCode);

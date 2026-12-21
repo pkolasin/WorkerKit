@@ -24,6 +24,15 @@ public sealed class ViesVatNumberTests
         Assert.Throws<ArgumentException>(() => ViesVatNumber.NormalizeCountry(country));
     }
 
+    [Theory]
+    [InlineData("DE123456789", "DE", "123456789")]
+    [InlineData(" de 123 456 789 ", "DE", "123456789")]
+    [InlineData("FR12345678901", "FR", "12345678901")]
+    public void Vat_id_is_split_into_country_and_number(string vatId, string country, string number)
+    {
+        Assert.Equal((country, number), ViesVatNumber.Parse(vatId));
+    }
+
     [Fact]
     public void Number_must_match_the_wsdl_pattern()
     {

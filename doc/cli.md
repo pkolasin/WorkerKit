@@ -82,6 +82,37 @@ VAT number without the country prefix. Spaces are removed. A repeated country pr
 - Required: yes
 - Default: (none)
 
+## `ExampleHost vies`
+
+Enqueue VIES VAT lookups and inspect the queue.
+
+## `ExampleHost vies enqueue`
+
+Enqueue one VAT id, or a batch of VAT ids, onto the VIES queue.
+
+### Arguments
+
+#### `<vat-ids>`
+
+One or more VAT ids, for example DE123456789. Optional when --file is set.
+
+- Arity: `0..*`
+- Default: (none)
+
+### Options
+
+#### `--file`
+
+Path of a text file with one VAT id per line. Blank lines are skipped.
+
+- Aliases: (none)
+- Required: no
+- Default: (none)
+
+## `ExampleHost vies stats`
+
+Show VIES queue depth.
+
 ## `ExampleHost outbound`
 
 Enqueue outbound MQTT or SMS items and inspect the queue.
