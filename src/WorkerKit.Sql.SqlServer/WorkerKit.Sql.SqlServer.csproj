@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>WorkerKit.Sql.SqlServer</RootNamespace>
+    <Description>SQL Server dialect, SqlBulkCopy staging, and application locks for WorkerKit.Sql.</Description>
+    <PackageDescription>SQL Server dialect, SqlBulkCopy staging, and application locks for WorkerKit.Sql.</PackageDescription>
+    <PackageTags>workerkit;sql;sqlserver</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WorkerKit.Abstractions\WorkerKit.Abstractions.csproj" />
+    <ProjectReference Include="..\WorkerKit.Sql\WorkerKit.Sql.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <PackageReference Include="System.Security.Cryptography.Xml" />
+  </ItemGroup>
+</Project>
