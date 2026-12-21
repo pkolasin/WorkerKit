@@ -3,6 +3,8 @@ namespace WorkerKit.Sql;
 public abstract partial class WorkerKitSqlDialect
 {
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="columns"/> is null.</exception>
+    /// <exception cref="ArgumentException">The column list is empty, a name is not valid, or a <see cref="BulkColumnDefinition.SqlType"/> requires a length that was not supplied.</exception>
     public virtual string BuildCreateTemporaryTableSql(string tableName, IReadOnlyList<BulkColumnDefinition> columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
