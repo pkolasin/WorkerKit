@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql\WorkerKit.Sql.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql.Sqlite\WorkerKit.Sql.Sqlite.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MQTTnet" />

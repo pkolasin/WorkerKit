@@ -210,6 +210,10 @@ WorkerKit.Abstractions.Queues.IWorkQueue<T>.CompleteAsync(WorkerKit.Abstractions
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.FailAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.GetPendingCountAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
+WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>
+WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>.EnqueueAsync(T payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>.EnqueueBatchAsync(System.Collections.Generic.IReadOnlyList<(T Payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? Options)>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
 WorkerKit.Abstractions.Queues.PermanentWorkItemException
 WorkerKit.Abstractions.Queues.PermanentWorkItemException.PermanentWorkItemException(string! message, System.Exception? inner = null) -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>
@@ -217,6 +221,9 @@ WorkerKit.Abstractions.Queues.WorkItem<T>.<Clone>$() -> WorkerKit.Abstractions.Q
 WorkerKit.Abstractions.Queues.WorkItem<T>.Attempt.get -> int
 WorkerKit.Abstractions.Queues.WorkItem<T>.Attempt.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Deconstruct(out string! Id, out T Payload, out int Attempt, out System.DateTimeOffset LeaseUntil, out string? PartitionKey) -> void
+WorkerKit.Abstractions.Queues.WorkItem<T>.Deconstruct(out string! Id, out T Payload, out int Attempt, out System.DateTimeOffset LeaseUntil, out string? PartitionKey, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+WorkerKit.Abstractions.Queues.WorkItem<T>.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+WorkerKit.Abstractions.Queues.WorkItem<T>.Headers.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(WorkerKit.Abstractions.Queues.WorkItem<T>? other) -> bool
 WorkerKit.Abstractions.Queues.WorkItem<T>.Id.get -> string!
 WorkerKit.Abstractions.Queues.WorkItem<T>.Id.init -> void
@@ -226,7 +233,20 @@ WorkerKit.Abstractions.Queues.WorkItem<T>.PartitionKey.get -> string?
 WorkerKit.Abstractions.Queues.WorkItem<T>.PartitionKey.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Payload.get -> T
 WorkerKit.Abstractions.Queues.WorkItem<T>.Payload.init -> void
-WorkerKit.Abstractions.Queues.WorkItem<T>.WorkItem(string! Id, T Payload, int Attempt, System.DateTimeOffset LeaseUntil, string? PartitionKey = null) -> void
+WorkerKit.Abstractions.Queues.WorkItem<T>.WorkItem(string! Id, T Payload, int Attempt, System.DateTimeOffset LeaseUntil, string? PartitionKey = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Deconstruct(out string? PartitionKey, out System.TimeSpan? Delay, out string? DeduplicationKey, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.DeduplicationKey.get -> string?
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.DeduplicationKey.init -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Delay.get -> System.TimeSpan?
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Delay.init -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Equals(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? other) -> bool
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Headers.init -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.PartitionKey.get -> string?
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.PartitionKey.init -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.WorkItemEnqueueOptions(string? PartitionKey = null, System.TimeSpan? Delay = null, string? DeduplicationKey = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.<Clone>$() -> WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions!
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat.Failure(string! workerName, System.Exception! exception) -> void
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat.Register(string! workerName, System.TimeSpan interval) -> void
@@ -270,6 +290,9 @@ override WorkerKit.Abstractions.Identity.WorkerAppIdentity.Equals(object? obj) -
 override WorkerKit.Abstractions.Identity.WorkerAppIdentity.GetHashCode() -> int
 override WorkerKit.Abstractions.Identity.WorkerAppIdentity.ToString() -> string!
 override WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.GetHashCode() -> int
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.ToString() -> string!
 override WorkerKit.Abstractions.Queues.WorkItem<T>.GetHashCode() -> int
 override WorkerKit.Abstractions.Queues.WorkItem<T>.ToString() -> string!
 override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Equals(object? obj) -> bool
@@ -287,6 +310,8 @@ static WorkerKit.Abstractions.Identity.WorkerAppIdentity.operator ==(WorkerKit.A
 static WorkerKit.Abstractions.Options.HttpResilienceRules.Evaluate(WorkerKit.Abstractions.Options.HttpResilienceOptions! options, string! prefix) -> System.Collections.Generic.IReadOnlyList<string!>!
 static WorkerKit.Abstractions.Queues.WorkItem<T>.operator !=(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
 static WorkerKit.Abstractions.Queues.WorkItem<T>.operator ==(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator !=(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator ==(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
 WorkerKit.Abstractions.Commands.CommandOutputScope

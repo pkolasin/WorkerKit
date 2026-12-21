@@ -31,7 +31,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md): optional Serilog console and file writers; OpenTelemetry log export stays on the host
 - [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools for agent-visible commands
 - [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
-- [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): provider-neutral dialects, leased queues, bulk copy, and schema migrations
+- [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): provider-neutral dialects, leased queues, bulk copy, schema migrations, and the built-in SQL work queue
 - [WorkerKit.Sql.PostgreSql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.PostgreSql/README.md): PostgreSQL dialect, binary COPY, and advisory locks
 - [WorkerKit.Sql.Sqlite](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.Sqlite/README.md): SQLite dialect, WAL edge defaults, and serialized writes
 - [WorkerKit.Sql.SqlServer](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.SqlServer/README.md): SQL Server dialect, SqlBulkCopy, and application locks

@@ -344,3 +344,131 @@ WorkerKit.Sql.WorkLeaseSql.Table.get -> string!
 WorkerKit.Sql.WorkLeaseSql.WorkerParameter.get -> string!
 WorkerKit.Sql.WorkLeaseSql.WorkerParameter.init -> void
 WorkerKit.Sql.WorkLeaseSql.WorkLeaseSql(string! table) -> void
+WorkerKit.Sql.Queues.IWorkItemSerializer<T>
+WorkerKit.Sql.Queues.JsonWorkItemSerializer<T>
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Id.get -> string!
+override WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.ToString() -> string!
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Id.init -> void
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Payload.get -> T
+static WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.operator !=(WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>? left, WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>? right) -> bool
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Attempt.get -> int
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Payload.init -> void
+static WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.operator ==(WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>? left, WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>? right) -> bool
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Attempt.init -> void
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.PartitionKey.get -> string?
+override WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.GetHashCode() -> int
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Reason.get -> string!
+override WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Equals(object? obj) -> bool
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Reason.init -> void
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.FailedAt.get -> System.DateTimeOffset
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Equals(WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>? other) -> bool
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.FailedAt.init -> void
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.<Clone>$() -> WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>!
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Headers.init -> void
+WorkerKit.Sql.Queues.SqlQueueHealthCheck<T>
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.Deconstruct(out string! Id, out T Payload, out int Attempt, out string? PartitionKey, out string! Reason, out System.DateTimeOffset FailedAt, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+WorkerKit.Sql.Queues.SqlQueueOptions
+WorkerKit.Sql.Queues.SqlQueueOptions.SqlQueueOptions() -> void
+const WorkerKit.Sql.Queues.SqlQueueOptions.DefaultQueueName = "default" -> string!
+const WorkerKit.Sql.Queues.SqlQueueOptions.DefaultTableName = "worker_kit_queue_item" -> string!
+const WorkerKit.Sql.Queues.SqlQueueOptions.DefaultMigrationHistoryTableName = "worker_kit_queue_schema_migration" -> string!
+WorkerKit.Sql.Queues.SqlQueuePaths
+WorkerKit.Sql.Queues.SqlQueuePruneResult
+WorkerKit.Sql.Queues.SqlQueuePruneResult.CompletedDeleted.get -> int
+WorkerKit.Sql.Queues.SqlQueuePruneResult.CompletedDeleted.init -> void
+WorkerKit.Sql.Queues.SqlQueuePruneResult.DeadLettersDeleted.get -> int
+override WorkerKit.Sql.Queues.SqlQueuePruneResult.ToString() -> string!
+WorkerKit.Sql.Queues.SqlQueuePruneResult.DeadLettersDeleted.init -> void
+static WorkerKit.Sql.Queues.SqlQueuePruneResult.operator !=(WorkerKit.Sql.Queues.SqlQueuePruneResult? left, WorkerKit.Sql.Queues.SqlQueuePruneResult? right) -> bool
+WorkerKit.Sql.Queues.SqlQueueServiceCollectionExtensions
+static WorkerKit.Sql.Queues.SqlQueuePruneResult.operator ==(WorkerKit.Sql.Queues.SqlQueuePruneResult? left, WorkerKit.Sql.Queues.SqlQueuePruneResult? right) -> bool
+override WorkerKit.Sql.Queues.SqlQueuePruneResult.GetHashCode() -> int
+override WorkerKit.Sql.Queues.SqlQueuePruneResult.Equals(object? obj) -> bool
+WorkerKit.Sql.Queues.SqlQueueStats
+WorkerKit.Sql.Queues.SqlQueuePruneResult.Equals(WorkerKit.Sql.Queues.SqlQueuePruneResult? other) -> bool
+override WorkerKit.Sql.Queues.SqlQueueStats.ToString() -> string!
+WorkerKit.Sql.Queues.SqlQueuePruneResult.<Clone>$() -> WorkerKit.Sql.Queues.SqlQueuePruneResult!
+static WorkerKit.Sql.Queues.SqlQueueStats.operator !=(WorkerKit.Sql.Queues.SqlQueueStats? left, WorkerKit.Sql.Queues.SqlQueueStats? right) -> bool
+static WorkerKit.Sql.Queues.SqlQueueStats.operator ==(WorkerKit.Sql.Queues.SqlQueueStats? left, WorkerKit.Sql.Queues.SqlQueueStats? right) -> bool
+override WorkerKit.Sql.Queues.SqlQueueStats.GetHashCode() -> int
+WorkerKit.Sql.Queues.SqlQueuePruneResult.Deconstruct(out int CompletedDeleted, out int DeadLettersDeleted) -> void
+override WorkerKit.Sql.Queues.SqlQueueStats.Equals(object? obj) -> bool
+WorkerKit.Sql.Queues.SqlQueueStats.Equals(WorkerKit.Sql.Queues.SqlQueueStats? other) -> bool
+WorkerKit.Sql.Queues.SqlQueueStats.<Clone>$() -> WorkerKit.Sql.Queues.SqlQueueStats!
+WorkerKit.Sql.Queues.SqlQueueStats.Deconstruct(out long Pending, out long Delayed, out long Processing, out long DeadLettered, out long Completed) -> void
+WorkerKit.Sql.Queues.SqlQueueStats.Delayed.get -> long
+WorkerKit.Sql.Queues.SqlQueueStats.Pending.get -> long
+WorkerKit.Sql.Queues.SqlQueueStats.Delayed.init -> void
+WorkerKit.Sql.Queues.SqlQueueStats.Processing.get -> long
+WorkerKit.Sql.Queues.SqlQueueStats.Processing.init -> void
+WorkerKit.Sql.Queues.SqlQueueStats.Pending.init -> void
+WorkerKit.Sql.Queues.SqlQueueStats.DeadLettered.get -> long
+WorkerKit.Sql.Queues.SqlQueueStats.DeadLettered.init -> void
+WorkerKit.Sql.Queues.SqlQueueStats.Completed.get -> long
+WorkerKit.Sql.Queues.SqlQueueStats.Completed.init -> void
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.PartitionKey.init -> void
+WorkerKit.Sql.Queues.SqlWorkQueue<T>
+WorkerKit.Sql.Queues.IWorkItemSerializer<T>.Serialize(T payload) -> string!
+WorkerKit.Sql.Queues.IWorkItemSerializer<T>.Deserialize(string! data) -> T
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.SqlWorkQueue(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, WorkerKit.Sql.Queues.IWorkItemSerializer<T>! serializer, WorkerKit.Sql.Queues.SqlQueueOptions! options, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.DataOptions!>? data = null, WorkerKit.Abstractions.Instances.IInstanceContext? instance = null, System.TimeProvider? time = null) -> void
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.Options.get -> WorkerKit.Sql.Queues.SqlQueueOptions!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.Name.get -> string!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.PendingCount.get -> long?
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.EnsureSchemaAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.EnqueueAsync(T payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>.SqlQueueDeadLetter(string! Id, T Payload, int Attempt, string? PartitionKey, string! Reason, System.DateTimeOffset FailedAt, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+WorkerKit.Sql.Queues.SqlQueueHealthCheck<T>.SqlQueueHealthCheck(WorkerKit.Sql.Queues.SqlWorkQueue<T>! queue) -> void
+WorkerKit.Sql.Queues.SqlQueueHealthCheck<T>.CheckHealthAsync(Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult>!
+WorkerKit.Sql.Queues.SqlQueueOptions.QueueName.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.TableName.get -> string!
+WorkerKit.Sql.Queues.SqlQueueOptions.TableName.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.SchemaName.get -> string?
+WorkerKit.Sql.Queues.SqlQueueOptions.SchemaName.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.QueueName.get -> string!
+WorkerKit.Sql.Queues.SqlQueueOptions.MigrationHistoryTableName.get -> string!
+WorkerKit.Sql.Queues.SqlQueueOptions.MigrationHistoryTableName.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.AutoMigrate.get -> bool
+WorkerKit.Sql.Queues.SqlQueueOptions.AutoMigrate.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.EnforcePartitionKeyOrdering.get -> bool
+WorkerKit.Sql.Queues.SqlQueueOptions.EnforcePartitionKeyOrdering.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.DeleteOnComplete.get -> bool
+WorkerKit.Sql.Queues.SqlQueueOptions.DeleteOnComplete.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.CompletedRetention.get -> System.TimeSpan
+WorkerKit.Sql.Queues.SqlQueueOptions.CompletedRetention.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.DeadLetterRetention.get -> System.TimeSpan
+WorkerKit.Sql.Queues.SqlQueueOptions.DeadLetterRetention.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.PendingCountCacheDuration.get -> System.TimeSpan
+WorkerKit.Sql.Queues.SqlQueueOptions.PendingCountCacheDuration.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.WorkerId.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.Provider.get -> WorkerKit.Sql.WorkerKitSqlProvider?
+WorkerKit.Sql.Queues.SqlQueueOptions.Provider.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.ConnectionString.get -> string?
+WorkerKit.Sql.Queues.SqlQueueOptions.ConnectionString.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.SqliteDatabasePath.get -> string?
+WorkerKit.Sql.Queues.SqlQueueOptions.SqliteDatabasePath.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.DegradedPendingCount.get -> long?
+WorkerKit.Sql.Queues.SqlQueueOptions.DegradedPendingCount.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.DegradedDeadLetterCount.get -> long?
+WorkerKit.Sql.Queues.SqlQueueOptions.DegradedDeadLetterCount.set -> void
+WorkerKit.Sql.Queues.SqlQueueOptions.WorkerId.get -> string?
+static WorkerKit.Sql.Queues.SqlQueuePaths.ResolveSqliteDatabasePath(string! sqliteDatabasePath, WorkerKit.Abstractions.Instances.IInstanceContext? instance) -> string!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.EnqueueBatchAsync(System.Collections.Generic.IReadOnlyList<(T Payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? Options)>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.ClaimAsync(int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>!>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.CompleteAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Sql.Queues.SqlQueueServiceCollectionExtensions.AddSqlWorkQueue<T>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Action<WorkerKit.Sql.Queues.SqlQueueOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+WorkerKit.Sql.Queues.JsonWorkItemSerializer<T>.JsonWorkItemSerializer(System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> void
+WorkerKit.Sql.Queues.JsonWorkItemSerializer<T>.Serialize(T payload) -> string!
+WorkerKit.Sql.Queues.SqlQueuePruneResult.SqlQueuePruneResult(int CompletedDeleted, int DeadLettersDeleted) -> void
+WorkerKit.Sql.Queues.SqlQueueStats.SqlQueueStats(long Pending, long Delayed, long Processing, long DeadLettered, long Completed) -> void
+WorkerKit.Sql.Queues.JsonWorkItemSerializer<T>.Deserialize(string! data) -> T
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.FailAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetPendingCountAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Sql.Queues.SqlQueueStats!>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetDeadLettersAsync(int limit = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>!>!>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.RequeueDeadLetterAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.RequeueAllDeadLettersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.PruneAsync(System.TimeSpan? completedOlderThan = null, System.TimeSpan? deadLettersOlderThan = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Sql.Queues.SqlQueuePruneResult!>!

@@ -162,12 +162,15 @@ WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ClaimAsync(int max, System.TimeSpa
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.CompleteAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.DeadLetters.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.Queues.DeadLetter<T>!>!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.Enqueue(T payload, string? partitionKey = null) -> string!
+WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.EnqueueAsync(T payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.EnqueueBatchAsync(System.Collections.Generic.IReadOnlyList<(T Payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? Options)>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.FailAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.GetPendingCountAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.InMemoryWorkQueue(System.TimeProvider! time, string! name) -> void
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.Name.get -> string!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.PendingCount.get -> long?
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
 WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions
 WorkerKit.Hosting.Logging.ILogFileLocation
 WorkerKit.Hosting.Logging.ILogFileLocation.Directory.get -> string!

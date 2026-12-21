@@ -1,28 +1,30 @@
 using WorkerKit.Abstractions.Options;
-using WorkerKit.Hosting.Queues;
+using WorkerKit.Abstractions.Queues;
 using WorkerKit.Hosting.Workers;
 
 namespace WorkerKit.Samples.Outbound.Queue;
 
 /// <summary>
-/// In-memory outbound queue. <c>Queue:outbound-queue:Enabled</c> defaults to false.
+/// Outbound queue worker. <c>Queue:outbound-queue:Enabled</c> defaults to false.
 /// </summary>
 public sealed class OutboundQueueWorker : QueueWorker<OutboundMessage>
 {
     public const string WorkerNameValue = "outbound-queue";
 
-    private readonly InMemoryWorkQueue<OutboundMessage> _queue;
+    private readonly IWorkQueueWriter<OutboundMessage> _writer;
     private readonly IOptionsMonitor<OutboundQueueOptions> _outbound;
 
     public OutboundQueueWorker(
         WorkerContext context,
-        InMemoryWorkQueue<OutboundMessage> queue,
+        IWorkQueue<OutboundMessage> queue,
+        IWorkQueueWriter<OutboundMessage> writer,
         IOptionsMonitor<QueueWorkerOptions> options,
         IOptionsMonitor<OutboundQueueOptions> outbound)
         : base(context, queue, options)
     {
+        ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(outbound);
-        _queue = queue;
+        _writer = writer;
         _outbound = outbound;
     }
 
@@ -33,7 +35,7 @@ public sealed class OutboundQueueWorker : QueueWorker<OutboundMessage>
         Logger.LogInformation("Outbound queue worker is disabled (Queue:outbound-queue:Enabled = false)");
     }
 
-    protected override Task OnStartingAsync(CancellationToken cancellationToken)
+    protected override async Task OnStartingAsync(CancellationToken cancellationToken)
     {
         var options = _outbound.CurrentValue;
         if (string.IsNullOrWhiteSpace(options.ExampleKind)
@@ -42,12 +44,15 @@ public sealed class OutboundQueueWorker : QueueWorker<OutboundMessage>
         {
             Logger.LogInformation(
                 "Outbound queue worker started. Set Queue:outbound-queue:ExampleKind, ExampleDestination, and ExampleBody to enqueue one item");
-            return Task.CompletedTask;
+            return;
         }
 
         var message = new OutboundMessage(options.ExampleKind.Trim(), options.ExampleDestination.Trim(), options.ExampleBody);
-        _queue.Enqueue(message, message.Kind + ":" + message.Destination);
+        await _writer.EnqueueAsync(
+                message,
+                new WorkItemEnqueueOptions(PartitionKey: message.Kind + ":" + message.Destination),
+                cancellationToken)
+            .ConfigureAwait(false);
         Logger.LogInformation("Enqueued outbound {Kind} to {Destination}", message.Kind, message.Destination);
-        return Task.CompletedTask;
     }
 }

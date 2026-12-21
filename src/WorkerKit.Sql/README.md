@@ -27,6 +27,14 @@ WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compat
 
 Claim SQL takes available rows whose lease is null or expired. Candidate selection aliases the queue table as `target` on every provider. `WorkLeaseSql` can add `ExtraPredicate`, `ExtraAssignments`, `OrderBy`, status-column filters, nullable `AvailableAt`, a bound `LeaseUntilParameter`, same-worker reclaim, and returning aliases. SQL Server uses `READPAST` and `UPDLOCK` and returns rows with `OUTPUT`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` and `RETURNING`. SQLite uses `UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING`. SQLite is single-writer.
 
+## SQL work queue
+
+`SqlWorkQueue<T>` in `WorkerKit.Sql.Queues` is a durable `IWorkQueue<T>`, `IWorkQueueWriter<T>`, and `IQueuePendingSource`. Register a provider, then call `AddSqlWorkQueue<T>(jsonTypeInfo, configure)`. Payloads use `JsonWorkItemSerializer<T>` and a `JsonTypeInfo<T>` so Native AOT does not need reflection. Several logical queues share `worker_kit_queue_item` through `queue_name`. Claim SQL reuses `WorkLeaseSql` and reclaims expired `processing` rows together with `pending` rows. Complete, release, fail, and renew fence on id, queue name, worker, and attempt.
+
+`SqliteDatabasePath` such as `queue.db` resolves under `{instance}/data`. A `Provider`, `ConnectionString`, or `SqliteDatabasePath` override opens connections directly and does not register a second `IDbConnectionFactory`, so `DataStoreHealthCheck` still sees one factory when `Data:Provider` is `None` or when the application database is PostgreSQL or SQL Server. SQLite is single-node local disk only. Do not put the file on shared network storage used by more than one replica.
+
+`GetStatsAsync`, `GetDeadLettersAsync`, `RequeueDeadLetterAsync`, `RequeueAllDeadLettersAsync`, and `PruneAsync` are explicit. The queue does not start a background prune timer.
+
 `WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. Parameters are `IReadOnlyList<KeyValuePair<string, object?>>`. Enum values are bound as their underlying integer. PostgreSQL and SQLite use `ON CONFLICT DO NOTHING` and re-read the id. SQL Server inserts with `OUTPUT inserted.<id column>` and re-reads the id on errors 2601 or 2627. Inside a caller transaction, SQL Server uses `WHERE NOT EXISTS` with `UPDLOCK, HOLDLOCK`. `TryInsertIfMissingAsync` returns whether a row was inserted and does not require `IdColumn`.
 
 ## Bulk copy

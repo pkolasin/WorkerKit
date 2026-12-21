@@ -12,10 +12,36 @@ namespace WorkerKit.Abstractions.Queues;
 /// Optional ordering key, for example a customer id. A queue must not hand two live items with the same key to workers at once.
 /// Null means the item may run beside any other item.
 /// </param>
+/// <param name="Headers">
+/// Optional transport, correlation, and W3C trace metadata such as <c>traceparent</c>, <c>tracestate</c>, and CloudEvents attributes.
+/// Null means the item has no headers.
+/// </param>
 /// <typeparam name="T">Type of <see cref="Payload"/>.</typeparam>
 public sealed record WorkItem<T>(
     string Id,
     T Payload,
     int Attempt,
     DateTimeOffset LeaseUntil,
-    string? PartitionKey = null);
+    string? PartitionKey = null,
+    IReadOnlyDictionary<string, string>? Headers = null)
+{
+    /// <summary>Deconstructs the original five fields. <see cref="Headers"/> is omitted.</summary>
+    /// <param name="Id">Stable id inside the queue.</param>
+    /// <param name="Payload">Connector-specific body.</param>
+    /// <param name="Attempt">1-based count of claims, including this one.</param>
+    /// <param name="LeaseUntil">Exclusive end of this claim.</param>
+    /// <param name="PartitionKey">Optional ordering key, or null.</param>
+    public void Deconstruct(
+        out string Id,
+        out T Payload,
+        out int Attempt,
+        out DateTimeOffset LeaseUntil,
+        out string? PartitionKey)
+    {
+        Id = this.Id;
+        Payload = this.Payload;
+        Attempt = this.Attempt;
+        LeaseUntil = this.LeaseUntil;
+        PartitionKey = this.PartitionKey;
+    }
+}

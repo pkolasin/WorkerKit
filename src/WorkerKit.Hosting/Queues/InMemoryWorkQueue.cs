@@ -1,5 +1,5 @@
-
 using WorkerKit.Abstractions.Queues;
+
 namespace WorkerKit.Hosting.Queues;
 
 /// <summary>
@@ -11,7 +11,7 @@ namespace WorkerKit.Hosting.Queues;
 /// <remarks>
 /// <see cref="TimeProvider.GetUtcNow"/> decides whether a lease has expired, when a released item becomes ready, and which items <see cref="PendingCount"/> counts.
 /// </remarks>
-public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
+public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueuePendingSource
 {
     private readonly TimeProvider _time;
     private readonly object _gate = new();
@@ -19,6 +19,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
     private readonly HashSet<string> _completed = new(StringComparer.Ordinal);
     private readonly HashSet<string> _quarantined = new(StringComparer.Ordinal);
     private readonly List<DeadLetter<T>> _deadLetters = [];
+    private readonly Dictionary<string, string> _activeDedup = new(StringComparer.Ordinal);
 
     /// <summary>Creates an empty queue that reads leases and delays from <paramref name="time"/>.</summary>
     /// <param name="time">Clock for lease expiry, release delays, dead-letter times, and <see cref="PendingCount"/>.</param>
@@ -68,15 +69,33 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
     /// A non-null key is not leased while another item with that key is leased.
     /// </param>
     /// <returns>The new item id, an <c>n</c>-formatted GUID.</returns>
-    public string Enqueue(T payload, string? partitionKey = null)
+    public string Enqueue(T payload, string? partitionKey = null) =>
+        EnqueueCore(payload, new WorkItemEnqueueOptions(PartitionKey: partitionKey));
+
+    /// <inheritdoc />
+    public Task<string> EnqueueAsync(
+        T payload,
+        WorkItemEnqueueOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
-        var id = Guid.NewGuid().ToString("n");
-        lock (_gate)
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(EnqueueCore(payload, options));
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> EnqueueBatchAsync(
+        IReadOnlyList<(T Payload, WorkItemEnqueueOptions? Options)> items,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ids = new string[items.Count];
+        for (var index = 0; index < items.Count; index++)
         {
-            _items.Add(new Entry(id, payload, partitionKey));
+            ids[index] = EnqueueCore(items[index].Payload, items[index].Options);
         }
 
-        return id;
+        return Task.FromResult<IReadOnlyList<string>>(ids);
     }
 
     /// <summary>
@@ -183,6 +202,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
             entry.LeaseUntil = null;
             _items.Remove(entry);
             _completed.Add(entry.Id);
+            ForgetDedup(entry);
             return Task.CompletedTask;
         }
     }
@@ -253,8 +273,43 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
             entry.LeaseUntil = null;
             _items.Remove(entry);
             _quarantined.Add(entry.Id);
+            ForgetDedup(entry);
             _deadLetters.Add(new DeadLetter<T>(entry.Id, entry.Payload, entry.Attempt, entry.PartitionKey, reason, now));
             return Task.CompletedTask;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DateTimeOffset?> RenewLeaseAsync(WorkItem<T> item, TimeSpan leaseDuration, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (leaseDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var now = _time.GetUtcNow();
+        DateTimeOffset leaseUntil;
+        try
+        {
+            leaseUntil = now + leaseDuration;
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), exception.Message);
+        }
+
+        lock (_gate)
+        {
+            var entry = Find(item.Id);
+            if (entry is null || entry.LeaseUntil != item.LeaseUntil || entry.Attempt != item.Attempt || !entry.IsLeased(now))
+            {
+                return Task.FromResult<DateTimeOffset?>(null);
+            }
+
+            entry.LeaseUntil = leaseUntil;
+            return Task.FromResult<DateTimeOffset?>(leaseUntil);
         }
     }
 
@@ -265,6 +320,55 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(PendingCount);
+    }
+
+    private string EnqueueCore(T payload, WorkItemEnqueueOptions? options)
+    {
+        var partitionKey = options?.PartitionKey;
+        var dedup = string.IsNullOrWhiteSpace(options?.DeduplicationKey) ? null : options!.DeduplicationKey.Trim();
+        var headers = CopyHeaders(options?.Headers);
+        var now = _time.GetUtcNow();
+        var delay = options?.Delay is { } wait && wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+        lock (_gate)
+        {
+            if (dedup is not null && _activeDedup.TryGetValue(dedup, out var existing))
+            {
+                return existing;
+            }
+
+            var id = Guid.NewGuid().ToString("n");
+            var entry = new Entry(id, payload, partitionKey, headers, dedup)
+            {
+                AvailableAt = delay > TimeSpan.Zero ? now + delay : DateTimeOffset.MinValue,
+            };
+            _items.Add(entry);
+            if (dedup is not null)
+            {
+                _activeDedup[dedup] = id;
+            }
+
+            return id;
+        }
+    }
+
+    private void ForgetDedup(Entry entry)
+    {
+        if (entry.DeduplicationKey is { } key
+            && _activeDedup.TryGetValue(key, out var id)
+            && id == entry.Id)
+        {
+            _activeDedup.Remove(key);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string>? CopyHeaders(IReadOnlyDictionary<string, string>? headers)
+    {
+        if (headers is null || headers.Count == 0)
+        {
+            return null;
+        }
+
+        return new Dictionary<string, string>(headers, StringComparer.Ordinal);
     }
 
     private Entry? Find(string id)
@@ -296,13 +400,22 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
     private static InvalidOperationException Unknown(string id) =>
         new($"Work item '{id}' is not in the queue.");
 
-    private sealed class Entry(string id, T payload, string? partitionKey)
+    private sealed class Entry(
+        string id,
+        T payload,
+        string? partitionKey,
+        IReadOnlyDictionary<string, string>? headers,
+        string? deduplicationKey)
     {
         public string Id { get; } = id;
 
         public T Payload { get; } = payload;
 
         public string? PartitionKey { get; } = partitionKey;
+
+        public IReadOnlyDictionary<string, string>? Headers { get; } = headers;
+
+        public string? DeduplicationKey { get; } = deduplicationKey;
 
         public int Attempt { get; set; }
 
@@ -324,6 +437,6 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IQueuePendingSource
             !IsLeased(now);
 
         public WorkItem<T> ToItem() =>
-            new(Id, Payload, Attempt, LeaseUntil ?? DateTimeOffset.MinValue, PartitionKey);
+            new(Id, Payload, Attempt, LeaseUntil ?? DateTimeOffset.MinValue, PartitionKey, Headers);
     }
 }

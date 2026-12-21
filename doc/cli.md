@@ -82,6 +82,44 @@ VAT number without the country prefix. Spaces are removed. A repeated country pr
 - Required: yes
 - Default: (none)
 
+## `ExampleHost outbound`
+
+Enqueue outbound MQTT or SMS items and inspect the queue.
+
+## `ExampleHost outbound enqueue`
+
+Enqueue one outbound MQTT or SMS item.
+
+### Options
+
+#### `--kind`
+
+mqtt or sms.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+#### `--destination`
+
+MQTT topic or SMS recipient.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+#### `--body`
+
+Payload body.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+## `ExampleHost outbound stats`
+
+Show outbound queue depth.
+
 ## `ExampleHost mcp`
 
 Model Context Protocol server for agent-visible commands.

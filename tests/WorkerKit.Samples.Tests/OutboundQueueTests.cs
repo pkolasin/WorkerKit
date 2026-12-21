@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WorkerKit.Abstractions.Queues;
+using WorkerKit.Sql.Queues;
 using WorkerKit.Hosting.Queues;
 using WorkerKit.Samples.Outbound;
 using WorkerKit.Samples.Outbound.Mqtt;
@@ -53,6 +54,35 @@ public sealed class OutboundQueueTests
 
         Assert.Equal(0, InMemoryQueue.Pending<OutboundMessage>(tester.Services));
         Assert.Empty(InMemoryQueue.DeadLetters<OutboundMessage>(tester.Services));
+    }
+
+    [Fact]
+    public async Task Sqlite_storage_enqueues_from_the_writer_and_the_worker_drains_it()
+    {
+        var mqtt = new RecordingMqtt();
+        var sms = new RecordingSms();
+        await using var tester = WorkerAppTester.Create<OutboundQueueWorker>()
+            .ConfigureApp(app => app.AddOutbound())
+            .UseSetting("Queue:outbound-queue:Enabled", "true")
+            .UseSetting("Queue:outbound-queue:Storage", "Sqlite")
+            .UseSetting("Queue:outbound-queue:SqliteDatabasePath", "outbound-queue.db")
+            .UseSetting("Queue:outbound-queue:MinIdleDelay", "00:00:00.200")
+            .UseSetting("Queue:outbound-queue:MaxIdleDelay", "00:00:00.200")
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IMqttPublisher>();
+                services.AddSingleton<IMqttPublisher>(mqtt);
+                services.RemoveAll<ISmsSender>();
+                services.AddSingleton<ISmsSender>(sms);
+            })
+            .Build();
+
+        var writer = tester.Services.GetRequiredService<IWorkQueueWriter<OutboundMessage>>();
+        await writer.EnqueueAsync(new OutboundMessage("mqtt", "sensors/temp", "12.5"));
+        await tester.RunBatchAsync<OutboundQueueWorker>();
+
+        Assert.Equal(("sensors/temp", "12.5"), mqtt.Messages[0]);
+        Assert.Empty(sms.Messages);
     }
 
     [Fact]
