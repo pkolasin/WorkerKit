@@ -374,4 +374,10 @@ public sealed class PostgreSqlDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     protected override int? GetProviderErrorCode(Exception exception) => null;
+
+    /// <inheritdoc />
+    protected override string? GetProviderErrorCodeText(Exception exception) =>
+        exception is PostgresException postgres && !string.IsNullOrEmpty(postgres.SqlState)
+            ? postgres.SqlState
+            : null;
 }
