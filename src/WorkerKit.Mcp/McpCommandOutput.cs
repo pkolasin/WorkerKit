@@ -32,7 +32,7 @@ internal sealed class McpCommandOutput : ICommandOutput
         if (exitCode == 0)
         {
             var data = _resultJson ?? (First(_text) is { } line
-                ? JsonSerializer.Serialize(line)
+                ? JsonSerializer.Serialize(line, McpJsonContext.Default.String)
                 : "null");
             return "{\"ok\":true,\"data\":" + data + "}";
         }

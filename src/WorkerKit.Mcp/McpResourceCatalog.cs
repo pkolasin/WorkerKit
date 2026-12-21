@@ -205,9 +205,9 @@ public static class McpResourceCatalog
                 _ => "health.json could not be read.",
             };
             return "{\"status\":\"Unknown\",\"reason\":"
-                + JsonSerializer.Serialize(reason)
+                + JsonSerializer.Serialize(reason, McpJsonContext.Default.String)
                 + ",\"message\":"
-                + JsonSerializer.Serialize(message)
+                + JsonSerializer.Serialize(message, McpJsonContext.Default.String)
                 + "}";
         }
 

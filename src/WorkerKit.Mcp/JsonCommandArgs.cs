@@ -124,6 +124,11 @@ internal sealed class JsonCommandArgs : ICommandArgs
         ArgumentNullException.ThrowIfNull(parameter);
         if (_values.TryGetValue(parameter, out var value))
         {
+            if (value is object?[] pending && typeof(T).IsArray)
+            {
+                return parameter.CreateBoundArray(pending);
+            }
+
             return value is null ? default : (T)value;
         }
 
@@ -251,8 +256,7 @@ internal sealed class JsonCommandArgs : ICommandArgs
             return false;
         }
 
-        var items = Array.CreateInstance(itemType, element.GetArrayLength());
-        var index = 0;
+        var convertedItems = new List<object?>(element.GetArrayLength());
         foreach (var item in element.EnumerateArray())
         {
             if (!TryConvert(itemType, item, allowed, out var converted, out error))
@@ -261,11 +265,10 @@ internal sealed class JsonCommandArgs : ICommandArgs
                 return false;
             }
 
-            items.SetValue(converted, index);
-            index++;
+            convertedItems.Add(converted);
         }
 
-        value = items;
+        value = convertedItems.ToArray();
         error = "";
         return true;
     }

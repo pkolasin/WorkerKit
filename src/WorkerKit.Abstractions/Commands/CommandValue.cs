@@ -77,6 +77,20 @@ public abstract class CommandValue<T> : CommandParameter
         return false;
     }
 
+    /// <summary>
+    /// Builds a typed array from boxed elements that have already been converted to the element type.
+    /// Hosts that bind JSON arrays use this so Native AOT does not need <see cref="Array.CreateInstance(Type, int)"/>.
+    /// </summary>
+    /// <param name="items">Boxed elements. Each item must already be the array element type.</param>
+    /// <returns>An array whose runtime type is <typeparamref name="T"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not a supported array type.</exception>
+    public virtual T CreateBoundArray(IReadOnlyList<object?> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return BoundArrays.Create<T>(items);
+    }
+
     internal void UseReader(Func<IReadOnlyList<string>, T> reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
