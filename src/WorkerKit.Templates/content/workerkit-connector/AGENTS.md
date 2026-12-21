@@ -92,7 +92,7 @@ A client launches that command, or an SSH command that runs the published execut
 
 ## Configuration and instances
 
-`Sample:Enabled` defaults to false. `Sample:ItemId` empty makes `SamplePollingWorker` log and skip HTTP. `SampleApi:BaseAddress` is `https://example.invalid/api/` until you replace it. Register a real client with `AddResilientJsonClient`. A large download uses `AddStreamingClient` and `SendStreamingAsync`, because the resilience handler buffers the body. Do not call `new HttpClient()`.
+`Sample:Enabled` defaults to false. `Sample:ItemId` empty makes `SamplePollingWorker` log and skip HTTP. `SampleApi:BaseAddress` is `https://example.invalid/api/` until you replace it. Register a real client with `AddResilientJsonClient`. A large download uses `AddStreamingClient` and `SendStreamingAsync`, because the resilience handler buffers the body. `AddStreamingClient` accepts an empty `BaseAddress` so the caller can pass an absolute URL, and `AutomaticDecompression` defaults to true. Do not call `new HttpClient()`. Register connector traces with `AddTelemetrySource`, or with `AddActivitySource` and `AddMeter` separately.
 
 `Data:Provider` `SqlServer`, `PostgreSQL`, or `Sqlite` is read when the dialect is resolved, so a test `UseSetting` still selects the provider. Call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `Custom` means this connector registers `IDbConnectionFactory`. Cast `COUNT` to `int`. SQLite is single-writer and belongs on a local disk.
 

@@ -125,6 +125,8 @@ WorkerKit.Abstractions.Options.HealthOptions.ListenUrl.set -> void
 WorkerKit.Abstractions.Options.HealthOptions.PublisherPeriodSeconds.get -> int
 WorkerKit.Abstractions.Options.HealthOptions.PublisherPeriodSeconds.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.AutomaticDecompression.get -> bool
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.AutomaticDecompression.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.BaseAddress.get -> string!
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.BaseAddress.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.HttpClientEndpointOptions() -> void

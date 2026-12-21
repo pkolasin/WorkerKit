@@ -1,7 +1,10 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using WorkerKit.Abstractions.Options;
 using WorkerKit.Hosting.Http;
 
@@ -51,6 +54,168 @@ public sealed class StreamingClientTests
         using var client = new HttpClient();
         await Assert.ThrowsAsync<ArgumentNullException>(() => client.SendStreamingAsync(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => HttpClientRegistration.SendStreamingAsync(null!, new HttpRequestMessage()));
+    }
+
+    [Fact]
+    public async Task Streaming_client_accepts_an_empty_base_address_and_an_absolute_url()
+    {
+        var prefix = StartTextServer("stream-ok", out var listener);
+        try
+        {
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Download:BaseAddress"] = "  ",
+            }).Build();
+            var services = new ServiceCollection();
+            services.AddStreamingClient<IDownloadClient, DownloadClient, DownloadOptions>(configuration.GetSection("Download"));
+            using var provider = services.BuildServiceProvider();
+            var client = provider.GetRequiredService<IDownloadClient>().Http;
+
+            Assert.Null(client.BaseAddress);
+            using var response = await client.SendStreamingAsync(new HttpRequestMessage(HttpMethod.Get, prefix + "file.bin"));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("stream-ok", await response.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            listener.Close();
+        }
+    }
+
+    [Fact]
+    public void Streaming_client_still_rejects_an_invalid_base_address()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Download:BaseAddress"] = "not-a-uri",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddStreamingClient<IDownloadClient, DownloadClient, DownloadOptions>(configuration.GetSection("Download"));
+        using var provider = services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptions<DownloadOptions>>().Value);
+        Assert.Contains("BaseAddress must be an absolute http or https URI.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Resilient_json_client_still_requires_a_base_address()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Api:BaseAddress"] = "",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddResilientJsonClient<IDownloadClient, DownloadClient, DownloadOptions>(configuration.GetSection("Api"));
+        using var provider = services.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptions<DownloadOptions>>().Value);
+        Assert.Contains("BaseAddress is required.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "plain-text")]
+    [InlineData(false, null)]
+    public async Task Streaming_client_honors_AutomaticDecompression(bool automaticDecompression, string? expectedText)
+    {
+        var prefix = StartGzipServer("plain-text", out var listener, out var compressed);
+        try
+        {
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Download:BaseAddress"] = prefix,
+                ["Download:AutomaticDecompression"] = automaticDecompression ? "true" : "false",
+            }).Build();
+            var services = new ServiceCollection();
+            services.AddStreamingClient<IDownloadClient, DownloadClient, DownloadOptions>(configuration.GetSection("Download"));
+            using var provider = services.BuildServiceProvider();
+
+            var handler = FindSocketsHandler(
+                provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(typeof(IDownloadClient).Name));
+            Assert.Equal(
+                automaticDecompression ? DecompressionMethods.All : DecompressionMethods.None,
+                handler.AutomaticDecompression);
+
+            var client = provider.GetRequiredService<IDownloadClient>().Http;
+            using var response = await client.SendStreamingAsync(new HttpRequestMessage(HttpMethod.Get, "payload"));
+            var body = await response.Content.ReadAsByteArrayAsync();
+            if (expectedText is null)
+            {
+                Assert.Equal(compressed, body);
+            }
+            else
+            {
+                Assert.Equal(expectedText, System.Text.Encoding.UTF8.GetString(body));
+            }
+        }
+        finally
+        {
+            listener.Close();
+        }
+    }
+
+    private static string StartTextServer(string body, out HttpListener listener)
+    {
+        var prefix = $"http://127.0.0.1:{FreePort()}/";
+        listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+        var started = listener;
+        _ = Task.Run(async () =>
+        {
+            var context = await started.GetContextAsync();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(body);
+            context.Response.StatusCode = 200;
+            await context.Response.OutputStream.WriteAsync(bytes);
+            context.Response.Close();
+        });
+        return prefix;
+    }
+
+    private static string StartGzipServer(string body, out HttpListener listener, out byte[] compressed)
+    {
+        using var buffer = new MemoryStream();
+        using (var gzip = new GZipStream(buffer, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            gzip.Write(System.Text.Encoding.UTF8.GetBytes(body));
+        }
+
+        compressed = buffer.ToArray();
+        var payload = compressed;
+        var prefix = $"http://127.0.0.1:{FreePort()}/";
+        listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+        var started = listener;
+        _ = Task.Run(async () =>
+        {
+            var context = await started.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.Headers["Content-Encoding"] = "gzip";
+            await context.Response.OutputStream.WriteAsync(payload);
+            context.Response.Close();
+        });
+        return prefix;
+    }
+
+    private static SocketsHttpHandler FindSocketsHandler(HttpMessageHandler handler)
+    {
+        while (handler is DelegatingHandler delegating && delegating.InnerHandler is not null)
+        {
+            handler = delegating.InnerHandler;
+        }
+
+        return Assert.IsType<SocketsHttpHandler>(handler);
+    }
+
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     private sealed class DownloadOptions : HttpClientEndpointOptions;
