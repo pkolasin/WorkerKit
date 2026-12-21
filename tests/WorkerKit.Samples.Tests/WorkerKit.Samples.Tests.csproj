@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\samples\OpenMeteo\WorkerKit.Samples.OpenMeteo.csproj" />
     <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Testing\WorkerKit.Testing.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql\WorkerKit.Sql.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

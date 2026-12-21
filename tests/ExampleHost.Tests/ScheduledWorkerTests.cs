@@ -70,6 +70,38 @@ public sealed class ScheduledWorkerTests
     }
 
     [Fact]
+    public async Task Data_cleanup_keeps_sqlite_queue_files_and_deletes_other_old_files()
+    {
+        await using var tester = CreateTester();
+        var now = new DateTimeOffset(2026, 12, 21, 3, 0, 0, TimeSpan.Zero);
+        tester.Time.SetUtcNow(now);
+        var data = tester.Services.GetRequiredService<IInstanceContext>().DataDirectory;
+        Directory.CreateDirectory(data);
+        var staleText = Path.Combine(data, "notes.txt");
+        var db = Path.Combine(data, "vies-queue.db");
+        var wal = Path.Combine(data, "vies-queue.db-wal");
+        var shm = Path.Combine(data, "OUTBOUND-QUEUE.DB-SHM");
+        await File.WriteAllTextAsync(staleText, "old");
+        await File.WriteAllTextAsync(db, "db");
+        await File.WriteAllTextAsync(wal, "wal");
+        await File.WriteAllTextAsync(shm, "shm");
+        var old = now.UtcDateTime.AddDays(-40);
+        File.SetLastWriteTimeUtc(staleText, old);
+        File.SetLastWriteTimeUtc(db, old);
+        File.SetLastWriteTimeUtc(wal, old);
+        File.SetLastWriteTimeUtc(shm, old);
+
+        var result = await tester.RunIterationAsync<DataCleanupWorker>();
+
+        Assert.Equal(WorkerIterationStatus.Succeeded, result.Status);
+        Assert.Equal(1, result.ItemCount);
+        Assert.False(File.Exists(staleText));
+        Assert.True(File.Exists(db));
+        Assert.True(File.Exists(wal));
+        Assert.True(File.Exists(shm));
+    }
+
+    [Fact]
     public async Task Check_config_accepts_the_shipped_scheduled_sections()
     {
         await using var tester = WorkerAppTester.Create<Program>()
@@ -82,6 +114,10 @@ public sealed class ScheduledWorkerTests
             .UseSetting("Scheduled:data-cleanup:TimeZone", DataCleanupWorker.DefaultTimeZoneId)
             .UseSetting("Scheduled:data-cleanup:Enabled", "true")
             .UseSetting("Scheduled:data-cleanup:RunOnStartup", "false")
+            .UseSetting("Scheduled:vies-refresh:Cron", "0 6 * * 1-5")
+            .UseSetting("Scheduled:vies-refresh:TimeZone", "UTC")
+            .UseSetting("Scheduled:vies-refresh:Enabled", "true")
+            .UseSetting("Scheduled:vies-refresh:RunOnStartup", "false")
             .Build();
 
         var capture = await tester.RunCommandAsync("check-config");
@@ -89,6 +125,7 @@ public sealed class ScheduledWorkerTests
         Assert.Equal(0, capture.ExitCode);
         Assert.Contains("Scheduled:forecast-summary:Cron", capture.StandardOutput, StringComparison.Ordinal);
         Assert.Contains("Scheduled:data-cleanup:Cron", capture.StandardOutput, StringComparison.Ordinal);
+        Assert.Contains("Scheduled:vies-refresh:Cron", capture.StandardOutput, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,6 +155,8 @@ public sealed class ScheduledWorkerTests
             .Get(DailyForecastSummaryWorker.WorkerNameValue);
         var cleanup = host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<ScheduledWorkerOptions>>()
             .Get(DataCleanupWorker.WorkerNameValue);
+        var refresh = host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<ScheduledWorkerOptions>>()
+            .Get(WorkerKit.Samples.Vies.Queue.ViesRefreshWorker.WorkerNameValue);
 
         Assert.Equal("0 7 * * *", forecast.Cron);
         Assert.Equal("Europe/Prague", forecast.TimeZone);
@@ -127,6 +166,10 @@ public sealed class ScheduledWorkerTests
         Assert.Equal("Europe/Prague", cleanup.TimeZone);
         Assert.True(cleanup.Enabled);
         Assert.False(cleanup.RunOnStartup);
+        Assert.Equal("0 6 * * 1-5", refresh.Cron);
+        Assert.Equal("UTC", refresh.TimeZone);
+        Assert.True(refresh.Enabled);
+        Assert.False(refresh.RunOnStartup);
         Assert.Empty(StartupValidation.GetFailures(host.Services));
     }
 
@@ -143,7 +186,10 @@ public sealed class ScheduledWorkerTests
             .UseSetting("Scheduled:data-cleanup:Cron", DataCleanupWorker.DefaultCron)
             .UseSetting("Scheduled:data-cleanup:TimeZone", DataCleanupWorker.DefaultTimeZoneId)
             .UseSetting("Scheduled:data-cleanup:RunOnStartup", "false")
-            .UseSetting("Scheduled:data-cleanup:RetentionDays", "30");
+            .UseSetting("Scheduled:data-cleanup:RetentionDays", "30")
+            .UseSetting("Scheduled:vies-refresh:Cron", "0 6 * * 1-5")
+            .UseSetting("Scheduled:vies-refresh:TimeZone", "UTC")
+            .UseSetting("Scheduled:vies-refresh:RunOnStartup", "false");
         if (latitude is not null)
         {
             builder.UseSetting("OpenMeteo:Latitude", latitude);
