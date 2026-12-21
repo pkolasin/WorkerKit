@@ -4,6 +4,17 @@ namespace WorkerKit.Sql.Sqlite;
 public sealed class SqliteBulkStageWriter : IWorkerKitBulkStageWriter
 {
     /// <inheritdoc />
+    public Task WriteAsync<T>(
+        IWorkerKitSqlDialect dialect,
+        DbConnection connection,
+        DbTransaction? transaction,
+        string temporaryTable,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        CancellationToken cancellationToken) =>
+        WriteAsync(dialect, connection, transaction, temporaryTable, columns, rows, options: null, cancellationToken);
+
+    /// <inheritdoc />
     public async Task WriteAsync<T>(
         IWorkerKitSqlDialect dialect,
         DbConnection connection,
@@ -11,6 +22,7 @@ public sealed class SqliteBulkStageWriter : IWorkerKitBulkStageWriter
         string temporaryTable,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialect);
@@ -33,6 +45,7 @@ public sealed class SqliteBulkStageWriter : IWorkerKitBulkStageWriter
             await using var command = connection.CreateCommand();
             command.Transaction = dialect.BindTransaction(write);
             command.CommandText = $"INSERT INTO {table} ({names}) VALUES ({parameters});";
+            command.CommandTimeout = options?.CommandTimeoutSeconds ?? 0;
             for (var index = 0; index < columns.Count; index++)
             {
                 var parameter = command.CreateParameter();

@@ -2,7 +2,7 @@
 
 SQLite provider for WorkerKit.Sql. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
 
-SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive.
+SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive. Claim SQL aliases the queue table as `target`. Insert-if-missing and bulk upserts use `ON CONFLICT`.
 
 `SqliteOptions` defaults:
 

@@ -68,6 +68,16 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     public abstract string ListPredicate(string column, string parameterName);
 
     /// <inheritdoc />
+    public abstract string ListPredicateExpression(string expression, string parameterName);
+
+    /// <inheritdoc />
+    public virtual string NotInPredicate(string column, string parameterName) =>
+        NotInPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public abstract string NotInPredicateExpression(string expression, string parameterName);
+
+    /// <inheritdoc />
     public abstract string CountExpression(string alias = "Count");
 
     /// <inheritdoc />
@@ -153,6 +163,36 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     /// <param name="clrType">CLR type of the column.</param>
     /// <returns>The provider type name.</returns>
     protected abstract string FormatTemporaryColumnType(Type clrType);
+
+    /// <summary>Maps a staging column onto a provider type, honoring <see cref="BulkColumnDefinition.SqlType"/> and <see cref="BulkColumnDefinition.Length"/>.</summary>
+    /// <param name="column">Column definition.</param>
+    /// <returns>The provider type name.</returns>
+    protected string FormatTemporaryColumn(BulkColumnDefinition column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        if (!string.IsNullOrWhiteSpace(column.SqlType))
+        {
+            var sqlType = column.SqlType.Trim();
+            if (sqlType.IndexOfAny([';', '-', '/', '*']) >= 0)
+            {
+                throw new ArgumentException("SqlType must not contain statement separators.", nameof(column));
+            }
+
+            if (column.Length is int length && sqlType.IndexOf('(') < 0)
+            {
+                if (length <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(column), "Length must be greater than zero.");
+                }
+
+                return sqlType + "(" + length + ")";
+            }
+
+            return sqlType;
+        }
+
+        return FormatTemporaryColumnType(column.ClrType);
+    }
 
     /// <summary>Casts an id expression to <see cref="long"/> and aliases it.</summary>
     /// <param name="quotedColumn">Quoted column or <c>inserted.column</c> expression.</param>

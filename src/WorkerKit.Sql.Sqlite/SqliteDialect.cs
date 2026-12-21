@@ -43,7 +43,21 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     public override string ListPredicate(string column, string parameterName) =>
-        $"{QuoteIdentifier(column)} IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+        ListPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public override string ListPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+    }
+
+    /// <inheritdoc />
+    public override string NotInPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} NOT IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+    }
 
     /// <inheritdoc />
     public override string CountExpression(string alias = "Count")
@@ -146,20 +160,27 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildClaimSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds'),
-                {names.Attempt} = {names.Attempt} + 1,
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until},
+                {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
-            WHERE {names.Id} IN (
-                SELECT candidate.{names.Id}
-                FROM {names.Table} AS candidate
-                WHERE candidate.{names.Available} <= {UtcNowExpression}
-                  AND (candidate.{names.Until} IS NULL OR candidate.{names.Until} < {UtcNowExpression})
-                ORDER BY candidate.{names.Available}, candidate.{names.Id}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
+            WHERE target.{names.Id} IN (
+                SELECT target.{names.Id}
+                FROM {names.Table} AS target
+                WHERE {names.AvailablePredicate}
+                  AND (target.{names.Until} IS NULL OR target.{names.Until} < {UtcNowExpression})
+                  {names.StatusFilter}
+                  {names.ExtraPredicate}
+                ORDER BY {names.OrderBy}
                 LIMIT {names.Max}
             )
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -167,14 +188,19 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildClaimByIdSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds'),
-                {names.Attempt} = {names.Attempt} + 1,
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until},
+                {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
-            WHERE {names.Id} = {names.IdParameter}
-              AND ({names.Until} IS NULL OR {names.Until} < {UtcNowExpression})
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND {names.ClaimByIdLeasePredicate}
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -182,13 +208,16 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     public override string BuildRenewLeaseSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(
+            names,
+            $"strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')");
         return $"""
-            UPDATE {names.Table}
-            SET {names.Until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '+' || {names.Seconds} || ' seconds')
-            WHERE {names.Id} = {names.IdParameter}
-              AND {names.WorkerColumn} = {names.Worker}
-              AND {names.Until} >= {UtcNowExpression}
-            RETURNING {ReturningWithoutSource(lease.ReturningColumns)};
+            UPDATE {names.Table} AS target
+            SET {names.Until} = {until}
+            WHERE target.{names.Id} = {names.IdParameter}
+              AND target.{names.WorkerColumn} = {names.Worker}
+              AND target.{names.Until} >= {UtcNowExpression}
+            RETURNING {names.ReturningWithoutSource};
             """;
     }
 
@@ -200,7 +229,7 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -227,6 +256,45 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
         """;
 
     /// <inheritdoc />
+    public override string BuildEnsureSchemaMigrationTableSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            CREATE TABLE IF NOT EXISTS {table} (
+                schema_name TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                checksum TEXT NOT NULL,
+                applied_at TEXT NOT NULL,
+                PRIMARY KEY (schema_name, version)
+            );
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildInsertSchemaMigrationSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            INSERT INTO {table} (schema_name, version, name, checksum, applied_at)
+            VALUES (@SchemaName, @Version, @Name, @Checksum, {UtcNowExpression});
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaMigrationTableExistsSql(string tableName)
+    {
+        var name = tableName.Contains('.', StringComparison.Ordinal)
+            ? tableName[(tableName.LastIndexOf('.') + 1)..]
+            : tableName;
+        return $"SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '{name.Replace("'", "''", StringComparison.Ordinal)}') THEN 1 ELSE 0 END;";
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaVersionTableExistsSql() =>
+        "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'worker_kit_schema_version') THEN 1 ELSE 0 END;";
+
+    /// <inheritdoc />
     protected override string FormatTemporaryColumnType(Type clrType) => SqliteTypeNames.Format(clrType);
 
     /// <inheritdoc />
@@ -248,13 +316,6 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
     /// <inheritdoc />
     protected override int? GetProviderErrorCode(Exception exception) =>
         exception is SqliteException sqlite ? sqlite.SqliteErrorCode : null;
-
-    private string ReturningWithoutSource(IReadOnlyList<string> columns) =>
-        string.Join(", ", columns.Select(column =>
-        {
-            var quoted = QuoteIdentifier(column);
-            return $"{quoted} AS {QuoteAlias(column)}";
-        }));
 
     private static async Task ExecutePragmaAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
     {

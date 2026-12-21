@@ -7,6 +7,17 @@ namespace WorkerKit.Sql.PostgreSql;
 public sealed class NpgsqlBulkStageWriter : IWorkerKitBulkStageWriter
 {
     /// <inheritdoc />
+    public Task WriteAsync<T>(
+        IWorkerKitSqlDialect dialect,
+        DbConnection connection,
+        DbTransaction? transaction,
+        string temporaryTable,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        CancellationToken cancellationToken) =>
+        WriteAsync(dialect, connection, transaction, temporaryTable, columns, rows, options: null, cancellationToken);
+
+    /// <inheritdoc />
     public async Task WriteAsync<T>(
         IWorkerKitSqlDialect dialect,
         DbConnection connection,
@@ -14,8 +25,10 @@ public sealed class NpgsqlBulkStageWriter : IWorkerKitBulkStageWriter
         string temporaryTable,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default)
     {
+        _ = options;
         ArgumentNullException.ThrowIfNull(dialect);
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentException.ThrowIfNullOrWhiteSpace(temporaryTable);

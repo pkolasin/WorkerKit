@@ -38,7 +38,21 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     public override string ListPredicate(string column, string parameterName) =>
-        $"{QuoteIdentifier(column)} IN {ParameterName(parameterName)}";
+        ListPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public override string ListPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} IN {ParameterName(parameterName)}";
+    }
+
+    /// <inheritdoc />
+    public override string NotInPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} NOT IN {ParameterName(parameterName)}";
+    }
 
     /// <inheritdoc />
     public override string CountExpression(string alias = "Count")
@@ -70,18 +84,23 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildClaimSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             ;WITH claim AS (
                 SELECT TOP ({names.Max}) target.{names.Id}
                 FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
-                WHERE target.{names.Available} <= SYSUTCDATETIME()
+                WHERE {names.AvailablePredicate}
                   AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME())
-                ORDER BY target.{names.Available}, target.{names.Id}
+                  {names.StatusFilter}
+                  {names.ExtraPredicate}
+                ORDER BY {names.OrderBy}
             )
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target
             INNER JOIN claim ON target.{names.Id} = claim.{names.Id};
@@ -92,15 +111,18 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildClaimByIdSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME()),
+            SET {names.Until} = {until},
                 {names.Attempt} = target.{names.Attempt} + 1,
                 {names.WorkerColumn} = {names.Worker}
+                {names.StatusAssignment}
+                {names.ExtraAssignments}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target WITH (READPAST, UPDLOCK, ROWLOCK)
             WHERE target.{names.Id} = {names.IdParameter}
-              AND (target.{names.Until} IS NULL OR target.{names.Until} < SYSUTCDATETIME());
+              AND {names.ClaimByIdLeasePredicate};
             """;
     }
 
@@ -108,9 +130,10 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     public override string BuildRenewLeaseSql(WorkLeaseSql lease)
     {
         var names = ReadLeaseNames(lease);
+        var until = LeaseUntilAssignment(names, $"DATEADD(second, {names.Seconds}, SYSUTCDATETIME())");
         return $"""
             UPDATE target
-            SET {names.Until} = DATEADD(second, {names.Seconds}, SYSUTCDATETIME())
+            SET {names.Until} = {until}
             OUTPUT {names.Returning}
             FROM {names.Table} AS target WITH (UPDLOCK, ROWLOCK)
             WHERE target.{names.Id} = {names.IdParameter}
@@ -120,7 +143,14 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public override string BuildInsertIfMissingSql(InsertIfMissingSql insert)
+    public override string BuildInsertIfMissingSql(InsertIfMissingSql insert) =>
+        BuildSqlServerInsertIfMissingSql(insert, holdLock: false);
+
+    /// <inheritdoc />
+    public override string BuildInsertIfMissingInTransactionSql(InsertIfMissingSql insert) =>
+        BuildSqlServerInsertIfMissingSql(insert, holdLock: true);
+
+    private string BuildSqlServerInsertIfMissingSql(InsertIfMissingSql insert, bool holdLock)
     {
         ArgumentNullException.ThrowIfNull(insert);
         foreach (var key in insert.KeyColumns)
@@ -136,11 +166,29 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
         var table = QuoteIdentifier(insert.Table);
         var columns = insert.Columns.Select(QuoteIdentifier).ToArray();
         var parameters = insert.Columns.Select(ParameterName).ToArray();
-        var output = CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        var output = string.IsNullOrWhiteSpace(insert.IdColumn)
+            ? ""
+            : "OUTPUT " + CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        if (!holdLock)
+        {
+            var outputClause = output.Length == 0 ? "" : output + Environment.NewLine;
+            return $"""
+                INSERT INTO {table} ({string.Join(", ", columns)})
+                {outputClause}VALUES ({string.Join(", ", parameters)});
+                """;
+        }
+
+        var match = string.Join(" AND ", insert.KeyColumns.Select(column =>
+            $"{QuoteIdentifier(column)} = {ParameterName(column)}"));
+        var outputLine = output.Length == 0 ? "" : output + Environment.NewLine;
         return $"""
             INSERT INTO {table} ({string.Join(", ", columns)})
-            OUTPUT {output}
-            VALUES ({string.Join(", ", parameters)});
+            {outputLine}SELECT {string.Join(", ", parameters)}
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM {table} WITH (UPDLOCK, HOLDLOCK)
+                WHERE {match}
+            );
             """;
     }
 
@@ -161,6 +209,60 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
             OUTPUT {id}
             SELECT {selectList}
             FROM {stage};
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildBulkUpsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns,
+        IReadOnlyList<string> keyColumns,
+        bool updateMatched)
+    {
+        EnsureKeys(columns, keyColumns);
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var keyList = string.Join(", ", keyColumns.Select(QuoteIdentifier));
+        var projected = string.Join(", ", columns.Select(QuoteIdentifier));
+        var match = string.Join(" AND ", keyColumns.Select(column =>
+        {
+            var quoted = QuoteIdentifier(column);
+            return $"existing.{quoted} = stage.{quoted}";
+        }));
+        var insertColumns = ColumnList(columns);
+        var insertValues = string.Join(", ", columns.Select(column => $"stage.{QuoteIdentifier(column)}"));
+        var matched = "";
+        if (updateMatched)
+        {
+            var updates = columns
+                .Where(column => !keyColumns.Contains(column, StringComparer.Ordinal))
+                .Select(column =>
+                {
+                    var quoted = QuoteIdentifier(column);
+                    return $"existing.{quoted} = stage.{quoted}";
+                })
+                .ToArray();
+            if (updates.Length > 0)
+            {
+                matched = "WHEN MATCHED THEN UPDATE SET " + string.Join(", ", updates);
+            }
+        }
+
+        return $"""
+            MERGE {destination} WITH (HOLDLOCK) AS existing
+            USING (
+                SELECT {projected}
+                FROM (
+                    SELECT {projected},
+                           ROW_NUMBER() OVER (PARTITION BY {keyList} ORDER BY {keyList}) AS wk_rn
+                    FROM {stage}
+                ) AS numbered
+                WHERE numbered.wk_rn = 1
+            ) AS stage
+            ON {match}
+            {matched}
+            WHEN NOT MATCHED THEN INSERT ({insertColumns}) VALUES ({insertValues});
             """;
     }
 
@@ -193,27 +295,97 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
             @Resource = @Resource,
             @LockMode = 'Exclusive',
             @LockOwner = 'Transaction',
-            @LockTimeout = -1;
+            @LockTimeout = @LockTimeout;
         SELECT @result;
         """;
+
+    /// <inheritdoc />
+    public override Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        CancellationToken cancellationToken) =>
+        AcquireSchemaLockAsync(connection, transaction, schemaName, lockTimeout: null, cancellationToken);
 
     /// <inheritdoc />
     public override async Task AcquireSchemaLockAsync(
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
+        TimeSpan? lockTimeout,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(transaction);
+        await AcquireSqlServerLockAsync(
+            connection,
+            transaction,
+            schemaName,
+            lockOwner: "Transaction",
+            lockTimeout,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public override Task AcquireSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken) =>
+        AcquireSqlServerLockAsync(connection, transaction: null, schemaName, "Session", lockTimeout, cancellationToken);
+
+    /// <inheritdoc />
+    public override async Task ReleaseSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
         var normalized = NormalizeSchemaName(schemaName);
         await using var command = connection.CreateCommand();
-        command.Transaction = BindTransaction(transaction);
-        command.CommandText = BuildSchemaLockSql();
+        command.CommandText = """
+            DECLARE @result int;
+            EXEC @result = sp_releaseapplock
+                @Resource = @Resource,
+                @LockOwner = 'Session';
+            SELECT @result;
+            """;
         var resource = command.CreateParameter();
         resource.ParameterName = "@Resource";
         resource.Value = "WorkerKit.Schema:" + normalized;
         command.Parameters.Add(resource);
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task AcquireSqlServerLockAsync(
+        DbConnection connection,
+        DbTransaction? transaction,
+        string schemaName,
+        string lockOwner,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var normalized = NormalizeSchemaName(schemaName);
+        await using var command = connection.CreateCommand();
+        command.Transaction = BindTransaction(transaction);
+        command.CommandText = $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock
+                @Resource = @Resource,
+                @LockMode = 'Exclusive',
+                @LockOwner = '{lockOwner}',
+                @LockTimeout = @LockTimeout;
+            SELECT @result;
+            """;
+        var resource = command.CreateParameter();
+        resource.ParameterName = "@Resource";
+        resource.Value = "WorkerKit.Schema:" + normalized;
+        command.Parameters.Add(resource);
+        var timeout = command.CreateParameter();
+        timeout.ParameterName = "@LockTimeout";
+        timeout.Value = lockTimeout is null ? -1 : (int)Math.Clamp(lockTimeout.Value.TotalMilliseconds, 0, int.MaxValue);
+        command.Parameters.Add(timeout);
         var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         if (result is int code && code < 0)
         {
@@ -246,12 +418,49 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
         """;
 
     /// <inheritdoc />
-    protected override string ReturningList(IReadOnlyList<string> columns)
+    public override string BuildEnsureSchemaMigrationTableSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            IF OBJECT_ID(N'{tableName.Replace("'", "''", StringComparison.Ordinal)}', N'U') IS NULL
+            BEGIN
+                CREATE TABLE {table} (
+                    schema_name nvarchar(200) NOT NULL,
+                    version int NOT NULL,
+                    name nvarchar(200) NOT NULL,
+                    checksum char(64) NOT NULL,
+                    applied_at datetime2 NOT NULL,
+                    CONSTRAINT {QuoteIdentifier("PK_" + tableName.Replace('.', '_'))} PRIMARY KEY (schema_name, version)
+                );
+            END
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildInsertSchemaMigrationSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            INSERT INTO {table} (schema_name, version, name, checksum, applied_at)
+            VALUES (@SchemaName, @Version, @Name, @Checksum, SYSUTCDATETIME());
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaMigrationTableExistsSql(string tableName) =>
+        $"SELECT CASE WHEN OBJECT_ID(N'{tableName.Replace("'", "''", StringComparison.Ordinal)}', N'U') IS NULL THEN 0 ELSE 1 END;";
+
+    /// <inheritdoc />
+    public override string BuildSchemaVersionTableExistsSql() =>
+        "SELECT CASE WHEN OBJECT_ID(N'dbo.worker_kit_schema_version', N'U') IS NULL THEN 0 ELSE 1 END;";
+
+    /// <inheritdoc />
+    protected override string ReturningList(IReadOnlyList<WorkLeaseReturningColumn> columns)
     {
         return string.Join(", ", columns.Select(column =>
         {
-            var quoted = QuoteIdentifier(column);
-            return $"inserted.{quoted} AS {QuoteAlias(column)}";
+            var quoted = QuoteIdentifier(column.Column);
+            return $"inserted.{quoted} AS {QuoteAlias(column.ResultName)}";
         }));
     }
 

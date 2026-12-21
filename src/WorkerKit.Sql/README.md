@@ -21,19 +21,21 @@ WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compat
 
 ## Dialect
 
-`IWorkerKitSqlDialect` quotes identifiers. PostgreSQL and SQLite aliases are quoted because an unquoted alias is folded to lower case. List predicates are `column IN @values` on SQL Server, `column = ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Boolean predicates bind a `bool` (`bit`, `boolean`, or SQLite integer). Do not embed `1`/`0` or `true`/`false`.
+`IWorkerKitSqlDialect` quotes identifiers. PostgreSQL and SQLite aliases are quoted because an unquoted alias is folded to lower case. List predicates are `column IN @values` on SQL Server, `column = ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Raw-expression and `NOT IN` forms are also available. Boolean predicates bind a `bool` (`bit`, `boolean`, or SQLite integer). Do not embed `1`/`0` or `true`/`false`.
 
-`CountExpression` casts `COUNT` to a 32-bit integer. Claim SQL takes available rows whose lease is null or expired. SQL Server uses `READPAST` and `UPDLOCK` and returns rows with `OUTPUT`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` and `RETURNING`. SQLite uses `UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING`. SQLite is single-writer.
+`CountExpression` casts `COUNT` to a 32-bit integer. `ListPredicate` quotes a column. `ListPredicateExpression` accepts a raw expression such as `RTRIM(code)`. `NotInPredicate` and `NotInPredicateExpression` are the negative forms.
 
-`WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. Parameters are `IReadOnlyList<KeyValuePair<string, object?>>`. Enum values are bound as their underlying integer. PostgreSQL and SQLite use `ON CONFLICT DO NOTHING` and re-read the id. SQL Server inserts with `OUTPUT inserted.<id column>` and re-reads the id on errors 2601 or 2627. Call the SQL Server path without a transaction.
+Claim SQL takes available rows whose lease is null or expired. Candidate selection aliases the queue table as `target` on every provider. `WorkLeaseSql` can add `ExtraPredicate`, `ExtraAssignments`, `OrderBy`, status-column filters, nullable `AvailableAt`, a bound `LeaseUntilParameter`, same-worker reclaim, and returning aliases. SQL Server uses `READPAST` and `UPDLOCK` and returns rows with `OUTPUT`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` and `RETURNING`. SQLite uses `UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING`. SQLite is single-writer.
+
+`WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. Parameters are `IReadOnlyList<KeyValuePair<string, object?>>`. Enum values are bound as their underlying integer. PostgreSQL and SQLite use `ON CONFLICT DO NOTHING` and re-read the id. SQL Server inserts with `OUTPUT inserted.<id column>` and re-reads the id on errors 2601 or 2627. Inside a caller transaction, SQL Server uses `WHERE NOT EXISTS` with `UPDLOCK, HOLDLOCK`. `TryInsertIfMissingAsync` returns whether a row was inserted and does not require `IdColumn`.
 
 ## Bulk copy
 
-`IWorkerKitBulkCopy` stages rows into a temporary table through `IWorkerKitBulkStageWriter`. SQL Server uses `SqlBulkCopy`. PostgreSQL uses binary `COPY`. SQLite uses a prepared `INSERT` loop. An empty row list does not touch the database.
+`IWorkerKitBulkCopy` stages rows into a temporary table through `IWorkerKitBulkStageWriter`. SQL Server uses `SqlBulkCopy`. PostgreSQL uses binary `COPY`. SQLite uses a prepared `INSERT` loop. An empty row list does not touch the database. Caller transactions are honored: the copy never begins a nested transaction when one is supplied. `BulkInsertCountAsync` returns the inserted row count. `BulkUpsertMode.UpdateMatched` updates matched rows. `BulkUpsertReturningKeyIdsAsync` returns key and id pairs. `BulkColumn` can set SQL type, length, nullability, and stage primary-key columns. `BulkCopyOptions` sets `KeepNulls`, `TableLock`, and command timeout.
 
 ## Schema migrations
 
-`SchemaMigrationRunner` applies `SchemaMigration` scripts whose version is greater than the stored version. It does not downgrade. SQL Server takes `sp_getapplock` and splits the script on a line whose trimmed text is `GO`. PostgreSQL takes `pg_advisory_xact_lock` and rejects `GO`. SQLite takes a `BEGIN IMMEDIATE` write transaction and rejects `GO`. The version table is `worker_kit_schema_version`.
+`SchemaMigrationRunner` applies `SchemaMigration` scripts in version order and records each applied script in `worker_kit_schema_migration` with a SHA-256 checksum of the normalized SQL. A checksum mismatch throws `SchemaMigrationChecksumException`. A legacy `worker_kit_schema_version` row is backfilled into the history table. `GetPendingMigrationsAsync` lists pending scripts without mutating the database. `SchemaMigrationOptions` sets the history table name and lock timeout. `Transactional = false` runs a script outside a transaction in runner-owned mode. The caller-transaction overload does not open, close, or commit. SQL Server takes `sp_getapplock` and splits the script on a line whose trimmed text is `GO`. PostgreSQL takes `pg_advisory_xact_lock` and rejects `GO`. SQLite takes a `BEGIN IMMEDIATE` write transaction and rejects `GO`. The version table remains `worker_kit_schema_version`.
 
 ## Tests
 

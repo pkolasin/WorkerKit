@@ -21,4 +21,16 @@ public sealed class BulkColumnDefinition
 
     /// <summary>CLR type used to choose the provider type. Nullable value types are unwrapped.</summary>
     public Type ClrType { get; }
+
+    /// <summary>Optional provider SQL type, for example <c>char(64)</c> or <c>timestamptz</c>.</summary>
+    public string? SqlType { get; init; }
+
+    /// <summary>Optional length used when <see cref="SqlType"/> is a type name without a length.</summary>
+    public int? Length { get; init; }
+
+    /// <summary>When false, the staging column is <c>NOT NULL</c>. The initializer is true.</summary>
+    public bool IsNullable { get; init; } = true;
+
+    /// <summary>When true, the column is part of the staging table primary key.</summary>
+    public bool IsStagePrimaryKey { get; init; }
 }

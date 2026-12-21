@@ -27,7 +27,7 @@ public interface IWorkerKitBulkCopy
         string temporaryTable,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates a temporary table, copies <paramref name="rows"/>, inserts them into <paramref name="destinationTable"/>, and returns the new ids.
@@ -40,15 +40,57 @@ public interface IWorkerKitBulkCopy
     /// <param name="rows">Rows to insert. An empty list returns an empty list and does not touch the database.</param>
     /// <param name="cancellationToken">Token that cancels the insert.</param>
     /// <returns>The generated ids, cast to <see cref="long"/>.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <exception cref="ArgumentException">A name is empty.</exception>
-    /// <exception cref="InvalidOperationException">The connection is closed.</exception>
     Task<IReadOnlyList<long>> BulkInsertAsync<T>(
         DbConnection connection,
         string destinationTable,
         string idColumn,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Inserts <paramref name="rows"/> and returns the new ids. When <paramref name="transaction"/> is set, the insert enlists in that transaction and does not begin another.
+    /// </summary>
+    /// <typeparam name="T">Row type.</typeparam>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="destinationTable">Permanent table whose id is generated.</param>
+    /// <param name="idColumn">Generated id column.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="rows">Rows to insert.</param>
+    /// <param name="transaction">Caller transaction, or null.</param>
+    /// <param name="options">Stage-write options, or null for defaults.</param>
+    /// <param name="cancellationToken">Token that cancels the insert.</param>
+    /// <returns>The generated ids, cast to <see cref="long"/>.</returns>
+    Task<IReadOnlyList<long>> BulkInsertAsync<T>(
+        DbConnection connection,
+        string destinationTable,
+        string idColumn,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        DbTransaction? transaction,
+        BulkCopyOptions? options,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Inserts <paramref name="rows"/> and returns the number of inserted rows.
+    /// When <paramref name="transaction"/> is set, the insert enlists in that transaction.
+    /// </summary>
+    /// <typeparam name="T">Row type.</typeparam>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="rows">Rows to insert.</param>
+    /// <param name="transaction">Caller transaction, or null.</param>
+    /// <param name="options">Stage-write options, or null for defaults.</param>
+    /// <param name="cancellationToken">Token that cancels the insert.</param>
+    /// <returns>The inserted row count.</returns>
+    Task<int> BulkInsertCountAsync<T>(
+        DbConnection connection,
+        string destinationTable,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        DbTransaction? transaction,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -63,20 +105,42 @@ public interface IWorkerKitBulkCopy
     /// <param name="rows">Rows to upsert. An empty list does not touch the database.</param>
     /// <param name="cancellationToken">Token that cancels the upsert.</param>
     /// <returns>A task that completes when the missing rows are inserted or the conflict has been absorbed.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <exception cref="ArgumentException">A name is empty or a key column is not staged.</exception>
-    /// <exception cref="InvalidOperationException">The connection is closed.</exception>
     Task BulkUpsertAsync<T>(
         DbConnection connection,
         string destinationTable,
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Upserts <paramref name="rows"/>. When <paramref name="transaction"/> is set, the upsert enlists in that transaction and does not begin another.
+    /// PostgreSQL and SQLite use <c>ON CONFLICT</c>. SQL Server uses <c>SAVE TRANSACTION</c> around retryable steps.
+    /// </summary>
+    /// <typeparam name="T">Row type.</typeparam>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="keyColumns">Unique key.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="rows">Rows to upsert.</param>
+    /// <param name="mode">Insert missing keys, or also update matched rows.</param>
+    /// <param name="transaction">Caller transaction, or null.</param>
+    /// <param name="options">Stage-write options, or null for defaults.</param>
+    /// <param name="cancellationToken">Token that cancels the upsert.</param>
+    /// <returns>A task that completes when the upsert finishes.</returns>
+    Task BulkUpsertAsync<T>(
+        DbConnection connection,
+        string destinationTable,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        BulkUpsertMode mode,
+        DbTransaction? transaction,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Does what <see cref="BulkUpsertAsync{T}"/> does, then re-selects the ids of the staged keys.
-    /// The re-select also runs when the insert hits a unique violation or a deadlock.
+    /// Does what <see cref="BulkUpsertAsync{T}(DbConnection, string, IReadOnlyList{string}, IReadOnlyList{BulkColumn{T}}, IReadOnlyList{T}, CancellationToken)"/> does, then re-selects the ids of the staged keys.
     /// </summary>
     /// <typeparam name="T">Row type.</typeparam>
     /// <param name="connection">Open provider connection.</param>
@@ -87,9 +151,6 @@ public interface IWorkerKitBulkCopy
     /// <param name="rows">Rows to upsert.</param>
     /// <param name="cancellationToken">Token that cancels the upsert.</param>
     /// <returns>The ids of the staged keys, ordered by the key.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <exception cref="ArgumentException">A name is empty or a key column is not staged.</exception>
-    /// <exception cref="InvalidOperationException">The connection is closed, or a staged key is still missing after the re-select.</exception>
     Task<IReadOnlyList<long>> BulkUpsertReturningIdsAsync<T>(
         DbConnection connection,
         string destinationTable,
@@ -97,5 +158,60 @@ public interface IWorkerKitBulkCopy
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Upserts <paramref name="rows"/> and returns the ids of the staged keys.
+    /// When <paramref name="transaction"/> is set, the upsert enlists in that transaction.
+    /// </summary>
+    /// <typeparam name="T">Row type.</typeparam>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="idColumn">Id column.</param>
+    /// <param name="keyColumns">Unique key.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="rows">Rows to upsert.</param>
+    /// <param name="mode">Insert missing keys, or also update matched rows.</param>
+    /// <param name="transaction">Caller transaction, or null.</param>
+    /// <param name="options">Stage-write options, or null for defaults.</param>
+    /// <param name="cancellationToken">Token that cancels the upsert.</param>
+    /// <returns>The ids of the staged keys, ordered by the key.</returns>
+    Task<IReadOnlyList<long>> BulkUpsertReturningIdsAsync<T>(
+        DbConnection connection,
+        string destinationTable,
+        string idColumn,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        BulkUpsertMode mode,
+        DbTransaction? transaction,
+        BulkCopyOptions? options,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Upserts <paramref name="rows"/> and returns each staged key with its destination id.
+    /// </summary>
+    /// <typeparam name="T">Row type.</typeparam>
+    /// <param name="connection">Open provider connection.</param>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="idColumn">Id column.</param>
+    /// <param name="keyColumns">Unique key.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="rows">Rows to upsert.</param>
+    /// <param name="mode">Insert missing keys, or also update matched rows.</param>
+    /// <param name="transaction">Caller transaction, or null.</param>
+    /// <param name="options">Stage-write options, or null for defaults.</param>
+    /// <param name="cancellationToken">Token that cancels the upsert.</param>
+    /// <returns>Key values and ids, ordered by the key.</returns>
+    Task<IReadOnlyList<BulkUpsertKeyId<IReadOnlyList<object?>>>> BulkUpsertReturningKeyIdsAsync<T>(
+        DbConnection connection,
+        string destinationTable,
+        string idColumn,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        BulkUpsertMode mode,
+        DbTransaction? transaction,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default);
 }

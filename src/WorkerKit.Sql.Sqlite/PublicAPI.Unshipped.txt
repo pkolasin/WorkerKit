@@ -1,7 +1,32 @@
 #nullable enable
+override WorkerKit.Sql.Sqlite.SqliteDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BeginWriteTransactionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Data.Common.DbTransaction!>!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BindTransaction(System.Data.Common.DbTransaction? transaction) -> System.Data.Common.DbTransaction?
+override WorkerKit.Sql.Sqlite.SqliteDialect.BooleanTypeName.get -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildEnsureSchemaMigrationTableSql(string! tableName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildInsertSchemaMigrationSql(string! tableName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildSchemaLockSql() -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildSchemaMigrationTableExistsSql(string! tableName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildSchemaVersionTableExistsSql() -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.BuildUpsertSchemaVersionSql() -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.CountExpression(string! alias = "Count") -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
+override WorkerKit.Sql.Sqlite.SqliteDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.PrepareConnectionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.Sqlite.SqliteDialect.RequiresDuplicateKeyRetry.get -> bool
+override WorkerKit.Sql.Sqlite.SqliteDialect.UtcNowExpression.get -> string!
+static WorkerKit.Sql.Sqlite.SqliteDialect.ClassifySqliteError(int code) -> WorkerKit.Sql.WorkerKitSqlErrorKind
+static WorkerKit.Sql.Sqlite.SqliteServiceCollectionExtensions.AddWorkerKitSqlite(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<WorkerKit.Sql.Sqlite.SqliteOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 WorkerKit.Sql.Sqlite.SqliteBulkStageWriter
 WorkerKit.Sql.Sqlite.SqliteBulkStageWriter.SqliteBulkStageWriter() -> void
-WorkerKit.Sql.Sqlite.SqliteBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, string! temporaryTable, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumn<T>!>! columns, System.Collections.Generic.IReadOnlyList<T>! rows, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Sqlite.SqliteBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, string! temporaryTable, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumn<T>!>! columns, System.Collections.Generic.IReadOnlyList<T>! rows, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Sqlite.SqliteBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, string! temporaryTable, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumn<T>!>! columns, System.Collections.Generic.IReadOnlyList<T>! rows, WorkerKit.Sql.BulkCopyOptions? options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.Sqlite.SqliteDialect
 WorkerKit.Sql.Sqlite.SqliteDialect.SqliteDialect() -> void
 WorkerKit.Sql.Sqlite.SqliteDialect.SqliteDialect(WorkerKit.Sql.Sqlite.SqliteOptions? options) -> void
@@ -18,21 +43,3 @@ WorkerKit.Sql.Sqlite.SqliteOptions.SqliteOptions() -> void
 WorkerKit.Sql.Sqlite.SqliteOptions.SynchronousMode.get -> string!
 WorkerKit.Sql.Sqlite.SqliteOptions.SynchronousMode.set -> void
 WorkerKit.Sql.Sqlite.SqliteServiceCollectionExtensions
-override WorkerKit.Sql.Sqlite.SqliteDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BeginWriteTransactionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Data.Common.DbTransaction!>!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BindTransaction(System.Data.Common.DbTransaction? transaction) -> System.Data.Common.DbTransaction?
-override WorkerKit.Sql.Sqlite.SqliteDialect.BooleanTypeName.get -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildEnsureSchemaVersionTableSql() -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildSchemaLockSql() -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.BuildUpsertSchemaVersionSql() -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.CountExpression(string! alias = "Count") -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
-override WorkerKit.Sql.Sqlite.SqliteDialect.ListPredicate(string! column, string! parameterName) -> string!
-override WorkerKit.Sql.Sqlite.SqliteDialect.PrepareConnectionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-override WorkerKit.Sql.Sqlite.SqliteDialect.RequiresDuplicateKeyRetry.get -> bool
-override WorkerKit.Sql.Sqlite.SqliteDialect.UtcNowExpression.get -> string!
-static WorkerKit.Sql.Sqlite.SqliteDialect.ClassifySqliteError(int code) -> WorkerKit.Sql.WorkerKitSqlErrorKind
-static WorkerKit.Sql.Sqlite.SqliteServiceCollectionExtensions.AddWorkerKitSqlite(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<WorkerKit.Sql.Sqlite.SqliteOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

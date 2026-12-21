@@ -43,6 +43,11 @@ public sealed class DialectSqlTests
         Assert.DoesNotContain("false", sqlServer.BooleanPredicate("Active", "Active"), StringComparison.OrdinalIgnoreCase);
         Assert.Equal("[Code] IN @Codes", sqlServer.ListPredicate("Code", "Codes"));
         Assert.Equal("\"Code\" = ANY(@Codes)", postgres.ListPredicate("Code", "@Codes"));
+        Assert.Equal("RTRIM([Code]) IN @Codes", sqlServer.ListPredicateExpression("RTRIM([Code])", "Codes"));
+        Assert.Equal("RTRIM(\"Code\") = ANY(@Codes)", postgres.ListPredicateExpression("RTRIM(\"Code\")", "Codes"));
+        Assert.Equal("[Code] NOT IN @Codes", sqlServer.NotInPredicate("Code", "Codes"));
+        Assert.Equal("NOT (\"Code\" = ANY(@Codes))", postgres.NotInPredicate("Code", "Codes"));
+        Assert.Equal("RTRIM([Code]) NOT IN @Codes", sqlServer.NotInPredicateExpression("RTRIM([Code])", "Codes"));
         Assert.Equal("CAST(COUNT_BIG(*) AS int) AS [Count]", sqlServer.CountExpression());
         Assert.Equal("COUNT(*)::int AS \"Count\"", postgres.CountExpression("Count"));
         Assert.True(sqlServer.RequiresDuplicateKeyRetry);
@@ -54,6 +59,8 @@ public sealed class DialectSqlTests
         Assert.Equal("integer", sqlite.BooleanTypeName);
         Assert.Equal("\"Active\" = @Active", sqlite.BooleanPredicate("Active", "Active"));
         Assert.Equal("\"Code\" IN (SELECT value FROM json_each(@Codes))", sqlite.ListPredicate("Code", "Codes"));
+        Assert.Equal("RTRIM(\"Code\") IN (SELECT value FROM json_each(@Codes))", sqlite.ListPredicateExpression("RTRIM(\"Code\")", "Codes"));
+        Assert.Equal("\"Code\" NOT IN (SELECT value FROM json_each(@Codes))", sqlite.NotInPredicate("Code", "Codes"));
         Assert.Equal("CAST(COUNT(*) AS integer) AS \"Count\"", sqlite.CountExpression());
         Assert.False(sqlite.RequiresDuplicateKeyRetry);
         Assert.Contains("strftime", sqlite.UtcNowExpression, StringComparison.Ordinal);
@@ -103,9 +110,50 @@ public sealed class DialectSqlTests
         var sqliteClaim = sqlite.BuildClaimSql(lease);
         Assert.Contains("LIMIT @Max", sqliteClaim, StringComparison.Ordinal);
         Assert.Contains("RETURNING", sqliteClaim, StringComparison.Ordinal);
-        Assert.Contains("\"Attempt\" = \"Attempt\" + 1", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("target.\"Attempt\" + 1", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("AS target", sqliteClaim, StringComparison.Ordinal);
         Assert.DoesNotContain("SKIP LOCKED", sqliteClaim, StringComparison.Ordinal);
         Assert.DoesNotContain("READPAST", sqliteClaim, StringComparison.Ordinal);
+        Assert.Contains("AS target", postgresClaim, StringComparison.Ordinal);
+        Assert.DoesNotContain("candidate.", postgresClaim, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Dialects))]
+    public void Extended_lease_hooks_render_on_every_dialect(IWorkerKitSqlDialect dialect)
+    {
+        var quote = dialect.Provider == WorkerKitSqlProvider.SqlServer ? "[" : "\"";
+        var close = dialect.Provider == WorkerKitSqlProvider.SqlServer ? "]" : "\"";
+        var lease = new WorkLeaseSql("WorkItem")
+        {
+            ExtraPredicate = $"target.{quote}QueueName{close} = @QueueName",
+            ExtraAssignments = [$"{quote}Error{close} = NULL"],
+            OrderBy = $"target.{quote}Priority{close}, target.{quote}AvailableAt{close}, target.{quote}Id{close}",
+            StatusColumn = "Status",
+            ReadyStatusValue = "Ready",
+            ProcessingStatusValue = "Processing",
+            AvailableAtNullable = true,
+            LeaseUntilParameter = "LeaseUntil",
+            AllowSameWorkerReclaim = true,
+            Returning = [new WorkLeaseReturningColumn("Id", "WorkId"), new WorkLeaseReturningColumn("Attempt")],
+        };
+
+        var claim = dialect.BuildClaimSql(lease);
+        Assert.Contains("target", claim, StringComparison.Ordinal);
+        Assert.Contains("@QueueName", claim, StringComparison.Ordinal);
+        Assert.Contains("Error", claim, StringComparison.Ordinal);
+        Assert.Contains("Priority", claim, StringComparison.Ordinal);
+        Assert.Contains("Ready", claim, StringComparison.Ordinal);
+        Assert.Contains("Processing", claim, StringComparison.Ordinal);
+        Assert.Contains("IS NULL OR", claim, StringComparison.Ordinal);
+        Assert.Contains("@LeaseUntil", claim, StringComparison.Ordinal);
+        Assert.Contains("WorkId", claim, StringComparison.Ordinal);
+        Assert.DoesNotContain("@LeaseSeconds", claim, StringComparison.Ordinal);
+
+        var reclaim = dialect.BuildClaimByIdSql(lease);
+        Assert.Contains("@Worker", reclaim, StringComparison.Ordinal);
+        Assert.Contains("Processing", reclaim, StringComparison.Ordinal);
+        Assert.Contains("@LeaseUntil", reclaim, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -125,6 +173,13 @@ public sealed class DialectSqlTests
         Assert.Contains("\"Code\" = @Code", new PostgreSqlDialect().BuildSelectIdByKeySql(insert), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => new SqlServerDialect().BuildInsertIfMissingSql(
             new InsertIfMissingSql("Register", ["Code"], ["Missing"])));
+
+        var noId = new InsertIfMissingSql("Register", ["Code"], ["Code"], idColumn: null);
+        Assert.DoesNotContain("OUTPUT", new SqlServerDialect().BuildInsertIfMissingSql(noId), StringComparison.Ordinal);
+        Assert.DoesNotContain("RETURNING", new PostgreSqlDialect().BuildInsertIfMissingSql(noId), StringComparison.Ordinal);
+        var hold = new SqlServerDialect().BuildInsertIfMissingInTransactionSql(new InsertIfMissingSql("Register", ["Code"], ["Code"]));
+        Assert.Contains("WHERE NOT EXISTS", hold, StringComparison.Ordinal);
+        Assert.Contains("UPDLOCK, HOLDLOCK", hold, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -202,6 +257,15 @@ public sealed class DialectSqlTests
         Assert.Contains("TEXT", sqliteCreate, StringComparison.Ordinal);
         Assert.Contains("INTEGER", sqliteCreate, StringComparison.Ordinal);
         Assert.Contains("ON CONFLICT (schema_name)", sqlite.BuildUpsertSchemaVersionSql(), StringComparison.Ordinal);
+
+        var typed = new BulkColumnDefinition("Hash", typeof(string)) { SqlType = "char", Length = 64, IsNullable = false, IsStagePrimaryKey = true };
+        Assert.Contains("char(64) NOT NULL", sqlServer.BuildCreateTemporaryTableSql(sqlTemp, [typed]), StringComparison.Ordinal);
+        Assert.Contains("PRIMARY KEY", sqlServer.BuildCreateTemporaryTableSql(sqlTemp, [typed]), StringComparison.Ordinal);
+        Assert.Contains("ON CONFLICT", postgres.BuildBulkUpsertSql("Register", pgTemp, ["Code", "Active"], ["Code"], updateMatched: true), StringComparison.Ordinal);
+        Assert.Contains("DO UPDATE SET", postgres.BuildBulkUpsertSql("Register", pgTemp, ["Code", "Active"], ["Code"], updateMatched: true), StringComparison.Ordinal);
+        Assert.Contains("MERGE", sqlServer.BuildBulkUpsertSql("Register", sqlTemp, ["Code", "Active"], ["Code"], updateMatched: true), StringComparison.Ordinal);
+        Assert.Contains("WHEN MATCHED THEN UPDATE", sqlServer.BuildBulkUpsertSql("Register", sqlTemp, ["Code", "Active"], ["Code"], updateMatched: true), StringComparison.Ordinal);
+        Assert.Contains("worker_kit_schema_migration", postgres.BuildEnsureSchemaMigrationTableSql("worker_kit_schema_migration"), StringComparison.Ordinal);
     }
 
     [Fact]

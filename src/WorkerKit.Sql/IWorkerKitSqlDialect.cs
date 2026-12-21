@@ -66,6 +66,41 @@ public interface IWorkerKitSqlDialect
     string ListPredicate(string column, string parameterName);
 
     /// <summary>
+    /// Membership predicate for a bound list against a raw SQL expression.
+    /// The expression is not quoted, so callers can pass fragments such as <c>RTRIM(code)</c>.
+    /// </summary>
+    /// <param name="expression">SQL expression. It is not quoted.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expression"/> is empty or white space, or <paramref name="parameterName"/> is not a simple name.</exception>
+    string ListPredicateExpression(string expression, string parameterName);
+
+    /// <summary>
+    /// Negative membership predicate for a bound list.
+    /// SQL Server returns <c>column NOT IN @parameter</c>.
+    /// PostgreSQL returns <c>NOT (column = ANY(@parameter))</c>.
+    /// SQLite returns <c>column NOT IN (SELECT value FROM json_each(@parameter))</c>.
+    /// </summary>
+    /// <param name="column">Column name.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="column"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException">A name is empty or is not a simple name.</exception>
+    string NotInPredicate(string column, string parameterName);
+
+    /// <summary>
+    /// Negative membership predicate for a bound list against a raw SQL expression.
+    /// The expression is not quoted.
+    /// </summary>
+    /// <param name="expression">SQL expression. It is not quoted.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expression"/> is empty or white space, or <paramref name="parameterName"/> is not a simple name.</exception>
+    string NotInPredicateExpression(string expression, string parameterName);
+
+    /// <summary>
     /// <c>COUNT</c> cast to a 32-bit integer and aliased.
     /// SQL Server <c>COUNT_BIG</c> and PostgreSQL <c>count</c> both return a 64-bit integer unless they are cast.
     /// </summary>
@@ -153,6 +188,17 @@ public interface IWorkerKitSqlDialect
     /// <exception cref="ArgumentException">A key column is not one of the inserted columns, or a name is empty.</exception>
     string BuildInsertIfMissingSql(InsertIfMissingSql insert);
 
+    /// <summary>
+    /// Insert-if-missing statement for a caller transaction.
+    /// SQL Server uses <c>WHERE NOT EXISTS</c> with <c>UPDLOCK, HOLDLOCK</c> so a duplicate key does not abort the transaction.
+    /// PostgreSQL and SQLite return the same statement as <see cref="BuildInsertIfMissingSql"/>.
+    /// </summary>
+    /// <param name="insert">Table, columns, and key.</param>
+    /// <returns>The insert statement.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="insert"/> is null.</exception>
+    /// <exception cref="ArgumentException">A key column is not one of the inserted columns, or a name is empty.</exception>
+    string BuildInsertIfMissingInTransactionSql(InsertIfMissingSql insert);
+
     /// <summary>Selects the surrogate id of the row whose key matches the bound parameters.</summary>
     /// <param name="insert">Table and key. <see cref="InsertIfMissingSql.Columns"/> is not used.</param>
     /// <returns>The select statement. The id is cast to <see cref="long"/>.</returns>
@@ -175,7 +221,7 @@ public interface IWorkerKitSqlDialect
     /// Command text that takes the schema lock.
     /// SQL Server calls <c>sp_getapplock</c>. PostgreSQL calls <c>pg_advisory_xact_lock</c>.
     /// SQLite relies on <c>BEGIN IMMEDIATE</c> from <see cref="BeginWriteTransactionAsync"/>.
-    /// <see cref="AcquireSchemaLockAsync"/> binds the parameters and runs it.
+    /// <see cref="AcquireSchemaLockAsync(DbConnection, DbTransaction, string, CancellationToken)"/> binds the parameters and runs it.
     /// </summary>
     /// <returns>The lock statement.</returns>
     string BuildSchemaLockSql();
@@ -198,7 +244,49 @@ public interface IWorkerKitSqlDialect
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the exclusive schema lock on <paramref name="transaction"/> and waits up to <paramref name="lockTimeout"/>.
+    /// Null waits until the lock is granted.
+    /// </summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="transaction">Transaction that owns the lock.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="lockTimeout">Maximum wait, or null for an infinite wait.</param>
+    /// <param name="cancellationToken">Token that cancels the lock command.</param>
+    /// <returns>A task that completes when the lock is held.</returns>
+    Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        TimeSpan? lockTimeout,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes a session-scoped schema lock that survives transaction boundaries.
+    /// Used when a migration runs outside a transaction.
+    /// </summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="lockTimeout">Maximum wait, or null for an infinite wait.</param>
+    /// <param name="cancellationToken">Token that cancels the lock command.</param>
+    /// <returns>A task that completes when the lock is held.</returns>
+    Task AcquireSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken);
+
+    /// <summary>Releases a session-scoped schema lock taken by <see cref="AcquireSchemaSessionLockAsync"/>.</summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="cancellationToken">Token that cancels the unlock command.</param>
+    /// <returns>A task that completes when the lock is released.</returns>
+    Task ReleaseSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        CancellationToken cancellationToken);
 
     /// <summary>Creates an unopened connection for <see cref="Provider"/>.</summary>
     /// <param name="connectionString">Provider connection string.</param>
@@ -275,6 +363,16 @@ public interface IWorkerKitSqlDialect
         string idColumn,
         IReadOnlyList<string> columns);
 
+    /// <summary>Inserts every staged row into <paramref name="destinationTable"/> without returning ids.</summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table that already holds the rows.</param>
+    /// <param name="columns">Data columns, in insert order.</param>
+    /// <returns>The insert statement.</returns>
+    string BuildBulkInsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns);
+
     /// <summary>
     /// Inserts staged rows whose key is not already in <paramref name="destinationTable"/>, ordered by <paramref name="keyColumns"/>.
     /// The statement runs inside a short transaction. A unique violation or deadlock is the signal to re-select.
@@ -293,6 +391,23 @@ public interface IWorkerKitSqlDialect
         IReadOnlyList<string> keyColumns);
 
     /// <summary>
+    /// Inserts missing staged keys and, when <paramref name="updateMatched"/> is true, updates matched rows.
+    /// PostgreSQL and SQLite use <c>ON CONFLICT</c>. SQL Server uses <c>MERGE</c>.
+    /// </summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="keyColumns">Unique key.</param>
+    /// <param name="updateMatched">When true, matched rows are updated from the stage table.</param>
+    /// <returns>The upsert statement.</returns>
+    string BuildBulkUpsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns,
+        IReadOnlyList<string> keyColumns,
+        bool updateMatched);
+
+    /// <summary>
     /// Selects the ids of destination rows whose key is present in the stage table.
     /// The id is cast to <see cref="long"/> and the rows are ordered by the key.
     /// </summary>
@@ -304,6 +419,18 @@ public interface IWorkerKitSqlDialect
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
     /// <exception cref="ArgumentException">The key list is empty or a name is empty.</exception>
     string BuildReselectIdsSql(
+        string destinationTable,
+        string stageTable,
+        string idColumn,
+        IReadOnlyList<string> keyColumns);
+
+    /// <summary>Selects the key columns and the id of destination rows whose key is present in the stage table.</summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table.</param>
+    /// <param name="idColumn">Id column.</param>
+    /// <param name="keyColumns">Join key.</param>
+    /// <returns>The select statement. Key columns keep their names. The id is aliased as <c>Id</c>.</returns>
+    string BuildReselectKeyIdsSql(
         string destinationTable,
         string stageTable,
         string idColumn,
@@ -337,4 +464,28 @@ public interface IWorkerKitSqlDialect
     /// <summary>Inserts or updates the applied version for <c>@SchemaName</c> and <c>@Version</c>.</summary>
     /// <returns>The upsert statement.</returns>
     string BuildUpsertSchemaVersionSql();
+
+    /// <summary>Creates the per-migration history table when it is missing.</summary>
+    /// <param name="tableName">History table name. A schema prefix is <c>schema.table</c>.</param>
+    /// <returns>The create statement.</returns>
+    string BuildEnsureSchemaMigrationTableSql(string tableName);
+
+    /// <summary>Reads applied migrations for <c>@SchemaName</c> ordered by version.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The select statement.</returns>
+    string BuildGetSchemaMigrationsSql(string tableName);
+
+    /// <summary>Inserts one applied migration row.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The insert statement.</returns>
+    string BuildInsertSchemaMigrationSql(string tableName);
+
+    /// <summary>Returns 1 when the history table exists, otherwise 0. The statement does not create the table.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The select statement.</returns>
+    string BuildSchemaMigrationTableExistsSql(string tableName);
+
+    /// <summary>Returns 1 when <c>worker_kit_schema_version</c> exists, otherwise 0. The statement does not create the table.</summary>
+    /// <returns>The select statement.</returns>
+    string BuildSchemaVersionTableExistsSql();
 }
