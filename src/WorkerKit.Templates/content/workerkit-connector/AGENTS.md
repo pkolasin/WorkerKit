@@ -50,7 +50,7 @@ Subclass `ScheduledWorker` and set `WorkerName` and `Schedule`. Parse the cron w
 
 `QueueWorker<T>` claims batches from `IWorkQueue<T>`. Complete runs only after the handler has stored its result. Release puts the item back on a transient error or on shutdown. Fail quarantines it. A lease that expires is claimed again, so delivery is at-least-once and the handler must be idempotent. Items that share a `PartitionKey` are not leased together. Order is not guaranteed.
 
-When `Queue/SampleQueue.cs` is present, copy `SampleQueueWorker`. It is registered with `AddInMemoryQueueWorker` under the name `sample-queue`. `Queue:sample-queue:Enabled` defaults to false. `InMemoryWorkQueue<T>` is not durable.
+When `Queue/SampleQueue.cs` is present, copy `SampleQueueWorker`. It is registered with `AddInMemoryQueueWorker` under the name `sample-queue`. `Queue:sample-queue:Enabled` defaults to false. `InMemoryWorkQueue<T>` is not durable. The worker constructor takes `IWorkQueue<T>` and `IWorkQueueWriter<T>`.
 
 `IWorkQueueWriter<T>` is the producer seam. `InMemoryWorkQueue<T>` implements it. `WorkerKit.Sql` registers `SqlWorkQueue<T>` with `AddSqlWorkQueue`. SQLite queue files belong on local disk for one node.
 
@@ -61,7 +61,7 @@ services.AddSingleton<IWorkQueue<MyPayload>, MyQueue>();
 services.AddQueueWorker<MyQueueWorker, MyPayload, MyHandler>(configuration, "my-queue");
 ```
 
-The worker constructor takes `WorkerContext`, the queue, and `IOptionsMonitor<QueueWorkerOptions>`. Options bind from `Queue:{name}`. Throw `PermanentWorkItemException` for a poison message. Anything else is a retry.
+The worker constructor takes `WorkerContext`, `IWorkQueue<T>`, and `IOptionsMonitor<QueueWorkerOptions>`. Producers take `IWorkQueueWriter<T>`. Options bind from `Queue:{name}`. Throw `PermanentWorkItemException` for a poison message. Anything else is a retry.
 
 ## Add a CLI command
 

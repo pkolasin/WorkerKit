@@ -1,5 +1,4 @@
 using WorkerKit.Abstractions.Queues;
-using WorkerKit.Hosting.Queues;
 
 namespace Contoso.Billing;
 
@@ -22,10 +21,12 @@ public sealed class SampleQueueWorker : QueueWorker<SampleQueuePayload>
 
     public SampleQueueWorker(
         WorkerContext context,
-        InMemoryWorkQueue<SampleQueuePayload> queue,
+        IWorkQueue<SampleQueuePayload> queue,
+        IWorkQueueWriter<SampleQueuePayload> writer,
         IOptionsMonitor<QueueWorkerOptions> options)
         : base(context, queue, options)
     {
+        ArgumentNullException.ThrowIfNull(writer);
     }
 
     protected override string WorkerName => WorkerNameValue;
