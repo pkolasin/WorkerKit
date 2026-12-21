@@ -4,7 +4,7 @@ PostgreSQL provider for WorkerKit.Sql. Call `AddWorkerKitPostgreSql` from the co
 
 `PostgreSqlOptions.Timezone` defaults to `UTC` and is applied when the connection string does not already set `Timezone`.
 
-Claims use `FOR UPDATE SKIP LOCKED`. Schema migrations take `pg_advisory_xact_lock`. Bulk staging uses binary `COPY`.
+Claims use `FOR UPDATE SKIP LOCKED` and alias the candidate table as `target`. Schema migrations take `pg_advisory_xact_lock`, or poll `pg_try_advisory_xact_lock` when `SchemaMigrationOptions.LockTimeout` is set. Bulk staging uses binary `COPY`. Upserts use `ON CONFLICT DO NOTHING` or `DO UPDATE`.
 
 ```csharp
 builder.Services.AddWorkerKitPostgreSql();

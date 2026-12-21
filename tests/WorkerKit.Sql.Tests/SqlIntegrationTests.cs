@@ -285,6 +285,26 @@ public sealed class SqlIntegrationTests
             Assert.NotNull(first);
             Assert.Equal(first, second);
 
+            if (dialect.Provider == WorkerKitSqlProvider.SqlServer)
+            {
+                await using var hold = await dialect.BeginWriteTransactionAsync(connection);
+                var holdInserted = await WorkerKitInsert.TryInsertIfMissingAsync(
+                    dialect,
+                    connection,
+                    hold,
+                    spec,
+                    Ado.Pairs(("Code", "hold"), ("Active", true)));
+                var holdAgain = await WorkerKitInsert.TryInsertIfMissingAsync(
+                    dialect,
+                    connection,
+                    hold,
+                    spec,
+                    Ado.Pairs(("Code", "hold"), ("Active", true)));
+                Assert.True(holdInserted);
+                Assert.False(holdAgain);
+                await hold.CommitAsync();
+            }
+
             var duplicate = await Ado.CatchAsync(() => Ado.ExecuteAsync(
                 connection,
                 $"""
@@ -333,6 +353,8 @@ public sealed class SqlIntegrationTests
                     new SchemaMigration(2, $"INSERT INTO {quoted} (id) VALUES (2);"),
                 };
             var runner = new SchemaMigrationRunner(dialect, new SchemaVersionStore(dialect), new ConnectionFactory(dialect, connectionString));
+            var pending = await runner.GetPendingMigrationsAsync(schema, migrations, CancellationToken.None);
+            Assert.Equal(2, pending.Count);
             await runner.MigrateAsync(schema, migrations, CancellationToken.None);
 
             await using var connection = dialect.CreateConnection(connectionString);

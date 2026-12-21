@@ -49,7 +49,7 @@ For files under `src/WorkerKit.Hosting/build/deploy/`:
 
 A change to SQL text, identifier quoting, or error classification must cover `SqlServerDialect`, `PostgreSqlDialect`, and `SqliteDialect`. Shared rendering lives in `WorkerKitSqlDialect`. Flag a one-sided change. Identifiers go through `QuoteIdentifier`.
 
-SQL Server `WorkerKitInsert.InsertIfMissingAsync` re-reads after errors 2601 or 2627 only when `transaction` is null. Flag a SQL Server call that passes a transaction, or a retry of that duplicate key inside one.
+SQL Server `WorkerKitInsert.InsertIfMissingAsync` re-reads after errors 2601 or 2627 only when `transaction` is null. When a caller transaction is set, SQL Server uses the hold-lock insert. Flag a SQL Server unique-violation retry of the plain `INSERT` ... `OUTPUT` statement inside a transaction.
 
 ## Template
 
