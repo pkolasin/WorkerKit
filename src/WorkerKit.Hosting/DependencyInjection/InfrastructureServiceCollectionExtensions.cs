@@ -28,24 +28,16 @@ public static class InfrastructureServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.RememberSection(HealthOptions.SectionName);
-        services.AddOptions<HealthOptions>()
-            .Bind(configuration.GetSection(HealthOptions.SectionName))
-            .ValidateOnStart();
+        services.AddBoundOptions<HealthOptions>(configuration.GetSection(HealthOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<HealthOptions>, HealthOptionsValidator>();
         services.RememberSection(DataOptions.SectionName);
-        services.AddOptions<DataOptions>()
-            .Bind(configuration.GetSection(DataOptions.SectionName))
-            .ValidateOnStart();
+        services.AddBoundOptions<DataOptions>(configuration.GetSection(DataOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<DataOptions>, DataOptionsValidator>();
         services.RememberSection(LogFileOptions.SectionName);
-        services.AddOptions<LogFileOptions>()
-            .Bind(configuration.GetSection(LogFileOptions.SectionName))
-            .ValidateOnStart();
+        services.AddBoundOptions<LogFileOptions>(configuration.GetSection(LogFileOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<LogFileOptions>, LogFileOptionsValidator>();
         services.RememberSection(InstanceOptions.SectionName);
-        services.AddOptions<InstanceOptions>()
-            .Bind(configuration.GetSection(InstanceOptions.SectionName))
-            .ValidateOnStart();
+        services.AddBoundOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<InstanceOptions>, InstanceOptionsValidator>();
 
         services.AddSingleton(TimeProvider.System);

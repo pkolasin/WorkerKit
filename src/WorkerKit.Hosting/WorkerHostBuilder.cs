@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Console;
 using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Cli.Handlers;
+using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.DependencyInjection;
 using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
@@ -92,7 +93,11 @@ public static class WorkerHostBuilder
             builder.Services.AddWindowsService(options => options.ServiceName = identity.ServiceNameFor(instance.InstanceName));
             builder.Services.AddSystemd();
         }
-        builder.Services.Configure<HostOptions>(builder.Configuration.GetSection(nameof(HostOptions)));
+        var hostOptions = builder.Configuration.GetSection(nameof(HostOptions));
+        builder.Services.AddOptions<HostOptions>()
+            .Configure(options => OptionsBinding.Bind(options, hostOptions));
+        builder.Services.AddSingleton<IOptionsChangeTokenSource<HostOptions>>(
+            new ConfigurationChangeTokenSource<HostOptions>(hostOptions));
 
         ConfigureConsoleLogging(builder);
         builder.Services.AddInfrastructure(builder.Configuration);
@@ -203,7 +208,7 @@ public static class WorkerHostBuilder
 
     private static bool ReloadConfigurationOnChange(IConfiguration configuration)
     {
-        return configuration.GetValue("hostBuilder:reloadConfigOnChange", true);
+        return ConfigurationValues.GetBoolean(configuration, "hostBuilder:reloadConfigOnChange", true);
     }
 
     private static void ConfigureConsoleLogging(IHostApplicationBuilder builder)

@@ -1,6 +1,7 @@
 
 using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting.Configuration;
 namespace WorkerKit.Hosting;
 
 /// <summary>
@@ -64,9 +65,9 @@ public sealed class InstanceEnvironment : IInstanceContext
         ArgumentNullException.ThrowIfNull(configuration);
 
         var instanceDirectory = Path.GetFullPath(location.Directory);
-        var logPath = configuration.GetValue($"{LogFileOptions.SectionName}:Path", "logs/worker-.json") ?? "logs/worker-.json";
-        var dataPath = configuration.GetValue($"{InstanceOptions.SectionName}:DataDirectory", "data") ?? "data";
-        var tempPath = configuration.GetValue($"{InstanceOptions.SectionName}:TempDirectory", "temp") ?? "temp";
+        var logPath = ConfigurationValues.GetString(configuration, $"{LogFileOptions.SectionName}:Path", "logs/worker-.json");
+        var dataPath = ConfigurationValues.GetString(configuration, $"{InstanceOptions.SectionName}:DataDirectory", "data");
+        var tempPath = ConfigurationValues.GetString(configuration, $"{InstanceOptions.SectionName}:TempDirectory", "temp");
         var resolvedLog = ResolveAgainst(instanceDirectory, logPath);
         var logDirectory = Path.GetDirectoryName(resolvedLog);
         if (string.IsNullOrEmpty(logDirectory))
@@ -81,7 +82,7 @@ public sealed class InstanceEnvironment : IInstanceContext
             logDirectory,
             ResolveAgainst(instanceDirectory, dataPath),
             ResolveAgainst(instanceDirectory, tempPath),
-            configuration.GetValue($"{InstanceOptions.SectionName}:CleanTempOnStart", true));
+            ConfigurationValues.GetBoolean(configuration, $"{InstanceOptions.SectionName}:CleanTempOnStart", true));
     }
 
     /// <summary>

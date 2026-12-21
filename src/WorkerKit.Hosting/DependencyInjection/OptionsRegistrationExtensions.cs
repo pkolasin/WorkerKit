@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using WorkerKit.Hosting.Configuration;
 
 namespace WorkerKit.Hosting.DependencyInjection;
@@ -14,7 +15,20 @@ public static class OptionsRegistrationExtensions
     /// <param name="section">Configuration section to bind.</param>
     /// <returns>The options builder for <typeparamref name="TOptions"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
-    public static OptionsBuilder<TOptions> AddValidatedOptions<TOptions>(
+    /// <remarks>
+    /// Binding and data-annotation validation use reflection over <typeparamref name="TOptions"/>.
+    /// A Native AOT application should bind a concrete options type in the application project with the configuration binding generator
+    /// and validate it with <see cref="IValidateOptions{TOptions}"/> or <c>[OptionsValidator]</c>.
+    /// WorkerKit binds its own option types that way.
+    /// </remarks>
+    [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator and validate with IValidateOptions<T> or [OptionsValidator].")]
+    [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]
+    public static OptionsBuilder<TOptions> AddValidatedOptions<
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            | DynamicallyAccessedMemberTypes.PublicProperties
+            | DynamicallyAccessedMemberTypes.NonPublicProperties)]
+        TOptions>(
         this IServiceCollection services,
         IConfiguration section)
         where TOptions : class
