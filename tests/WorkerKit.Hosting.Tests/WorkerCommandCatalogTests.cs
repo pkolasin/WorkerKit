@@ -136,6 +136,7 @@ public sealed class WorkerCommandCatalogTests
     public async Task Telemetry_exports_only_when_the_endpoint_is_set()
     {
         TelemetryProbeCommand.Reset();
+        await OtelEnvironmentGate.Lock.WaitAsync();
         var previous = Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT");
         Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:9");
         try
@@ -153,6 +154,7 @@ public sealed class WorkerCommandCatalogTests
         finally
         {
             Environment.SetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT", previous);
+            OtelEnvironmentGate.Lock.Release();
         }
     }
 
