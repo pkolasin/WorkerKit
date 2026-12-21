@@ -14,6 +14,9 @@
     <ProjectReference Include="..\..\src\WorkerKit.Soap\WorkerKit.Soap.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Testing\WorkerKit.Testing.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql\WorkerKit.Sql.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql.PostgreSql\WorkerKit.Sql.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Sql.Sqlite\WorkerKit.Sql.Sqlite.csproj" />
     <ProjectReference Include="..\WorkerKit.FileLogProbe\WorkerKit.FileLogProbe.csproj" />
   </ItemGroup>
   <ItemGroup>

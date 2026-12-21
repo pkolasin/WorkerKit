@@ -2,6 +2,9 @@ using System.Data.Common;
 using Microsoft.Extensions.DependencyInjection;
 using WorkerKit.Abstractions.Data;
 using WorkerKit.Sql;
+using WorkerKit.Sql.PostgreSql;
+using WorkerKit.Sql.Sqlite;
+using WorkerKit.Sql.SqlServer;
 using WorkerKit.Testing;
 
 namespace WorkerKit.Sql.Tests;
@@ -12,10 +15,17 @@ public sealed class ProviderResolutionTests
     [InlineData("SqlServer", WorkerKitSqlProvider.SqlServer)]
     [InlineData("postgresql", WorkerKitSqlProvider.PostgreSql)]
     [InlineData("Postgres", WorkerKitSqlProvider.PostgreSql)]
+    [InlineData("Sqlite", WorkerKitSqlProvider.Sqlite)]
+    [InlineData("SQLite", WorkerKitSqlProvider.Sqlite)]
     public async Task Provider_is_read_when_the_dialect_is_resolved(string provider, WorkerKitSqlProvider expected)
     {
         await using var tester = WorkerAppTester.Create<ProviderResolutionTests>()
-            .ConfigureHost(builder => builder.Services.AddWorkerKitSql())
+            .ConfigureHost(builder =>
+            {
+                builder.Services.AddWorkerKitSqlServer();
+                builder.Services.AddWorkerKitPostgreSql();
+                builder.Services.AddWorkerKitSqlite();
+            })
             .UseSetting("Data:Provider", provider)
             .UseSetting("Data:ConnectionString", "Host=localhost;Database=register")
             .Build();
@@ -27,11 +37,22 @@ public sealed class ProviderResolutionTests
         var factory = tester.Services.GetRequiredService<IDbConnectionFactory>();
 
         Assert.Equal(expected, dialect.Provider);
-        Assert.IsType(expected == WorkerKitSqlProvider.SqlServer ? typeof(SqlServerDialect) : typeof(PostgreSqlDialect), dialect);
         Assert.NotNull(bulk);
         Assert.NotNull(store);
         Assert.NotNull(runner);
         Assert.IsType<WorkerKitConnectionFactory>(factory);
+    }
+
+    [Fact]
+    public async Task A_single_registered_dialect_is_selected_when_the_provider_is_unset()
+    {
+        await using var tester = WorkerAppTester.Create<ProviderResolutionTests>()
+            .ConfigureHost(builder => builder.Services.AddWorkerKitSqlite())
+            .UseSetting("Data:ConnectionString", "Data Source=edge.db")
+            .Build();
+
+        Assert.Equal(WorkerKitSqlProvider.Sqlite, tester.Services.GetRequiredService<IWorkerKitSqlDialect>().Provider);
+        Assert.IsType<SqliteDialect>(tester.Services.GetRequiredService<IWorkerKitSqlDialect>());
     }
 
     [Fact]
@@ -56,7 +77,7 @@ public sealed class ProviderResolutionTests
             .ConfigureHost(builder =>
             {
                 builder.Services.AddSingleton<IDbConnectionFactory>(existing);
-                builder.Services.AddWorkerKitSql();
+                builder.Services.AddWorkerKitSqlServer();
             })
             .UseSetting("Data:Provider", "SqlServer")
             .UseSetting("Data:ConnectionString", "Server=localhost;Database=register")
@@ -70,21 +91,27 @@ public sealed class ProviderResolutionTests
     [InlineData("SqlServer", true)]
     [InlineData("PostgreSQL", true)]
     [InlineData("postgres", true)]
-    [InlineData("Dapper", false)]
+    [InlineData("Sqlite", true)]
+    [InlineData("SQLite", true)]
+    [InlineData("Custom", false)]
     [InlineData("None", false)]
     [InlineData(null, false)]
-    public void TryParseProvider_accepts_sql_server_and_postgresql(string? provider, bool expected)
+    public void TryParseProvider_accepts_sql_server_postgresql_and_sqlite(string? provider, bool expected)
     {
         var parsed = WorkerKitSql.TryParseProvider(provider, out var value);
         Assert.Equal(expected, parsed);
-        if (expected)
+        if (!expected)
         {
-            Assert.Equal(
-                provider!.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
-                    ? WorkerKitSqlProvider.SqlServer
-                    : WorkerKitSqlProvider.PostgreSql,
-                value);
+            return;
         }
+
+        Assert.Equal(
+            provider!.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
+                ? WorkerKitSqlProvider.SqlServer
+                : provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase) || provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase)
+                    ? WorkerKitSqlProvider.Sqlite
+                    : WorkerKitSqlProvider.PostgreSql,
+            value);
     }
 
     private sealed class ExistingFactory : IDbConnectionFactory

@@ -10,6 +10,9 @@ public sealed class AotCompatibilityContractTests
     [InlineData(typeof(WorkerKit.Hosting.Workers.PeriodicWorker), "src/WorkerKit.Hosting/WorkerKit.Hosting.csproj")]
     [InlineData(typeof(McpCommandOptions), "src/WorkerKit.Mcp/WorkerKit.Mcp.csproj")]
     [InlineData(typeof(WorkerKit.Testing.WorkerAppTester), "src/WorkerKit.Testing/WorkerKit.Testing.csproj")]
+    [InlineData(typeof(WorkerKit.Sql.WorkerKitSql), "src/WorkerKit.Sql/WorkerKit.Sql.csproj")]
+    [InlineData(typeof(WorkerKit.Sql.PostgreSql.PostgreSqlDialect), "src/WorkerKit.Sql.PostgreSql/WorkerKit.Sql.PostgreSql.csproj")]
+    [InlineData(typeof(WorkerKit.Sql.Sqlite.SqliteDialect), "src/WorkerKit.Sql.Sqlite/WorkerKit.Sql.Sqlite.csproj")]
     public void Aot_tier_assembly_declares_trimming_and_aot_metadata(Type marker, string projectPath)
     {
         var assembly = marker.Assembly;

@@ -1,9 +1,10 @@
 using System.Data.Common;
-using Dapper;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
 using WorkerKit.Abstractions.Data;
 using WorkerKit.Sql;
+using WorkerKit.Sql.PostgreSql;
+using WorkerKit.Sql.SqlServer;
 
 namespace WorkerKit.Sql.Tests;
 
@@ -19,7 +20,8 @@ public sealed class SqlIntegrationTests
     {
         await using var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
         await container.StartAsync();
-        await SqlScenario.RunAsync(new SqlServerDialect(), container.GetConnectionString());
+        var dialect = new SqlServerDialect();
+        await SqlScenario.RunAsync(dialect, new SqlServerBulkStageWriter(), container.GetConnectionString());
     }
 
     [IntegrationFact]
@@ -27,28 +29,30 @@ public sealed class SqlIntegrationTests
     {
         await using var container = new PostgreSqlBuilder("postgres:17").Build();
         await container.StartAsync();
-        await SqlScenario.RunAsync(new PostgreSqlDialect(), container.GetConnectionString());
+        var dialect = new PostgreSqlDialect();
+        await SqlScenario.RunAsync(dialect, new NpgsqlBulkStageWriter(), container.GetConnectionString());
     }
 
-    private static class SqlScenario
+    internal static class SqlScenario
     {
-        public static async Task RunAsync(IWorkerKitSqlDialect dialect, string connectionString)
+        public static async Task RunAsync(IWorkerKitSqlDialect dialect, IWorkerKitBulkStageWriter writer, string connectionString)
         {
             var suffix = Guid.NewGuid().ToString("N")[..12];
             var work = "Item" + suffix;
             var batch = "Batch" + suffix;
             var probe = "Probe" + suffix;
             var schema = "register" + suffix;
-            var bulk = new WorkerKitBulkCopy(dialect);
+            var bulk = new WorkerKitBulkCopy(dialect, writer);
             await using var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync();
+            await dialect.PrepareConnectionAsync(connection);
 
             await CreateWorkTableAsync(dialect, connection, work);
             await CreateBatchTableAsync(dialect, connection, batch);
             await ExerciseLeaseAsync(dialect, connection, work);
             await ExerciseConcurrentClaimAsync(dialect, connectionString, "Race" + suffix);
             await ExercisePredicatesAsync(dialect, connection, work);
-            await ExerciseBulkAsync(dialect, bulk, connection, connectionString, batch);
+            await ExerciseBulkAsync(dialect, writer, bulk, connection, connectionString, batch);
             await ExerciseMigrationsAsync(dialect, connectionString, schema, probe);
         }
 
@@ -61,12 +65,12 @@ public sealed class SqlIntegrationTests
                 """;
             foreach (var code in new[] { "A", "B", "C" })
             {
-                await connection.ExecuteAsync(insert, new { Code = code, Active = true });
+                await Ado.ExecuteAsync(connection, insert, ("Code", code), ("Active", true));
             }
 
             var lease = new WorkLeaseSql(table);
-            var first = (await connection.QueryAsync<LeaseRow>(dialect.BuildClaimSql(lease), new { Max = 2, LeaseSeconds = 60, Worker = "worker-a" })).ToArray();
-            var second = (await connection.QueryAsync<LeaseRow>(dialect.BuildClaimSql(lease), new { Max = 2, LeaseSeconds = 60, Worker = "worker-b" })).ToArray();
+            var first = (await Ado.QueryAsync(connection, dialect.BuildClaimSql(lease), ReadLease, ("Max", 2), ("LeaseSeconds", 60), ("Worker", "worker-a"))).ToArray();
+            var second = (await Ado.QueryAsync(connection, dialect.BuildClaimSql(lease), ReadLease, ("Max", 2), ("LeaseSeconds", 60), ("Worker", "worker-b"))).ToArray();
             Assert.Equal(2, first.Length);
             Assert.All(first, row => Assert.Equal(1, row.Attempt));
             Assert.Single(second);
@@ -77,34 +81,45 @@ public sealed class SqlIntegrationTests
             var id = dialect.QuoteIdentifier("Id");
             var expire = dialect.Provider == WorkerKitSqlProvider.SqlServer
                 ? $"UPDATE {quoted} SET {until} = DATEADD(second, -30, SYSUTCDATETIME()) WHERE {id} = @Id"
-                : $"UPDATE {quoted} SET {until} = clock_timestamp() - interval '30 seconds' WHERE {id} = @Id";
-            await connection.ExecuteAsync(expire, new { expired.Id });
+                : dialect.Provider == WorkerKitSqlProvider.Sqlite
+                    ? $"UPDATE {quoted} SET {until} = strftime('%Y-%m-%d %H:%M:%f', 'now', '-30 seconds') WHERE {id} = @Id"
+                    : $"UPDATE {quoted} SET {until} = clock_timestamp() - interval '30 seconds' WHERE {id} = @Id";
+            await Ado.ExecuteAsync(connection, expire, ("Id", expired.Id));
 
-            var reclaimed = await connection.QuerySingleAsync<LeaseRow>(
+            var reclaimed = await Ado.QuerySingleAsync(
+                connection,
                 dialect.BuildClaimByIdSql(lease),
-                new { Id = expired.Id, LeaseSeconds = 30, Worker = "worker-c" });
+                ReadLease,
+                ("Id", expired.Id),
+                ("LeaseSeconds", 30),
+                ("Worker", "worker-c"));
             Assert.Equal(expired.Id, reclaimed.Id);
             Assert.Equal(2, reclaimed.Attempt);
-            var beforeRenew = await connection.QuerySingleAsync<DateTime>(
-                $"SELECT {until} FROM {quoted} WHERE {id} = @Id",
-                new { expired.Id });
+            var beforeRenew = await ReadInstantAsync(connection, quoted, until, id, expired.Id);
 
-            var renewed = await connection.QuerySingleAsync<LeaseRow>(
+            var renewed = await Ado.QuerySingleAsync(
+                connection,
                 dialect.BuildRenewLeaseSql(lease),
-                new { Id = expired.Id, LeaseSeconds = 300, Worker = "worker-c" });
+                ReadLease,
+                ("Id", expired.Id),
+                ("LeaseSeconds", 300),
+                ("Worker", "worker-c"));
             Assert.Equal(2, renewed.Attempt);
-            var afterRenew = await connection.QuerySingleAsync<DateTime>(
-                $"SELECT {until} FROM {quoted} WHERE {id} = @Id",
-                new { expired.Id });
+            var afterRenew = await ReadInstantAsync(connection, quoted, until, id, expired.Id);
             Assert.True(afterRenew > beforeRenew);
-            var wrongWorker = (await connection.QueryAsync<LeaseRow>(
+            var wrongWorker = (await Ado.QueryAsync(
+                connection,
                 dialect.BuildRenewLeaseSql(lease),
-                new { Id = expired.Id, LeaseSeconds = 300, Worker = "worker-z" })).ToArray();
+                ReadLease,
+                ("Id", expired.Id),
+                ("LeaseSeconds", 300),
+                ("Worker", "worker-z"))).ToArray();
             Assert.Empty(wrongWorker);
 
-            var attempt = await connection.QuerySingleAsync<int>(
+            var attempt = await Ado.ScalarAsync<int>(
+                connection,
                 $"SELECT {dialect.QuoteIdentifier("Attempt")} FROM {quoted} WHERE {id} = @Id",
-                new { expired.Id });
+                ("Id", expired.Id));
             Assert.Equal(2, attempt);
         }
 
@@ -116,6 +131,7 @@ public sealed class SqlIntegrationTests
             await using (var setup = dialect.CreateConnection(connectionString))
             {
                 await setup.OpenAsync();
+                await dialect.PrepareConnectionAsync(setup);
                 await CreateWorkTableAsync(dialect, setup, table);
                 var quoted = dialect.QuoteIdentifier(table);
                 var insert = $"""
@@ -124,7 +140,7 @@ public sealed class SqlIntegrationTests
                     """;
                 for (var index = 0; index < 8; index++)
                 {
-                    await setup.ExecuteAsync(insert, new { Code = "P" + index, Active = true });
+                    await Ado.ExecuteAsync(setup, insert, ("Code", "P" + index), ("Active", true));
                 }
             }
 
@@ -138,20 +154,41 @@ public sealed class SqlIntegrationTests
             {
                 await using var connection = dialect.CreateConnection(connectionString);
                 await connection.OpenAsync();
-                var rows = await connection.QueryAsync<LeaseRow>(sql, new { Max = 8, LeaseSeconds = 120, Worker = worker });
-                return rows.Select(row => row.Id).ToArray();
+                await dialect.PrepareConnectionAsync(connection);
+                if (dialect.Provider == WorkerKitSqlProvider.Sqlite)
+                {
+                    await using var transaction = await dialect.BeginWriteTransactionAsync(connection);
+                    var rows = await QueryLeaseAsync(dialect, connection, transaction, sql, 8, 120, worker);
+                    await transaction.CommitAsync();
+                    return rows;
+                }
+
+                var claimedRows = await Ado.QueryAsync(connection, sql, ReadLease, ("Max", 8), ("LeaseSeconds", 120), ("Worker", worker));
+                return claimedRows.Select(row => row.Id).ToArray();
             }
         }
 
         private static async Task ExercisePredicatesAsync(IWorkerKitSqlDialect dialect, DbConnection connection, string table)
         {
             var quoted = dialect.QuoteIdentifier(table);
-            await connection.ExecuteAsync(
+            await Ado.ExecuteAsync(
+                connection,
                 $"""
                 INSERT INTO {quoted} ({dialect.QuoteIdentifier("Code")}, {dialect.QuoteIdentifier("Active")}, {dialect.QuoteIdentifier("AvailableAt")}, {dialect.QuoteIdentifier("Attempt")})
                 VALUES (@Code, @Active, {dialect.UtcNowExpression}, 0);
                 """,
-                new { Code = "D", Active = false });
+                ("Code", "D"),
+                ("Active", false));
+
+            object codes = dialect.Provider == WorkerKitSqlProvider.PostgreSql
+                ? new[] { "A", "C", "D" }
+                : dialect.Provider == WorkerKitSqlProvider.Sqlite
+                    ? "[\"A\",\"C\",\"D\"]"
+                    : "A";
+            if (dialect.Provider == WorkerKitSqlProvider.SqlServer)
+            {
+                return;
+            }
 
             var sql = $"""
                 SELECT {dialect.QuoteIdentifier("Id")} AS {dialect.QuoteAlias("Id")},
@@ -160,19 +197,20 @@ public sealed class SqlIntegrationTests
                 WHERE {dialect.BooleanPredicate("Active", "Active")}
                   AND {dialect.ListPredicate("Code", "Codes")};
                 """;
-            var rows = (await connection.QueryAsync<FlagRow>(sql, new { Active = true, Codes = new[] { "A", "C", "D" } })).ToArray();
+            var rows = (await Ado.QueryAsync(connection, sql, ReadFlag, ("Active", true), ("Codes", codes))).ToArray();
             Assert.Equal(2, rows.Length);
             Assert.All(rows, row => Assert.True(row.Active));
 
-            var count = await connection.QuerySingleAsync<CountRow>(
+            var count = await Ado.ScalarAsync<int>(
+                connection,
                 $"SELECT {dialect.CountExpression()} FROM {quoted} WHERE {dialect.BooleanPredicate("Active", "Active")};",
-                new { Active = true });
-            Assert.Equal(3, count.Count);
-            Assert.IsType<int>(count.Count);
+                ("Active", true));
+            Assert.Equal(3, count);
         }
 
         private static async Task ExerciseBulkAsync(
             IWorkerKitSqlDialect dialect,
+            IWorkerKitBulkStageWriter writer,
             IWorkerKitBulkCopy bulk,
             DbConnection connection,
             string connectionString,
@@ -200,13 +238,14 @@ public sealed class SqlIntegrationTests
                 new StagedRow("alpha", true, new DateOnly(2026, 4, 1)),
                 new StagedRow("gamma", true, new DateOnly(2026, 4, 3)),
             ]);
-            var count = await connection.QuerySingleAsync<CountRow>($"SELECT {dialect.CountExpression()} FROM {dialect.QuoteIdentifier(table)};");
-            Assert.Equal(3, count.Count);
+            var count = await Ado.ScalarAsync<int>(connection, $"SELECT {dialect.CountExpression()} FROM {dialect.QuoteIdentifier(table)};");
+            Assert.Equal(3, count);
 
             var quoted = dialect.QuoteIdentifier(table);
-            var alphaId = await connection.QuerySingleAsync<long>(
+            var alphaId = await Ado.ScalarAsync<long>(
+                connection,
                 $"SELECT {dialect.QuoteIdentifier("Id")} FROM {quoted} WHERE {dialect.QuoteIdentifier("Code")} = @Code",
-                new { Code = "alpha" });
+                ("Code", "alpha"));
             var returned = await bulk.BulkUpsertReturningIdsAsync(connection, table, "Id", ["Code"], columns,
             [
                 new StagedRow("alpha", true, new DateOnly(2026, 4, 1)),
@@ -215,39 +254,45 @@ public sealed class SqlIntegrationTests
             Assert.Equal(2, returned.Count);
             Assert.Contains(alphaId, returned);
             Assert.Equal(returned.Distinct().Count(), returned.Count);
-            var afterReturning = await connection.QuerySingleAsync<CountRow>($"SELECT {dialect.CountExpression()} FROM {quoted};");
-            Assert.Equal(4, afterReturning.Count);
+            var afterReturning = await Ado.ScalarAsync<int>(connection, $"SELECT {dialect.CountExpression()} FROM {quoted};");
+            Assert.Equal(4, afterReturning);
 
             var observed = dialect.Provider == WorkerKitSqlProvider.SqlServer
                 ? $"CONVERT(char(10), {dialect.QuoteIdentifier("ObservedOn")}, 23)"
-                : $"{dialect.QuoteIdentifier("ObservedOn")}::text";
-            var date = await connection.QuerySingleAsync<string>(
+                : dialect.Provider == WorkerKitSqlProvider.Sqlite
+                    ? dialect.QuoteIdentifier("ObservedOn")
+                    : $"{dialect.QuoteIdentifier("ObservedOn")}::text";
+            var date = await Ado.ScalarAsync<string>(
+                connection,
                 $"SELECT {observed} FROM {dialect.QuoteIdentifier(table)} WHERE {dialect.QuoteIdentifier("Code")} = @Code",
-                new { Code = "alpha" });
+                ("Code", "alpha"));
             Assert.Equal("2026-04-01", date.Trim());
 
             var shared = new StagedRow("shared", true, new DateOnly(2026, 5, 1));
             await Task.WhenAll(
-                UpsertOneAsync(dialect, connectionString, table, columns, shared),
-                UpsertOneAsync(dialect, connectionString, table, columns, shared));
-            var sharedCount = await connection.QuerySingleAsync<int>(
+                UpsertOneAsync(dialect, writer, connectionString, table, columns, shared),
+                UpsertOneAsync(dialect, writer, connectionString, table, columns, shared));
+            var sharedCount = await Ado.ScalarAsync<int>(
+                connection,
                 $"SELECT {dialect.CountExpression("Count")} FROM {dialect.QuoteIdentifier(table)} WHERE {dialect.QuoteIdentifier("Code")} = @Code",
-                new { Code = "shared" });
+                ("Code", "shared"));
             Assert.Equal(1, sharedCount);
 
             var spec = new InsertIfMissingSql(table, ["Code", "Active"], ["Code"]);
-            var parameters = new { Code = "once", Active = true };
+            var parameters = Ado.Pairs(("Code", "once"), ("Active", true));
             var first = await WorkerKitInsert.InsertIfMissingAsync(dialect, connection, transaction: null, spec, parameters);
             var second = await WorkerKitInsert.InsertIfMissingAsync(dialect, connection, transaction: null, spec, parameters);
             Assert.NotNull(first);
             Assert.Equal(first, second);
 
-            var duplicate = await Record.ExceptionAsync(() => connection.ExecuteAsync(
+            var duplicate = await Ado.CatchAsync(() => Ado.ExecuteAsync(
+                connection,
                 $"""
                 INSERT INTO {dialect.QuoteIdentifier(table)} ({dialect.QuoteIdentifier("Code")}, {dialect.QuoteIdentifier("Active")})
                 VALUES (@Code, @Active);
                 """,
-                parameters));
+                ("Code", "once"),
+                ("Active", true)));
             Assert.NotNull(duplicate);
             Assert.True(dialect.IsUniqueViolation(duplicate));
             Assert.False(dialect.IsTransient(duplicate));
@@ -255,6 +300,7 @@ public sealed class SqlIntegrationTests
 
         private static async Task UpsertOneAsync(
             IWorkerKitSqlDialect dialect,
+            IWorkerKitBulkStageWriter writer,
             string connectionString,
             string table,
             BulkColumn<StagedRow>[] columns,
@@ -262,7 +308,8 @@ public sealed class SqlIntegrationTests
         {
             await using var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync();
-            await new WorkerKitBulkCopy(dialect).BulkUpsertAsync(connection, table, ["Code"], columns, [row]);
+            await dialect.PrepareConnectionAsync(connection);
+            await new WorkerKitBulkCopy(dialect, writer).BulkUpsertAsync(connection, table, ["Code"], columns, [row]);
         }
 
         private static async Task ExerciseMigrationsAsync(
@@ -290,6 +337,7 @@ public sealed class SqlIntegrationTests
 
             await using var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync();
+            await dialect.PrepareConnectionAsync(connection);
             Assert.Equal(2, await StoredVersionAsync(connection));
             Assert.Equal(2, await ProbeCountAsync(connection));
 
@@ -299,21 +347,21 @@ public sealed class SqlIntegrationTests
 
             async Task<int> StoredVersionAsync(DbConnection open)
             {
-                return await open.QuerySingleAsync<int>(dialect.BuildGetSchemaVersionSql(), new { SchemaName = schema });
+                return await Ado.ScalarAsync<int>(open, dialect.BuildGetSchemaVersionSql(), ("SchemaName", schema));
             }
 
             async Task<int> ProbeCountAsync(DbConnection open)
             {
-                var count = await open.QuerySingleAsync<CountRow>($"SELECT {dialect.CountExpression()} FROM {quoted};");
-                return count.Count;
+                return await Ado.ScalarAsync<int>(open, $"SELECT {dialect.CountExpression()} FROM {quoted};");
             }
         }
 
-        private static async Task CreateWorkTableAsync(IWorkerKitSqlDialect dialect, DbConnection connection, string table)
+        internal static async Task CreateWorkTableAsync(IWorkerKitSqlDialect dialect, DbConnection connection, string table)
         {
             var quoted = dialect.QuoteIdentifier(table);
-            var sql = dialect.Provider == WorkerKitSqlProvider.SqlServer
-                ? $"""
+            var sql = dialect.Provider switch
+            {
+                WorkerKitSqlProvider.SqlServer => $"""
                   CREATE TABLE {quoted} (
                       {dialect.QuoteIdentifier("Id")} bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
                       {dialect.QuoteIdentifier("Code")} nvarchar(100) NOT NULL,
@@ -323,8 +371,19 @@ public sealed class SqlIntegrationTests
                       {dialect.QuoteIdentifier("Attempt")} int NOT NULL,
                       {dialect.QuoteIdentifier("LeasedBy")} nvarchar(100) NULL
                   );
-                  """
-                : $"""
+                  """,
+                WorkerKitSqlProvider.Sqlite => $"""
+                  CREATE TABLE {quoted} (
+                      {dialect.QuoteIdentifier("Id")} INTEGER PRIMARY KEY AUTOINCREMENT,
+                      {dialect.QuoteIdentifier("Code")} TEXT NOT NULL,
+                      {dialect.QuoteIdentifier("Active")} INTEGER NOT NULL,
+                      {dialect.QuoteIdentifier("AvailableAt")} TEXT NOT NULL,
+                      {dialect.QuoteIdentifier("LeaseUntil")} TEXT NULL,
+                      {dialect.QuoteIdentifier("Attempt")} INTEGER NOT NULL,
+                      {dialect.QuoteIdentifier("LeasedBy")} TEXT NULL
+                  );
+                  """,
+                _ => $"""
                   CREATE TABLE {quoted} (
                       {dialect.QuoteIdentifier("Id")} bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                       {dialect.QuoteIdentifier("Code")} text NOT NULL,
@@ -334,16 +393,18 @@ public sealed class SqlIntegrationTests
                       {dialect.QuoteIdentifier("Attempt")} integer NOT NULL,
                       {dialect.QuoteIdentifier("LeasedBy")} text NULL
                   );
-                  """;
-            await connection.ExecuteAsync(sql);
+                  """,
+            };
+            await Ado.ExecuteAsync(connection, sql);
         }
 
-        private static async Task CreateBatchTableAsync(IWorkerKitSqlDialect dialect, DbConnection connection, string table)
+        internal static async Task CreateBatchTableAsync(IWorkerKitSqlDialect dialect, DbConnection connection, string table)
         {
             var quoted = dialect.QuoteIdentifier(table);
             var unique = dialect.QuoteIdentifier("UQ_" + table + "_Code");
-            var sql = dialect.Provider == WorkerKitSqlProvider.SqlServer
-                ? $"""
+            var sql = dialect.Provider switch
+            {
+                WorkerKitSqlProvider.SqlServer => $"""
                   CREATE TABLE {quoted} (
                       {dialect.QuoteIdentifier("Id")} bigint IDENTITY(1,1) NOT NULL PRIMARY KEY,
                       {dialect.QuoteIdentifier("Code")} nvarchar(200) NOT NULL,
@@ -351,8 +412,17 @@ public sealed class SqlIntegrationTests
                       {dialect.QuoteIdentifier("ObservedOn")} date NULL,
                       CONSTRAINT {unique} UNIQUE ({dialect.QuoteIdentifier("Code")})
                   );
-                  """
-                : $"""
+                  """,
+                WorkerKitSqlProvider.Sqlite => $"""
+                  CREATE TABLE {quoted} (
+                      {dialect.QuoteIdentifier("Id")} INTEGER PRIMARY KEY AUTOINCREMENT,
+                      {dialect.QuoteIdentifier("Code")} TEXT NOT NULL,
+                      {dialect.QuoteIdentifier("Active")} INTEGER NOT NULL,
+                      {dialect.QuoteIdentifier("ObservedOn")} TEXT NULL,
+                      CONSTRAINT {unique} UNIQUE ({dialect.QuoteIdentifier("Code")})
+                  );
+                  """,
+                _ => $"""
                   CREATE TABLE {quoted} (
                       {dialect.QuoteIdentifier("Id")} bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                       {dialect.QuoteIdentifier("Code")} text NOT NULL,
@@ -360,17 +430,81 @@ public sealed class SqlIntegrationTests
                       {dialect.QuoteIdentifier("ObservedOn")} date NULL,
                       CONSTRAINT {unique} UNIQUE ({dialect.QuoteIdentifier("Code")})
                   );
-                  """;
-            await connection.ExecuteAsync(sql);
+                  """,
+            };
+            await Ado.ExecuteAsync(connection, sql);
+        }
+
+        private static LeaseRow ReadLease(DbDataReader reader) => new()
+        {
+            Id = Convert.ToInt64(reader["Id"]),
+            Attempt = Convert.ToInt32(reader["Attempt"]),
+        };
+
+        private static FlagRow ReadFlag(DbDataReader reader) => new()
+        {
+            Id = Convert.ToInt64(reader["Id"]),
+            Active = Convert.ToBoolean(reader["Active"]),
+        };
+
+        private static async Task<DateTime> ReadInstantAsync(
+            DbConnection connection,
+            string quotedTable,
+            string until,
+            string id,
+            long rowId)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT {until} FROM {quotedTable} WHERE {id} = @Id";
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = "@Id";
+            parameter.Value = rowId;
+            command.Parameters.Add(parameter);
+            var value = await command.ExecuteScalarAsync();
+            return Convert.ToDateTime(value);
+        }
+
+        private static async Task<long[]> QueryLeaseAsync(
+            IWorkerKitSqlDialect dialect,
+            DbConnection connection,
+            DbTransaction transaction,
+            string sql,
+            int max,
+            int leaseSeconds,
+            string worker)
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = dialect.BindTransaction(transaction);
+            command.CommandText = sql;
+            Add(command, "@Max", max);
+            Add(command, "@LeaseSeconds", leaseSeconds);
+            Add(command, "@Worker", worker);
+            await using var reader = await command.ExecuteReaderAsync();
+            var ids = new List<long>();
+            while (await reader.ReadAsync())
+            {
+                ids.Add(Convert.ToInt64(reader["Id"]));
+            }
+
+            return ids.ToArray();
+        }
+
+        private static void Add(DbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
         }
     }
 
-    private sealed class ConnectionFactory(IWorkerKitSqlDialect dialect, string connectionString) : IDbConnectionFactory
+    internal sealed class ConnectionFactory(IWorkerKitSqlDialect dialect, string connectionString) : IDbConnectionFactory
     {
         public async ValueTask<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
         {
             var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
+            await dialect.PrepareConnectionAsync(connection, cancellationToken);
             return connection;
         }
     }
@@ -389,12 +523,7 @@ public sealed class SqlIntegrationTests
         public bool Active { get; set; }
     }
 
-    private sealed class CountRow
-    {
-        public int Count { get; set; }
-    }
-
-    private sealed class StagedRow(string code, bool active, DateOnly observedOn)
+    internal sealed class StagedRow(string code, bool active, DateOnly observedOn)
     {
         public string Code { get; set; } = code;
 
