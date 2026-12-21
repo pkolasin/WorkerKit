@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <RootNamespace>WorkerKit.Samples.Outbound</RootNamespace>
+    <AssemblyName>WorkerKit.Samples.Outbound</AssemblyName>
+    <Product>WorkerKitOutbound</Product>
     <IsPackable>false</IsPackable>
-    <Description>Sample outbound MQTT and SMS queue. Not a published package.</Description>
+    <Description>Sample outbound MQTT and SMS queue host. Not a published package.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />

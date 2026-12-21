@@ -1,0 +1,25 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <UserSecretsId>c4a1e8b2-7d55-4f19-9c30-6b2e8a1d4f70</UserSecretsId>
+    <!-- The AppHost is an orchestrator, not a WorkerKit service. -->
+    <WorkerKitDeployScripts>false</WorkerKitDeployScripts>
+    <!--
+      Aspire 13.6.5 warns (ASPIRE010) when the AppHost uses the NuGet dashboard and DCP packages
+      instead of a preinstalled Aspire CLI bundle. Those packages restore with the solution, so
+      build and test do not need the Aspire CLI or Docker. The diagnostic text says to suppress
+      ASPIRE010 to keep that layout.
+    -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ExampleHost\ExampleHost.csproj" />
+    <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
+  </ItemGroup>
+</Project>
