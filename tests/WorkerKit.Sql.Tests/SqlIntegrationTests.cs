@@ -222,14 +222,14 @@ public sealed class SqlIntegrationTests
                 BulkColumn<StagedRow>.For<bool>("Active", row => row.Active),
                 BulkColumn<StagedRow>.For<DateOnly>("ObservedOn", row => row.ObservedOn),
             };
-            var empty = await bulk.BulkInsertAsync(connection, table, "Id", columns, []);
+            var empty = await bulk.BulkInsertAsync(connection, table, "Id", columns, [], CancellationToken.None);
             Assert.Empty(empty);
 
             var inserted = await bulk.BulkInsertAsync(connection, table, "Id", columns,
             [
                 new StagedRow("alpha", true, new DateOnly(2026, 4, 1)),
                 new StagedRow("beta", false, new DateOnly(2026, 4, 2)),
-            ]);
+            ], CancellationToken.None);
             Assert.Equal(2, inserted.Count);
             Assert.Equal(inserted.Distinct().Count(), inserted.Count);
 
@@ -237,7 +237,7 @@ public sealed class SqlIntegrationTests
             [
                 new StagedRow("alpha", true, new DateOnly(2026, 4, 1)),
                 new StagedRow("gamma", true, new DateOnly(2026, 4, 3)),
-            ]);
+            ], CancellationToken.None);
             var count = await Ado.ScalarAsync<int>(connection, $"SELECT {dialect.CountExpression()} FROM {dialect.QuoteIdentifier(table)};");
             Assert.Equal(3, count);
 
@@ -250,7 +250,7 @@ public sealed class SqlIntegrationTests
             [
                 new StagedRow("alpha", true, new DateOnly(2026, 4, 1)),
                 new StagedRow("delta", true, new DateOnly(2026, 4, 4)),
-            ]);
+            ], CancellationToken.None);
             Assert.Equal(2, returned.Count);
             Assert.Contains(alphaId, returned);
             Assert.Equal(returned.Distinct().Count(), returned.Count);
@@ -309,7 +309,7 @@ public sealed class SqlIntegrationTests
             await using var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync();
             await dialect.PrepareConnectionAsync(connection);
-            await new WorkerKitBulkCopy(dialect, writer).BulkUpsertAsync(connection, table, ["Code"], columns, [row]);
+            await new WorkerKitBulkCopy(dialect, writer).BulkUpsertAsync(connection, table, ["Code"], columns, [row], CancellationToken.None);
         }
 
         private static async Task ExerciseMigrationsAsync(

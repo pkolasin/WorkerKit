@@ -213,6 +213,60 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
+    public override string BuildBulkUpsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns,
+        IReadOnlyList<string> keyColumns,
+        bool updateMatched)
+    {
+        EnsureKeys(columns, keyColumns);
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var keyList = string.Join(", ", keyColumns.Select(QuoteIdentifier));
+        var projected = string.Join(", ", columns.Select(QuoteIdentifier));
+        var match = string.Join(" AND ", keyColumns.Select(column =>
+        {
+            var quoted = QuoteIdentifier(column);
+            return $"existing.{quoted} = stage.{quoted}";
+        }));
+        var insertColumns = ColumnList(columns);
+        var insertValues = string.Join(", ", columns.Select(column => $"stage.{QuoteIdentifier(column)}"));
+        var matched = "";
+        if (updateMatched)
+        {
+            var updates = columns
+                .Where(column => !keyColumns.Contains(column, StringComparer.Ordinal))
+                .Select(column =>
+                {
+                    var quoted = QuoteIdentifier(column);
+                    return $"existing.{quoted} = stage.{quoted}";
+                })
+                .ToArray();
+            if (updates.Length > 0)
+            {
+                matched = "WHEN MATCHED THEN UPDATE SET " + string.Join(", ", updates);
+            }
+        }
+
+        return $"""
+            MERGE {destination} WITH (HOLDLOCK) AS existing
+            USING (
+                SELECT {projected}
+                FROM (
+                    SELECT {projected},
+                           ROW_NUMBER() OVER (PARTITION BY {keyList} ORDER BY {keyList}) AS wk_rn
+                    FROM {stage}
+                ) AS numbered
+                WHERE numbered.wk_rn = 1
+            ) AS stage
+            ON {match}
+            {matched}
+            WHEN NOT MATCHED THEN INSERT ({insertColumns}) VALUES ({insertValues});
+            """;
+    }
+
+    /// <inheritdoc />
     public override IReadOnlyList<string> SplitBatches(string script)
     {
         ArgumentNullException.ThrowIfNull(script);

@@ -7,6 +7,17 @@ namespace WorkerKit.Sql.SqlServer;
 public sealed class SqlServerBulkStageWriter : IWorkerKitBulkStageWriter
 {
     /// <inheritdoc />
+    public Task WriteAsync<T>(
+        IWorkerKitSqlDialect dialect,
+        DbConnection connection,
+        DbTransaction? transaction,
+        string temporaryTable,
+        IReadOnlyList<BulkColumn<T>> columns,
+        IReadOnlyList<T> rows,
+        CancellationToken cancellationToken) =>
+        WriteAsync(dialect, connection, transaction, temporaryTable, columns, rows, options: null, cancellationToken);
+
+    /// <inheritdoc />
     public async Task WriteAsync<T>(
         IWorkerKitSqlDialect dialect,
         DbConnection connection,
@@ -14,6 +25,7 @@ public sealed class SqlServerBulkStageWriter : IWorkerKitBulkStageWriter
         string temporaryTable,
         IReadOnlyList<BulkColumn<T>> columns,
         IReadOnlyList<T> rows,
+        BulkCopyOptions? options,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dialect);
@@ -44,10 +56,21 @@ public sealed class SqlServerBulkStageWriter : IWorkerKitBulkStageWriter
             table.Rows.Add(values);
         }
 
-        using var bulk = new SqlBulkCopy(sql, SqlBulkCopyOptions.TableLock, transaction as SqlTransaction)
+        var copyOptions = SqlBulkCopyOptions.Default;
+        if (options?.KeepNulls == true)
+        {
+            copyOptions |= SqlBulkCopyOptions.KeepNulls;
+        }
+
+        if (options?.TableLock ?? true)
+        {
+            copyOptions |= SqlBulkCopyOptions.TableLock;
+        }
+
+        using var bulk = new SqlBulkCopy(sql, copyOptions, transaction as SqlTransaction)
         {
             DestinationTableName = temporaryTable,
-            BulkCopyTimeout = 0,
+            BulkCopyTimeout = options?.CommandTimeoutSeconds ?? 0,
         };
         foreach (DataColumn column in table.Columns)
         {

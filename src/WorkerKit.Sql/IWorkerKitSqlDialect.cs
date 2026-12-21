@@ -363,6 +363,16 @@ public interface IWorkerKitSqlDialect
         string idColumn,
         IReadOnlyList<string> columns);
 
+    /// <summary>Inserts every staged row into <paramref name="destinationTable"/> without returning ids.</summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table that already holds the rows.</param>
+    /// <param name="columns">Data columns, in insert order.</param>
+    /// <returns>The insert statement.</returns>
+    string BuildBulkInsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns);
+
     /// <summary>
     /// Inserts staged rows whose key is not already in <paramref name="destinationTable"/>, ordered by <paramref name="keyColumns"/>.
     /// The statement runs inside a short transaction. A unique violation or deadlock is the signal to re-select.
@@ -381,6 +391,23 @@ public interface IWorkerKitSqlDialect
         IReadOnlyList<string> keyColumns);
 
     /// <summary>
+    /// Inserts missing staged keys and, when <paramref name="updateMatched"/> is true, updates matched rows.
+    /// PostgreSQL and SQLite use <c>ON CONFLICT</c>. SQL Server uses <c>MERGE</c>.
+    /// </summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table.</param>
+    /// <param name="columns">Data columns.</param>
+    /// <param name="keyColumns">Unique key.</param>
+    /// <param name="updateMatched">When true, matched rows are updated from the stage table.</param>
+    /// <returns>The upsert statement.</returns>
+    string BuildBulkUpsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns,
+        IReadOnlyList<string> keyColumns,
+        bool updateMatched);
+
+    /// <summary>
     /// Selects the ids of destination rows whose key is present in the stage table.
     /// The id is cast to <see cref="long"/> and the rows are ordered by the key.
     /// </summary>
@@ -392,6 +419,18 @@ public interface IWorkerKitSqlDialect
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
     /// <exception cref="ArgumentException">The key list is empty or a name is empty.</exception>
     string BuildReselectIdsSql(
+        string destinationTable,
+        string stageTable,
+        string idColumn,
+        IReadOnlyList<string> keyColumns);
+
+    /// <summary>Selects the key columns and the id of destination rows whose key is present in the stage table.</summary>
+    /// <param name="destinationTable">Permanent table.</param>
+    /// <param name="stageTable">Temporary table.</param>
+    /// <param name="idColumn">Id column.</param>
+    /// <param name="keyColumns">Join key.</param>
+    /// <returns>The select statement. Key columns keep their names. The id is aliased as <c>Id</c>.</returns>
+    string BuildReselectKeyIdsSql(
         string destinationTable,
         string stageTable,
         string idColumn,

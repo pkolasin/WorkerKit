@@ -13,7 +13,13 @@ public abstract partial class WorkerKitSqlDialect
 
         var table = QuoteTemporary(tableName);
         var definitions = string.Join(", ", columns.Select(column =>
-            $"{QuoteIdentifier(column.Name)} {FormatTemporaryColumnType(column.ClrType)} NULL"));
+            $"{QuoteIdentifier(column.Name)} {FormatTemporaryColumn(column)} {(column.IsNullable ? "NULL" : "NOT NULL")}"));
+        var primaryKey = columns.Where(column => column.IsStagePrimaryKey).Select(column => QuoteIdentifier(column.Name)).ToArray();
+        if (primaryKey.Length > 0)
+        {
+            definitions += ", PRIMARY KEY (" + string.Join(", ", primaryKey) + ")";
+        }
+
         return $"CREATE {TemporaryTableKeyword}TABLE {table} ({definitions});";
     }
 
@@ -38,6 +44,23 @@ public abstract partial class WorkerKitSqlDialect
             SELECT {selectList}
             FROM {stage}
             RETURNING {returning};
+            """;
+    }
+
+    /// <inheritdoc />
+    public virtual string BuildBulkInsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns)
+    {
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var columnList = ColumnList(columns);
+        var selectList = string.Join(", ", columns.Select(QuoteIdentifier));
+        return $"""
+            INSERT INTO {destination} ({columnList})
+            SELECT {selectList}
+            FROM {stage};
             """;
     }
 
@@ -79,6 +102,59 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
+    public virtual string BuildBulkUpsertSql(
+        string destinationTable,
+        string stageTable,
+        IReadOnlyList<string> columns,
+        IReadOnlyList<string> keyColumns,
+        bool updateMatched)
+    {
+        EnsureKeys(columns, keyColumns);
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var columnList = ColumnList(columns);
+        var keyList = string.Join(", ", keyColumns.Select(QuoteIdentifier));
+        var projected = string.Join(", ", columns.Select(QuoteIdentifier));
+        var selected = string.Join(", ", columns.Select(column => $"stage.{QuoteIdentifier(column)}"));
+        var conflict = updateMatched
+            ? BuildConflictUpdate(columns, keyColumns)
+            : "DO NOTHING";
+        return $"""
+            INSERT INTO {destination} ({columnList})
+            SELECT {selected}
+            FROM (
+                SELECT {projected},
+                       ROW_NUMBER() OVER (PARTITION BY {keyList} ORDER BY {keyList}) AS wk_rn
+                FROM {stage}
+            ) AS stage
+            WHERE stage.wk_rn = 1
+            ON CONFLICT ({keyList}) {conflict};
+            """;
+    }
+
+    /// <summary>Builds the <c>DO UPDATE SET</c> clause for a matched upsert.</summary>
+    /// <param name="columns">Staged columns.</param>
+    /// <param name="keyColumns">Key columns that are not updated.</param>
+    /// <returns>The conflict action.</returns>
+    protected virtual string BuildConflictUpdate(IReadOnlyList<string> columns, IReadOnlyList<string> keyColumns)
+    {
+        var updates = columns
+            .Where(column => !keyColumns.Contains(column, StringComparer.Ordinal))
+            .Select(column =>
+            {
+                var quoted = QuoteIdentifier(column);
+                return $"{quoted} = excluded.{quoted}";
+            })
+            .ToArray();
+        if (updates.Length == 0)
+        {
+            return "DO NOTHING";
+        }
+
+        return "DO UPDATE SET " + string.Join(", ", updates);
+    }
+
+    /// <inheritdoc />
     public virtual string BuildReselectIdsSql(
         string destinationTable,
         string stageTable,
@@ -106,6 +182,41 @@ public abstract partial class WorkerKitSqlDialect
             FROM {destination} AS existing
             INNER JOIN (
                 SELECT DISTINCT {keys}
+                FROM {stage}
+            ) AS stage ON {match}
+            ORDER BY {order};
+            """;
+    }
+
+    /// <inheritdoc />
+    public virtual string BuildReselectKeyIdsSql(
+        string destinationTable,
+        string stageTable,
+        string idColumn,
+        IReadOnlyList<string> keyColumns)
+    {
+        ArgumentNullException.ThrowIfNull(keyColumns);
+        if (keyColumns.Count == 0)
+        {
+            throw new ArgumentException("At least one key column is required.", nameof(keyColumns));
+        }
+
+        var destination = QuoteIdentifier(destinationTable);
+        var stage = QuoteTemporary(stageTable);
+        var keys = string.Join(", ", keyColumns.Select(column => $"existing.{QuoteIdentifier(column)} AS {QuoteAlias(column)}"));
+        var id = CastId($"existing.{QuoteIdentifier(idColumn)}", QuoteAlias("Id"));
+        var distinct = string.Join(", ", keyColumns.Select(QuoteIdentifier));
+        var match = string.Join(" AND ", keyColumns.Select(column =>
+        {
+            var quoted = QuoteIdentifier(column);
+            return $"existing.{quoted} = stage.{quoted}";
+        }));
+        var order = string.Join(", ", keyColumns.Select(column => $"existing.{QuoteIdentifier(column)}"));
+        return $"""
+            SELECT {keys}, {id}
+            FROM {destination} AS existing
+            INNER JOIN (
+                SELECT DISTINCT {distinct}
                 FROM {stage}
             ) AS stage ON {match}
             ORDER BY {order};

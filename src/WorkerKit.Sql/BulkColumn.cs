@@ -29,8 +29,26 @@ public sealed class BulkColumn<T>
     /// <summary>Reads the column value from one row.</summary>
     public Func<T, object?> Value { get; }
 
+    /// <summary>Optional provider SQL type, for example <c>char(64)</c> or <c>timestamptz</c>.</summary>
+    public string? SqlType { get; init; }
+
+    /// <summary>Optional length used when <see cref="SqlType"/> is a type name without a length.</summary>
+    public int? Length { get; init; }
+
+    /// <summary>When false, the staging column is <c>NOT NULL</c>. The initializer is true.</summary>
+    public bool IsNullable { get; init; } = true;
+
+    /// <summary>When true, the column is part of the staging table primary key.</summary>
+    public bool IsStagePrimaryKey { get; init; }
+
     /// <summary>Definition used to create the temporary table.</summary>
-    public BulkColumnDefinition Definition => new(Name, ClrType);
+    public BulkColumnDefinition Definition => new(Name, ClrType)
+    {
+        SqlType = SqlType,
+        Length = Length,
+        IsNullable = IsNullable,
+        IsStagePrimaryKey = IsStagePrimaryKey,
+    };
 
     /// <summary>Builds a column from a typed selector.</summary>
     /// <typeparam name="TValue">CLR type of the column.</typeparam>
