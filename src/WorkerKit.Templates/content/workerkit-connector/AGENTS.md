@@ -42,6 +42,10 @@ Follow `SamplePollingWorker`.
 
 `RunIterationAsync` ignores `IsEnabled` and does not sleep. The hosted loop honors `IsEnabled`.
 
+## Add a scheduled worker
+
+Subclass `ScheduledWorker` and set `WorkerName` and `Schedule`. Parse the cron with `CronSchedule.Parse`. Register it with `AddScheduledWorker<TWorker>(configuration, name)`, which binds `Scheduled:{name}` by hand: `Cron`, `TimeZone` (default `UTC`), `IncludeSeconds`, `Enabled`, and `RunOnStartup`. `check-config` rejects an empty cron, invalid syntax, an unknown time zone, and an unreachable date. `RunOnStartup` defaults to false. `RunIterationAsync` ignores `IsEnabled` and does not wait for the schedule.
+
 ## Add a queue worker
 
 `QueueWorker<T>` claims batches from `IWorkQueue<T>`. Complete runs only after the handler has stored its result. Release puts the item back on a transient error or on shutdown. Fail quarantines it. A lease that expires is claimed again, so delivery is at-least-once and the handler must be idempotent. Items that share a `PartitionKey` are not leased together. Order is not guaranteed.
@@ -135,7 +139,9 @@ The Windows service is `Contoso.Billing` for instance `default` and `Contoso.Bil
 - Keep command options on the static `CommandSpec`. No reflection over command properties.
 - Do not reuse the root names `run`, `check-config`, `health`, `version`, or `help`.
 - Update `doc/cli.md` when the command tree changes, and keep `CliReference.AssertUpToDate` passing.
-- Do not inject scoped services into a `PeriodicWorker` or `QueueWorker`.
+- Bind a concrete options type by hand in this project when the connector is published Native AOT. Do not rely on `AddValidatedOptions` reflection.
+- Serialize a command result with a source-generated `JsonTypeInfo<T>`.
+- Do not inject scoped services into a `PeriodicWorker`, `ScheduledWorker`, or `QueueWorker`.
 - Leave `Sample:Enabled` and queue `Enabled` flags false until the real call should run.
 - Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name.
 - Do not clear NuGet caches, and do not add a `PackageReference` that replaces WorkerKit.Hosting with a different host stack.
