@@ -5,12 +5,18 @@ WorkerKit.Sql.SqlServer.SqlServerBulkStageWriter.WriteAsync<T>(WorkerKit.Sql.IWo
 WorkerKit.Sql.SqlServer.SqlServerDialect
 WorkerKit.Sql.SqlServer.SqlServerDialect.SqlServerDialect() -> void
 WorkerKit.Sql.SqlServer.SqlServerServiceCollectionExtensions
-override WorkerKit.Sql.SqlServer.SqlServerDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.TimeSpan? lockTimeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.AcquireSchemaSessionLockAsync(System.Data.Common.DbConnection! connection, string! schemaName, System.TimeSpan? lockTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BooleanTypeName.get -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildBulkInsertReturningIdsSql(string! destinationTable, string! stageTable, string! idColumn, System.Collections.Generic.IReadOnlyList<string!>! columns) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildEnsureSchemaMigrationTableSql(string! tableName) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertSchemaMigrationSql(string! tableName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildSchemaMigrationTableExistsSql(string! tableName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildSchemaVersionTableExistsSql() -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertIfMissingInTransactionSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertIfMissingSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
@@ -21,6 +27,7 @@ override WorkerKit.Sql.SqlServer.SqlServerDialect.CreateConnection(string! conne
 override WorkerKit.Sql.SqlServer.SqlServerDialect.ListPredicate(string! column, string! parameterName) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.ReleaseSchemaSessionLockAsync(System.Data.Common.DbConnection! connection, string! schemaName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.RequiresDuplicateKeyRetry.get -> bool
 override WorkerKit.Sql.SqlServer.SqlServerDialect.SplitBatches(string! script) -> System.Collections.Generic.IReadOnlyList<string!>!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.UtcNowExpression.get -> string!

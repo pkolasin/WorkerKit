@@ -37,7 +37,40 @@ public abstract partial class WorkerKitSqlDialect
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken = default) =>
+        AcquireSchemaLockAsync(connection, transaction, schemaName, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task AcquireSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        _ = SqlText.NormalizeSchemaName(schemaName);
+        _ = lockTimeout;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public virtual Task ReleaseSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        _ = SqlText.NormalizeSchemaName(schemaName);
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public abstract string BuildEnsureSchemaVersionTableSql();
@@ -51,6 +84,30 @@ public abstract partial class WorkerKitSqlDialect
 
     /// <inheritdoc />
     public abstract string BuildUpsertSchemaVersionSql();
+
+    /// <inheritdoc />
+    public abstract string BuildEnsureSchemaMigrationTableSql(string tableName);
+
+    /// <inheritdoc />
+    public virtual string BuildGetSchemaMigrationsSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            SELECT version, name, checksum
+            FROM {table}
+            WHERE schema_name = @SchemaName
+            ORDER BY version;
+            """;
+    }
+
+    /// <inheritdoc />
+    public abstract string BuildInsertSchemaMigrationSql(string tableName);
+
+    /// <inheritdoc />
+    public abstract string BuildSchemaMigrationTableExistsSql(string tableName);
+
+    /// <inheritdoc />
+    public abstract string BuildSchemaVersionTableExistsSql();
 
     /// <summary>Adds a trimmed batch when it is not empty.</summary>
     /// <param name="batches">Batch list.</param>

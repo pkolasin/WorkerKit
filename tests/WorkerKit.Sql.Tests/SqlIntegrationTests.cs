@@ -333,7 +333,7 @@ public sealed class SqlIntegrationTests
                     new SchemaMigration(2, $"INSERT INTO {quoted} (id) VALUES (2);"),
                 };
             var runner = new SchemaMigrationRunner(dialect, new SchemaVersionStore(dialect), new ConnectionFactory(dialect, connectionString));
-            await runner.MigrateAsync(schema, migrations);
+            await runner.MigrateAsync(schema, migrations, CancellationToken.None);
 
             await using var connection = dialect.CreateConnection(connectionString);
             await connection.OpenAsync();
@@ -341,7 +341,7 @@ public sealed class SqlIntegrationTests
             Assert.Equal(2, await StoredVersionAsync(connection));
             Assert.Equal(2, await ProbeCountAsync(connection));
 
-            await runner.MigrateAsync(schema, migrations);
+            await runner.MigrateAsync(schema, migrations, CancellationToken.None);
             Assert.Equal(2, await StoredVersionAsync(connection));
             Assert.Equal(2, await ProbeCountAsync(connection));
 

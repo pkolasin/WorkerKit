@@ -229,7 +229,7 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -254,6 +254,45 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
         SET version = excluded.version,
             applied_at = excluded.applied_at;
         """;
+
+    /// <inheritdoc />
+    public override string BuildEnsureSchemaMigrationTableSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            CREATE TABLE IF NOT EXISTS {table} (
+                schema_name TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                checksum TEXT NOT NULL,
+                applied_at TEXT NOT NULL,
+                PRIMARY KEY (schema_name, version)
+            );
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildInsertSchemaMigrationSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            INSERT INTO {table} (schema_name, version, name, checksum, applied_at)
+            VALUES (@SchemaName, @Version, @Name, @Checksum, {UtcNowExpression});
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaMigrationTableExistsSql(string tableName)
+    {
+        var name = tableName.Contains('.', StringComparison.Ordinal)
+            ? tableName[(tableName.LastIndexOf('.') + 1)..]
+            : tableName;
+        return $"SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '{name.Replace("'", "''", StringComparison.Ordinal)}') THEN 1 ELSE 0 END;";
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaVersionTableExistsSql() =>
+        "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'worker_kit_schema_version') THEN 1 ELSE 0 END;";
 
     /// <inheritdoc />
     protected override string FormatTemporaryColumnType(Type clrType) => SqliteTypeNames.Format(clrType);

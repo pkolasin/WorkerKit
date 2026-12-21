@@ -10,11 +10,17 @@ WorkerKit.Sql.PostgreSql.PostgreSqlOptions.PostgreSqlOptions() -> void
 WorkerKit.Sql.PostgreSql.PostgreSqlOptions.Timezone.get -> string!
 WorkerKit.Sql.PostgreSql.PostgreSqlOptions.Timezone.set -> void
 WorkerKit.Sql.PostgreSql.PostgreSqlServiceCollectionExtensions
-override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.AcquireSchemaLockAsync(System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction! transaction, string! schemaName, System.TimeSpan? lockTimeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.AcquireSchemaSessionLockAsync(System.Data.Common.DbConnection! connection, string! schemaName, System.TimeSpan? lockTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BooleanTypeName.get -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildEnsureSchemaMigrationTableSql(string! tableName) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildInsertSchemaMigrationSql(string! tableName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildSchemaMigrationTableExistsSql(string! tableName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildSchemaVersionTableExistsSql() -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildSchemaLockSql() -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildUpsertSchemaVersionSql() -> string!
@@ -23,6 +29,7 @@ override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.CreateConnection(string! con
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ReleaseSchemaSessionLockAsync(System.Data.Common.DbConnection! connection, string! schemaName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.RequiresDuplicateKeyRetry.get -> bool
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.UtcNowExpression.get -> string!
 static WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ClassifyPostgreSqlState(string? sqlState) -> WorkerKit.Sql.WorkerKitSqlErrorKind

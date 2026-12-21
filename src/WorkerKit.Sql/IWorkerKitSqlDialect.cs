@@ -221,7 +221,7 @@ public interface IWorkerKitSqlDialect
     /// Command text that takes the schema lock.
     /// SQL Server calls <c>sp_getapplock</c>. PostgreSQL calls <c>pg_advisory_xact_lock</c>.
     /// SQLite relies on <c>BEGIN IMMEDIATE</c> from <see cref="BeginWriteTransactionAsync"/>.
-    /// <see cref="AcquireSchemaLockAsync"/> binds the parameters and runs it.
+    /// <see cref="AcquireSchemaLockAsync(DbConnection, DbTransaction, string, CancellationToken)"/> binds the parameters and runs it.
     /// </summary>
     /// <returns>The lock statement.</returns>
     string BuildSchemaLockSql();
@@ -244,7 +244,49 @@ public interface IWorkerKitSqlDialect
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the exclusive schema lock on <paramref name="transaction"/> and waits up to <paramref name="lockTimeout"/>.
+    /// Null waits until the lock is granted.
+    /// </summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="transaction">Transaction that owns the lock.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="lockTimeout">Maximum wait, or null for an infinite wait.</param>
+    /// <param name="cancellationToken">Token that cancels the lock command.</param>
+    /// <returns>A task that completes when the lock is held.</returns>
+    Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        TimeSpan? lockTimeout,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes a session-scoped schema lock that survives transaction boundaries.
+    /// Used when a migration runs outside a transaction.
+    /// </summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="lockTimeout">Maximum wait, or null for an infinite wait.</param>
+    /// <param name="cancellationToken">Token that cancels the lock command.</param>
+    /// <returns>A task that completes when the lock is held.</returns>
+    Task AcquireSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken);
+
+    /// <summary>Releases a session-scoped schema lock taken by <see cref="AcquireSchemaSessionLockAsync"/>.</summary>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="schemaName">Logical schema name.</param>
+    /// <param name="cancellationToken">Token that cancels the unlock command.</param>
+    /// <returns>A task that completes when the lock is released.</returns>
+    Task ReleaseSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        CancellationToken cancellationToken);
 
     /// <summary>Creates an unopened connection for <see cref="Provider"/>.</summary>
     /// <param name="connectionString">Provider connection string.</param>
@@ -383,4 +425,28 @@ public interface IWorkerKitSqlDialect
     /// <summary>Inserts or updates the applied version for <c>@SchemaName</c> and <c>@Version</c>.</summary>
     /// <returns>The upsert statement.</returns>
     string BuildUpsertSchemaVersionSql();
+
+    /// <summary>Creates the per-migration history table when it is missing.</summary>
+    /// <param name="tableName">History table name. A schema prefix is <c>schema.table</c>.</param>
+    /// <returns>The create statement.</returns>
+    string BuildEnsureSchemaMigrationTableSql(string tableName);
+
+    /// <summary>Reads applied migrations for <c>@SchemaName</c> ordered by version.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The select statement.</returns>
+    string BuildGetSchemaMigrationsSql(string tableName);
+
+    /// <summary>Inserts one applied migration row.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The insert statement.</returns>
+    string BuildInsertSchemaMigrationSql(string tableName);
+
+    /// <summary>Returns 1 when the history table exists, otherwise 0. The statement does not create the table.</summary>
+    /// <param name="tableName">History table name.</param>
+    /// <returns>The select statement.</returns>
+    string BuildSchemaMigrationTableExistsSql(string tableName);
+
+    /// <summary>Returns 1 when <c>worker_kit_schema_version</c> exists, otherwise 0. The statement does not create the table.</summary>
+    /// <returns>The select statement.</returns>
+    string BuildSchemaVersionTableExistsSql();
 }

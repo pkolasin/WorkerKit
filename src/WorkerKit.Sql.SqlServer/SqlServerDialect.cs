@@ -241,27 +241,97 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
             @Resource = @Resource,
             @LockMode = 'Exclusive',
             @LockOwner = 'Transaction',
-            @LockTimeout = -1;
+            @LockTimeout = @LockTimeout;
         SELECT @result;
         """;
+
+    /// <inheritdoc />
+    public override Task AcquireSchemaLockAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string schemaName,
+        CancellationToken cancellationToken) =>
+        AcquireSchemaLockAsync(connection, transaction, schemaName, lockTimeout: null, cancellationToken);
 
     /// <inheritdoc />
     public override async Task AcquireSchemaLockAsync(
         DbConnection connection,
         DbTransaction transaction,
         string schemaName,
+        TimeSpan? lockTimeout,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(transaction);
+        await AcquireSqlServerLockAsync(
+            connection,
+            transaction,
+            schemaName,
+            lockOwner: "Transaction",
+            lockTimeout,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public override Task AcquireSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken) =>
+        AcquireSqlServerLockAsync(connection, transaction: null, schemaName, "Session", lockTimeout, cancellationToken);
+
+    /// <inheritdoc />
+    public override async Task ReleaseSchemaSessionLockAsync(
+        DbConnection connection,
+        string schemaName,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
         var normalized = NormalizeSchemaName(schemaName);
         await using var command = connection.CreateCommand();
-        command.Transaction = BindTransaction(transaction);
-        command.CommandText = BuildSchemaLockSql();
+        command.CommandText = """
+            DECLARE @result int;
+            EXEC @result = sp_releaseapplock
+                @Resource = @Resource,
+                @LockOwner = 'Session';
+            SELECT @result;
+            """;
         var resource = command.CreateParameter();
         resource.ParameterName = "@Resource";
         resource.Value = "WorkerKit.Schema:" + normalized;
         command.Parameters.Add(resource);
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task AcquireSqlServerLockAsync(
+        DbConnection connection,
+        DbTransaction? transaction,
+        string schemaName,
+        string lockOwner,
+        TimeSpan? lockTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        var normalized = NormalizeSchemaName(schemaName);
+        await using var command = connection.CreateCommand();
+        command.Transaction = BindTransaction(transaction);
+        command.CommandText = $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock
+                @Resource = @Resource,
+                @LockMode = 'Exclusive',
+                @LockOwner = '{lockOwner}',
+                @LockTimeout = @LockTimeout;
+            SELECT @result;
+            """;
+        var resource = command.CreateParameter();
+        resource.ParameterName = "@Resource";
+        resource.Value = "WorkerKit.Schema:" + normalized;
+        command.Parameters.Add(resource);
+        var timeout = command.CreateParameter();
+        timeout.ParameterName = "@LockTimeout";
+        timeout.Value = lockTimeout is null ? -1 : (int)Math.Clamp(lockTimeout.Value.TotalMilliseconds, 0, int.MaxValue);
+        command.Parameters.Add(timeout);
         var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         if (result is int code && code < 0)
         {
@@ -292,6 +362,43 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
             VALUES (@SchemaName, @Version, SYSUTCDATETIME());
         END
         """;
+
+    /// <inheritdoc />
+    public override string BuildEnsureSchemaMigrationTableSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            IF OBJECT_ID(N'{tableName.Replace("'", "''", StringComparison.Ordinal)}', N'U') IS NULL
+            BEGIN
+                CREATE TABLE {table} (
+                    schema_name nvarchar(200) NOT NULL,
+                    version int NOT NULL,
+                    name nvarchar(200) NOT NULL,
+                    checksum char(64) NOT NULL,
+                    applied_at datetime2 NOT NULL,
+                    CONSTRAINT {QuoteIdentifier("PK_" + tableName.Replace('.', '_'))} PRIMARY KEY (schema_name, version)
+                );
+            END
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildInsertSchemaMigrationSql(string tableName)
+    {
+        var table = QuoteIdentifier(tableName);
+        return $"""
+            INSERT INTO {table} (schema_name, version, name, checksum, applied_at)
+            VALUES (@SchemaName, @Version, @Name, @Checksum, SYSUTCDATETIME());
+            """;
+    }
+
+    /// <inheritdoc />
+    public override string BuildSchemaMigrationTableExistsSql(string tableName) =>
+        $"SELECT CASE WHEN OBJECT_ID(N'{tableName.Replace("'", "''", StringComparison.Ordinal)}', N'U') IS NULL THEN 0 ELSE 1 END;";
+
+    /// <inheritdoc />
+    public override string BuildSchemaVersionTableExistsSql() =>
+        "SELECT CASE WHEN OBJECT_ID(N'dbo.worker_kit_schema_version', N'U') IS NULL THEN 0 ELSE 1 END;";
 
     /// <inheritdoc />
     protected override string ReturningList(IReadOnlyList<WorkLeaseReturningColumn> columns)
