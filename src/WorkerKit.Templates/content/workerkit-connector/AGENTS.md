@@ -52,6 +52,8 @@ Subclass `ScheduledWorker` and set `WorkerName` and `Schedule`. Parse the cron w
 
 When `Queue/SampleQueue.cs` is present, copy `SampleQueueWorker`. It is registered with `AddInMemoryQueueWorker` under the name `sample-queue`. `Queue:sample-queue:Enabled` defaults to false. `InMemoryWorkQueue<T>` is not durable.
 
+`IWorkQueueWriter<T>` is the producer seam. `InMemoryWorkQueue<T>` implements it. `WorkerKit.Sql` registers `SqlWorkQueue<T>` with `AddSqlWorkQueue`. SQLite queue files belong on local disk for one node.
+
 For a real queue, register the broker first, then the worker:
 
 ```csharp

@@ -2,7 +2,7 @@
 
 Contracts for a WorkerKit connector:
 
-- queues (`IWorkQueue<T>`, `WorkItem<T>`, `IWorkItemHandler<T>`, `PermanentWorkItemException`)
+- queues (`IWorkQueue<T>`, `IWorkQueueWriter<T>`, `WorkItem<T>`, `WorkItemEnqueueOptions`, `IWorkItemHandler<T>`, `PermanentWorkItemException`)
 - worker heartbeats and iteration observers
 - `IInstanceContext`
 - `WorkerAppIdentity`

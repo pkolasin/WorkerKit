@@ -9,7 +9,7 @@ Process host for a WorkerKit connector:
 - instance directories, single-instance lock, Windows Service and systemd hooks
 - Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`, `ILogFileLocation`, `ILogFlusher`), health checks, the loopback health endpoint, and `health.json` written on each publish. `health` reads that file. `run` keeps console logs on standard output. Other commands, including `mcp serve`, send them to standard error. Optional Serilog writers are the separate `WorkerKit.Logging.Serilog` package
 - OpenTelemetry traces, metrics, and logs (`ActivitySource` and `Meter` name `WorkerKit`). Log export stays owned by this host
-- `PeriodicWorker`, `ScheduledWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>`
+- `PeriodicWorker`, `ScheduledWorker`, `QueueWorker`, `WorkerContext`, and `InMemoryWorkQueue<T>` (`IWorkQueue<T>` and `IWorkQueueWriter<T>`)
 - `PeriodicWorker.Window` waits until `Window.NextOccurrence` before each hosted iteration. `Window.DailyAt` is a local time of day. `RunIterationAsync` does not wait. Inside a subclass the property hides the type, so store `Window.DailyAt` in a field declared with an alias
 - `ScheduledWorker` waits until the next `CronSchedule` occurrence. `CronSchedule` wraps cron parsing and next-occurrence math, including daylight-saving transitions. `AddScheduledWorker` binds `Scheduled:{name}` without reflection. The hosted loop splits waits longer than 24 hours
 - periodic delays use `TimeProvider` (`WorkerContext.Time`, `TimeProvider.System` unless replaced)
