@@ -14,7 +14,7 @@ Process host for a WorkerKit connector:
 - periodic delays use `TimeProvider` (`WorkerContext.Time`, `TimeProvider.System` unless replaced)
 - `IsEnabled` (default true; `QueueWorker` reads `QueueWorkerOptions.Enabled`) stops the hosted loop: one log, no heartbeat, so health is unchanged
 - `RunIterationAsync` and `RunBatchAsync` ignore `IsEnabled`, run `OnStartingAsync` once per instance, and do not sleep; `WorkerAppBuilder.BuildHost` builds the collected host without parsing a command
-- `AddValidatedOptions`, `AddResilientJsonClient`, `AddStreamingClient`, `AddQueueWorker`, `AddInMemoryQueueWorker`, `AddTelemetrySource`
+- `AddValidatedOptions`, `AddResilientJsonClient`, `AddStreamingClient`, `AddQueueWorker`, `AddInMemoryQueueWorker`, `AddTelemetrySource`. `AddValidatedOptions` and the HTTP client helpers bind an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project
 - `AddStreamingClient` omits the standard resilience handler so a large download is not buffered. `SendStreamingAsync` completes after the response headers (`HttpCompletionOption.ResponseHeadersRead`). `HttpClient.Timeout` is infinite
 - `dotnet publish` of a connector copies `deploy/` scripts and writes `workerkit.app.json` (opt out with `-p:WorkerKitDeployScripts=false`)
 

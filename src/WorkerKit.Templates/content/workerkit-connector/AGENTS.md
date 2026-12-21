@@ -7,7 +7,7 @@ The host targets `__TARGET_FRAMEWORK__`. WorkerKit packages also support a `net9
 ## Layout
 
 - `src/Contoso.Billing.Host/Program.cs` creates `WorkerApp`, adds commands, and calls `ConfigureHost`.
-- `AddContosoBillingConnector` in `ContosoBillingConnectorExtensions` is the composition root. Register options, clients, workers, and handlers there.
+- `AddContosoBillingConnector` in `ContosoBillingConnectorExtensions` is the composition root. Register options, clients, workers, and handlers there. `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT connector binds a concrete options type in this project.
 - `SamplePollingWorker` is the periodic worker. `SampleCommand` is the CLI command. `SampleApiClient` is the typed HTTP client.
 - `src/Contoso.Billing.Host/Queue/SampleQueue.cs` exists only when the connector was generated with `--queue`. It is an in-memory sample, not a durable broker.
 - `tests/Contoso.Billing.Tests` uses `WorkerKit.Testing`. `doc/cli.md` is the checked-in `help --markdown` output.

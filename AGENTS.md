@@ -22,7 +22,7 @@ Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Lo
 
 WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, and WorkerKit.Testing ship XML documentation. Every public and protected member needs a `///` comment that matches the code: `summary`, and `param`, `typeparam`, `returns`, and `exception` where they apply. A new or changed public API belongs in that project's `PublicAPI.Unshipped.txt`. Leave `PublicAPI.Shipped.txt` unchanged for an unreleased API.
 
-Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
+Where those switches are set, and the `IsAotCompatible` constraint on WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing, is in `.cursor/rules/public-api.mdc`.
 
 ## CLI output
 
