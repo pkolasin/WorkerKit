@@ -42,6 +42,10 @@ public abstract partial class WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
+    public virtual string BuildInsertIfMissingInTransactionSql(InsertIfMissingSql insert) =>
+        BuildInsertIfMissingSql(insert);
+
+    /// <inheritdoc />
     public virtual string BuildSelectIdByKeySql(InsertIfMissingSql insert)
     {
         ArgumentNullException.ThrowIfNull(insert);

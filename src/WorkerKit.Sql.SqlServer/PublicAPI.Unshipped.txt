@@ -11,6 +11,7 @@ override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildBulkInsertReturningIdsSql
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimByIdSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildClaimSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildEnsureSchemaVersionTableSql() -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertIfMissingInTransactionSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildInsertIfMissingSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildSchemaLockSql() -> string!
@@ -18,6 +19,8 @@ override WorkerKit.Sql.SqlServer.SqlServerDialect.BuildUpsertSchemaVersionSql() 
 override WorkerKit.Sql.SqlServer.SqlServerDialect.CountExpression(string! alias = "Count") -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.SqlServer.SqlServerDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.RequiresDuplicateKeyRetry.get -> bool
 override WorkerKit.Sql.SqlServer.SqlServerDialect.SplitBatches(string! script) -> System.Collections.Generic.IReadOnlyList<string!>!
 override WorkerKit.Sql.SqlServer.SqlServerDialect.UtcNowExpression.get -> string!

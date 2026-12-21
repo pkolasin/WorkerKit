@@ -31,6 +31,8 @@ override WorkerKit.Sql.Sqlite.SqliteDialect.BuildUpsertSchemaVersionSql() -> str
 override WorkerKit.Sql.Sqlite.SqliteDialect.CountExpression(string! alias = "Count") -> string!
 override WorkerKit.Sql.Sqlite.SqliteDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
 override WorkerKit.Sql.Sqlite.SqliteDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.Sqlite.SqliteDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
 override WorkerKit.Sql.Sqlite.SqliteDialect.PrepareConnectionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 override WorkerKit.Sql.Sqlite.SqliteDialect.RequiresDuplicateKeyRetry.get -> bool
 override WorkerKit.Sql.Sqlite.SqliteDialect.UtcNowExpression.get -> string!

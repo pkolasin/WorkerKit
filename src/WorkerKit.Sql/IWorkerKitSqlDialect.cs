@@ -66,6 +66,41 @@ public interface IWorkerKitSqlDialect
     string ListPredicate(string column, string parameterName);
 
     /// <summary>
+    /// Membership predicate for a bound list against a raw SQL expression.
+    /// The expression is not quoted, so callers can pass fragments such as <c>RTRIM(code)</c>.
+    /// </summary>
+    /// <param name="expression">SQL expression. It is not quoted.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expression"/> is empty or white space, or <paramref name="parameterName"/> is not a simple name.</exception>
+    string ListPredicateExpression(string expression, string parameterName);
+
+    /// <summary>
+    /// Negative membership predicate for a bound list.
+    /// SQL Server returns <c>column NOT IN @parameter</c>.
+    /// PostgreSQL returns <c>NOT (column = ANY(@parameter))</c>.
+    /// SQLite returns <c>column NOT IN (SELECT value FROM json_each(@parameter))</c>.
+    /// </summary>
+    /// <param name="column">Column name.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="column"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException">A name is empty or is not a simple name.</exception>
+    string NotInPredicate(string column, string parameterName);
+
+    /// <summary>
+    /// Negative membership predicate for a bound list against a raw SQL expression.
+    /// The expression is not quoted.
+    /// </summary>
+    /// <param name="expression">SQL expression. It is not quoted.</param>
+    /// <param name="parameterName">Parameter name, with or without a leading <c>@</c>.</param>
+    /// <returns>The provider-specific predicate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> or <paramref name="parameterName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expression"/> is empty or white space, or <paramref name="parameterName"/> is not a simple name.</exception>
+    string NotInPredicateExpression(string expression, string parameterName);
+
+    /// <summary>
     /// <c>COUNT</c> cast to a 32-bit integer and aliased.
     /// SQL Server <c>COUNT_BIG</c> and PostgreSQL <c>count</c> both return a 64-bit integer unless they are cast.
     /// </summary>
@@ -152,6 +187,17 @@ public interface IWorkerKitSqlDialect
     /// <exception cref="ArgumentNullException"><paramref name="insert"/> is null.</exception>
     /// <exception cref="ArgumentException">A key column is not one of the inserted columns, or a name is empty.</exception>
     string BuildInsertIfMissingSql(InsertIfMissingSql insert);
+
+    /// <summary>
+    /// Insert-if-missing statement for a caller transaction.
+    /// SQL Server uses <c>WHERE NOT EXISTS</c> with <c>UPDLOCK, HOLDLOCK</c> so a duplicate key does not abort the transaction.
+    /// PostgreSQL and SQLite return the same statement as <see cref="BuildInsertIfMissingSql"/>.
+    /// </summary>
+    /// <param name="insert">Table, columns, and key.</param>
+    /// <returns>The insert statement.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="insert"/> is null.</exception>
+    /// <exception cref="ArgumentException">A key column is not one of the inserted columns, or a name is empty.</exception>
+    string BuildInsertIfMissingInTransactionSql(InsertIfMissingSql insert);
 
     /// <summary>Selects the surrogate id of the row whose key matches the bound parameters.</summary>
     /// <param name="insert">Table and key. <see cref="InsertIfMissingSql.Columns"/> is not used.</param>

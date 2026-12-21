@@ -50,6 +50,7 @@ WorkerKit.Sql.IWorkerKitSqlDialect.BuildCreateTemporaryTableSql(string! tableNam
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildDropTemporaryTableSql(string! tableName) -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildEnsureSchemaVersionTableSql() -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildGetSchemaVersionSql() -> string!
+WorkerKit.Sql.IWorkerKitSqlDialect.BuildInsertIfMissingInTransactionSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildInsertIfMissingSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildInsertMissingSql(string! destinationTable, string! stageTable, System.Collections.Generic.IReadOnlyList<string!>! columns, System.Collections.Generic.IReadOnlyList<string!>! keyColumns) -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.BuildRenewLeaseSql(WorkerKit.Sql.WorkLeaseSql! lease) -> string!
@@ -66,6 +67,9 @@ WorkerKit.Sql.IWorkerKitSqlDialect.IsDeadlock(System.Exception! exception) -> bo
 WorkerKit.Sql.IWorkerKitSqlDialect.IsTransient(System.Exception! exception) -> bool
 WorkerKit.Sql.IWorkerKitSqlDialect.IsUniqueViolation(System.Exception! exception) -> bool
 WorkerKit.Sql.IWorkerKitSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
+WorkerKit.Sql.IWorkerKitSqlDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+WorkerKit.Sql.IWorkerKitSqlDialect.NotInPredicate(string! column, string! parameterName) -> string!
+WorkerKit.Sql.IWorkerKitSqlDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
 WorkerKit.Sql.IWorkerKitSqlDialect.PrepareConnectionAsync(System.Data.Common.DbConnection! connection, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.IWorkerKitSqlDialect.Provider.get -> WorkerKit.Sql.WorkerKitSqlProvider
 WorkerKit.Sql.IWorkerKitSqlDialect.QuoteAlias(string! alias) -> string!
@@ -77,8 +81,8 @@ WorkerKit.Sql.InsertIfMissingSql
 WorkerKit.Sql.InsertIfMissingSql.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Sql.InsertIfMissingSql.IdAlias.get -> string!
 WorkerKit.Sql.InsertIfMissingSql.IdAlias.init -> void
-WorkerKit.Sql.InsertIfMissingSql.IdColumn.get -> string!
-WorkerKit.Sql.InsertIfMissingSql.InsertIfMissingSql(string! table, System.Collections.Generic.IReadOnlyList<string!>! columns, System.Collections.Generic.IReadOnlyList<string!>! keyColumns, string! idColumn = "Id") -> void
+WorkerKit.Sql.InsertIfMissingSql.IdColumn.get -> string?
+WorkerKit.Sql.InsertIfMissingSql.InsertIfMissingSql(string! table, System.Collections.Generic.IReadOnlyList<string!>! columns, System.Collections.Generic.IReadOnlyList<string!>! keyColumns, string? idColumn = "Id") -> void
 WorkerKit.Sql.InsertIfMissingSql.KeyColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Sql.InsertIfMissingSql.Table.get -> string!
 WorkerKit.Sql.PendingSchemaMigration
@@ -238,12 +242,15 @@ abstract WorkerKit.Sql.WorkerKitSqlDialect.GetProviderErrorCode(System.Exception
 abstract WorkerKit.Sql.WorkerKitSqlDialect.IdentifierClose.get -> char
 abstract WorkerKit.Sql.WorkerKitSqlDialect.IdentifierOpen.get -> char
 abstract WorkerKit.Sql.WorkerKitSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
+abstract WorkerKit.Sql.WorkerKitSqlDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+abstract WorkerKit.Sql.WorkerKitSqlDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
 abstract WorkerKit.Sql.WorkerKitSqlDialect.RequiresDuplicateKeyRetry.get -> bool
 abstract WorkerKit.Sql.WorkerKitSqlDialect.UtcNowExpression.get -> string!
 const WorkerKit.Sql.SchemaMigrationOptions.DefaultHistoryTableName = "worker_kit_schema_migration" -> string!
 const WorkerKit.Sql.WorkerKitSqlDialect.SchemaVersionTableName = "worker_kit_schema_version" -> string!
 static WorkerKit.Sql.BulkColumn<T>.For<TValue>(string! name, System.Func<T, TValue>! value) -> WorkerKit.Sql.BulkColumn<T>!
 static WorkerKit.Sql.WorkerKitInsert.InsertIfMissingAsync(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, WorkerKit.Sql.InsertIfMissingSql! insert, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, object?>>! parameters, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long?>!
+static WorkerKit.Sql.WorkerKitInsert.TryInsertIfMissingAsync(WorkerKit.Sql.IWorkerKitSqlDialect! dialect, System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction, WorkerKit.Sql.InsertIfMissingSql! insert, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, object?>>! parameters, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static WorkerKit.Sql.WorkerKitSql.TryParseProvider(string? provider, out WorkerKit.Sql.WorkerKitSqlProvider parsed) -> bool
 static WorkerKit.Sql.WorkerKitSqlDialect.AddBatch(System.Collections.Generic.List<string!>! batches, System.Text.StringBuilder! current) -> void
 static WorkerKit.Sql.WorkerKitSqlDialect.AdvisoryLockKey(string! schemaName) -> (int Key1, int Key2)
@@ -260,7 +267,9 @@ virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildCountStagedKeysSql(string! stageT
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildCreateTemporaryTableSql(string! tableName, System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.BulkColumnDefinition!>! columns) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildDropTemporaryTableSql(string! tableName) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildGetSchemaVersionSql() -> string!
+virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildInsertIfMissingInTransactionSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildInsertIfMissingSql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!
+virtual WorkerKit.Sql.WorkerKitSqlDialect.NotInPredicate(string! column, string! parameterName) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildInsertMissingSql(string! destinationTable, string! stageTable, System.Collections.Generic.IReadOnlyList<string!>! columns, System.Collections.Generic.IReadOnlyList<string!>! keyColumns) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildReselectIdsSql(string! destinationTable, string! stageTable, string! idColumn, System.Collections.Generic.IReadOnlyList<string!>! keyColumns) -> string!
 virtual WorkerKit.Sql.WorkerKitSqlDialect.BuildSelectIdByKeySql(WorkerKit.Sql.InsertIfMissingSql! insert) -> string!

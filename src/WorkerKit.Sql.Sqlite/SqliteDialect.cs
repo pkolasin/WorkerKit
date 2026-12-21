@@ -43,7 +43,21 @@ public sealed class SqliteDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     public override string ListPredicate(string column, string parameterName) =>
-        $"{QuoteIdentifier(column)} IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+        ListPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public override string ListPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+    }
+
+    /// <inheritdoc />
+    public override string NotInPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} NOT IN (SELECT value FROM json_each({ParameterName(parameterName)}))";
+    }
 
     /// <inheritdoc />
     public override string CountExpression(string alias = "Count")

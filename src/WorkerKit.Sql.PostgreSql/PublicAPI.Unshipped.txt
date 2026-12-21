@@ -21,6 +21,8 @@ override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.BuildUpsertSchemaVersionSql(
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.CountExpression(string! alias = "Count") -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.CreateConnection(string! connectionString) -> System.Data.Common.DbConnection!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ListPredicate(string! column, string! parameterName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ListPredicateExpression(string! expression, string! parameterName) -> string!
+override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.NotInPredicateExpression(string! expression, string! parameterName) -> string!
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.RequiresDuplicateKeyRetry.get -> bool
 override WorkerKit.Sql.PostgreSql.PostgreSqlDialect.UtcNowExpression.get -> string!
 static WorkerKit.Sql.PostgreSql.PostgreSqlDialect.ClassifyPostgreSqlState(string? sqlState) -> WorkerKit.Sql.WorkerKitSqlErrorKind

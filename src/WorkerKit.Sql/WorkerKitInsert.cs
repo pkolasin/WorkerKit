@@ -4,7 +4,7 @@ namespace WorkerKit.Sql;
 /// Inserts a row when its key is missing and returns the surrogate id.
 /// PostgreSQL and SQLite use <c>ON CONFLICT DO NOTHING</c> and re-read when the statement returns no id.
 /// SQL Server inserts and, on errors 2601 or 2627, re-reads the existing id.
-/// Call the SQL Server path without a transaction: a duplicate key aborts the transaction that contained the insert.
+/// Inside a caller transaction, SQL Server uses <c>WHERE NOT EXISTS</c> with <c>UPDLOCK, HOLDLOCK</c> so a duplicate key does not abort the transaction.
 /// </summary>
 public static class WorkerKitInsert
 {
@@ -14,13 +14,13 @@ public static class WorkerKitInsert
     /// </summary>
     /// <param name="dialect">Dialect that renders the statements and classifies unique violations.</param>
     /// <param name="connection">Open connection.</param>
-    /// <param name="transaction">Transaction for the PostgreSQL or SQLite statement. Pass null for SQL Server.</param>
-    /// <param name="insert">Table, columns, and key.</param>
+    /// <param name="transaction">Optional caller transaction. SQL Server uses the hold-lock insert when this is set.</param>
+    /// <param name="insert">Table, columns, and key. <see cref="InsertIfMissingSql.IdColumn"/> is required.</param>
     /// <param name="parameters">Parameter names and values that match <see cref="InsertIfMissingSql.Columns"/>. Enum values are bound as their underlying integer.</param>
     /// <param name="cancellationToken">Token that cancels the commands.</param>
     /// <returns>The existing or new id, or null when the key is not present after the conflict.</returns>
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <exception cref="InvalidOperationException">SQL Server reports a unique violation while <paramref name="transaction"/> is set.</exception>
+    /// <exception cref="ArgumentException"><see cref="InsertIfMissingSql.IdColumn"/> is null.</exception>
     public static async Task<long?> InsertIfMissingAsync(
         IWorkerKitSqlDialect dialect,
         DbConnection connection,
@@ -33,12 +33,20 @@ public static class WorkerKitInsert
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(insert);
         ArgumentNullException.ThrowIfNull(parameters);
+        if (string.IsNullOrWhiteSpace(insert.IdColumn))
+        {
+            throw new ArgumentException("InsertIfMissingAsync requires InsertIfMissingSql.IdColumn.", nameof(insert));
+        }
+
+        var sql = transaction is null
+            ? dialect.BuildInsertIfMissingSql(insert)
+            : dialect.BuildInsertIfMissingInTransactionSql(insert);
         try
         {
             var inserted = await SqlCommands.ExecuteScalarAsync<long?>(
                 connection,
                 dialect.BindTransaction(transaction),
-                dialect.BuildInsertIfMissingSql(insert),
+                sql,
                 parameters,
                 cancellationToken).ConfigureAwait(false);
             if (inserted is not null)
@@ -51,7 +59,7 @@ public static class WorkerKitInsert
             if (transaction is not null)
             {
                 throw new InvalidOperationException(
-                    "SQL Server reported a duplicate key inside a transaction. Roll that transaction back and call InsertIfMissingAsync without a transaction so the existing id can be read.",
+                    "SQL Server reported a duplicate key inside a transaction. Use the hold-lock insert path so the existing id can be read.",
                     exception);
             }
         }
@@ -62,5 +70,59 @@ public static class WorkerKitInsert
             dialect.BuildSelectIdByKeySql(insert),
             parameters,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Inserts the row when the key is missing.
+    /// The statement does not return an id. <see cref="InsertIfMissingSql.IdColumn"/> may be null.
+    /// </summary>
+    /// <param name="dialect">Dialect that renders the statements and classifies unique violations.</param>
+    /// <param name="connection">Open connection.</param>
+    /// <param name="transaction">Optional caller transaction. SQL Server uses the hold-lock insert when this is set.</param>
+    /// <param name="insert">Table, columns, and key.</param>
+    /// <param name="parameters">Parameter names and values that match <see cref="InsertIfMissingSql.Columns"/>.</param>
+    /// <param name="cancellationToken">Token that cancels the commands.</param>
+    /// <returns>True when a row was inserted. False when the key already existed.</returns>
+    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+    public static async Task<bool> TryInsertIfMissingAsync(
+        IWorkerKitSqlDialect dialect,
+        DbConnection connection,
+        DbTransaction? transaction,
+        InsertIfMissingSql insert,
+        IReadOnlyList<KeyValuePair<string, object?>> parameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dialect);
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(insert);
+        ArgumentNullException.ThrowIfNull(parameters);
+        var statement = new InsertIfMissingSql(insert.Table, insert.Columns, insert.KeyColumns, idColumn: null)
+        {
+            IdAlias = insert.IdAlias,
+        };
+        var sql = transaction is null
+            ? dialect.BuildInsertIfMissingSql(statement)
+            : dialect.BuildInsertIfMissingInTransactionSql(statement);
+        try
+        {
+            var affected = await SqlCommands.ExecuteAsync(
+                connection,
+                dialect.BindTransaction(transaction),
+                sql,
+                parameters,
+                cancellationToken).ConfigureAwait(false);
+            return affected > 0;
+        }
+        catch (Exception exception) when (dialect.RequiresDuplicateKeyRetry && dialect.IsUniqueViolation(exception))
+        {
+            if (transaction is not null)
+            {
+                throw new InvalidOperationException(
+                    "SQL Server reported a duplicate key inside a transaction. Use the hold-lock insert path.",
+                    exception);
+            }
+
+            return false;
+        }
     }
 }

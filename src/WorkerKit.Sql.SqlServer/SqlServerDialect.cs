@@ -38,7 +38,21 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     public override string ListPredicate(string column, string parameterName) =>
-        $"{QuoteIdentifier(column)} IN {ParameterName(parameterName)}";
+        ListPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public override string ListPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} IN {ParameterName(parameterName)}";
+    }
+
+    /// <inheritdoc />
+    public override string NotInPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} NOT IN {ParameterName(parameterName)}";
+    }
 
     /// <inheritdoc />
     public override string CountExpression(string alias = "Count")
@@ -129,7 +143,14 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
     }
 
     /// <inheritdoc />
-    public override string BuildInsertIfMissingSql(InsertIfMissingSql insert)
+    public override string BuildInsertIfMissingSql(InsertIfMissingSql insert) =>
+        BuildSqlServerInsertIfMissingSql(insert, holdLock: false);
+
+    /// <inheritdoc />
+    public override string BuildInsertIfMissingInTransactionSql(InsertIfMissingSql insert) =>
+        BuildSqlServerInsertIfMissingSql(insert, holdLock: true);
+
+    private string BuildSqlServerInsertIfMissingSql(InsertIfMissingSql insert, bool holdLock)
     {
         ArgumentNullException.ThrowIfNull(insert);
         foreach (var key in insert.KeyColumns)
@@ -145,11 +166,29 @@ public sealed class SqlServerDialect : WorkerKitSqlDialect
         var table = QuoteIdentifier(insert.Table);
         var columns = insert.Columns.Select(QuoteIdentifier).ToArray();
         var parameters = insert.Columns.Select(ParameterName).ToArray();
-        var output = CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        var output = string.IsNullOrWhiteSpace(insert.IdColumn)
+            ? ""
+            : "OUTPUT " + CastId($"inserted.{QuoteIdentifier(insert.IdColumn)}", QuoteAlias(insert.IdAlias));
+        if (!holdLock)
+        {
+            var outputClause = output.Length == 0 ? "" : output + Environment.NewLine;
+            return $"""
+                INSERT INTO {table} ({string.Join(", ", columns)})
+                {outputClause}VALUES ({string.Join(", ", parameters)});
+                """;
+        }
+
+        var match = string.Join(" AND ", insert.KeyColumns.Select(column =>
+            $"{QuoteIdentifier(column)} = {ParameterName(column)}"));
+        var outputLine = output.Length == 0 ? "" : output + Environment.NewLine;
         return $"""
             INSERT INTO {table} ({string.Join(", ", columns)})
-            OUTPUT {output}
-            VALUES ({string.Join(", ", parameters)});
+            {outputLine}SELECT {string.Join(", ", parameters)}
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM {table} WITH (UPDLOCK, HOLDLOCK)
+                WHERE {match}
+            );
             """;
     }
 

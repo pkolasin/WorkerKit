@@ -68,6 +68,16 @@ public abstract partial class WorkerKitSqlDialect : IWorkerKitSqlDialect
     public abstract string ListPredicate(string column, string parameterName);
 
     /// <inheritdoc />
+    public abstract string ListPredicateExpression(string expression, string parameterName);
+
+    /// <inheritdoc />
+    public virtual string NotInPredicate(string column, string parameterName) =>
+        NotInPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public abstract string NotInPredicateExpression(string expression, string parameterName);
+
+    /// <inheritdoc />
     public abstract string CountExpression(string alias = "Count");
 
     /// <inheritdoc />

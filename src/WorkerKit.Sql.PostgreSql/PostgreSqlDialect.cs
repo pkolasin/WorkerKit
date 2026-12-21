@@ -38,7 +38,21 @@ public sealed class PostgreSqlDialect : WorkerKitSqlDialect
 
     /// <inheritdoc />
     public override string ListPredicate(string column, string parameterName) =>
-        $"{QuoteIdentifier(column)} = ANY({ParameterName(parameterName)})";
+        ListPredicateExpression(QuoteIdentifier(column), parameterName);
+
+    /// <inheritdoc />
+    public override string ListPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"{expression.Trim()} = ANY({ParameterName(parameterName)})";
+    }
+
+    /// <inheritdoc />
+    public override string NotInPredicateExpression(string expression, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expression);
+        return $"NOT ({expression.Trim()} = ANY({ParameterName(parameterName)}))";
+    }
 
     /// <inheritdoc />
     public override string CountExpression(string alias = "Count")
