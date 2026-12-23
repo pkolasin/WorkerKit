@@ -9,6 +9,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Serilog.Core;
+using Serilog.Events;
 using WorkerKit.Abstractions.Commands;
 using WorkerKit.Hosting;
 using WorkerKit.Hosting.Logging;
@@ -205,6 +207,168 @@ public sealed class SerilogLoggingTests
         Assert.Contains(ReadOwnLines(root), line => line.Contains("flush-before-dispose", StringComparison.Ordinal));
     }
 
+
+    [Fact]
+    public void Configure_callback_receives_events_with_default_enrichers()
+    {
+        var sink = new RecordingSink();
+        var root = NewRoot();
+        using var host = WorkerHostBuilder.Create(
+            [],
+            contentRoot: root,
+            environmentName: "Production",
+            operatingSystemIntegration: false,
+            configureHost: builder => builder.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(sink))).Build();
+
+        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("callback-marker {Item}", 42);
+        Flush(host);
+        host.Dispose();
+
+        var logEvent = Assert.Single(sink.Events, e => e.RenderMessage().Contains("callback-marker", StringComparison.Ordinal));
+        Assert.True(logEvent.Properties.ContainsKey("Application"));
+        Assert.True(logEvent.Properties.TryGetValue("Instance", out var instanceProp));
+        Assert.Equal("default", ((ScalarValue)instanceProp).Value);
+        Assert.Contains(ReadOwnLines(root), line => line.Contains("callback-marker", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Service_provider_callback_resolves_registered_sink()
+    {
+        var sink = new RecordingSink();
+        RecordingSink? resolved = null;
+        await using var tester = WorkerAppTester.Create<SerilogLoggingTests>()
+            .ConfigureApp(app =>
+            {
+                app.ConfigureHost(builder => builder.Services.AddSingleton(sink));
+                app.AddWorkerSerilog((services, cfg) =>
+                {
+                    resolved = services.GetRequiredService<RecordingSink>();
+                    cfg.WriteTo.Sink(resolved);
+                });
+                app.Commands.Add<MarkerCommand>();
+            })
+            .Build();
+
+        var result = await tester.RunCommandAsync("marker");
+        Assert.Equal(0, result.ExitCode);
+
+        Assert.Same(sink, resolved);
+        var logEvent = Assert.Single(sink.Events, e => e.RenderMessage().Contains("stderr-log-marker", StringComparison.Ordinal));
+        Assert.True(logEvent.Properties.ContainsKey("Application"));
+        Assert.True(logEvent.Properties.ContainsKey("Instance"));
+    }
+
+    [Fact]
+    public async Task Callback_preserves_standard_error_routing_and_opentelemetry_export()
+    {
+        var sink = new RecordingSink();
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousErr = Console.Error;
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+        try
+        {
+            await using var tester = WorkerAppTester.Create<SerilogLoggingTests>()
+                .ConfigureApp(app =>
+                {
+                    app.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(sink));
+                    app.Commands.Add<MarkerCommand>();
+                })
+                .Build();
+            var result = await tester.RunCommandAsync("marker");
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("command-output-marker", result.StandardOutput, StringComparison.Ordinal);
+            Assert.DoesNotContain("stderr-log-marker", result.StandardOutput, StringComparison.Ordinal);
+            Assert.DoesNotContain("stderr-log-marker", stdout.ToString(), StringComparison.Ordinal);
+            Assert.Contains("stderr-log-marker", stderr.ToString(), StringComparison.Ordinal);
+            Assert.Contains(sink.Events, e => e.RenderMessage().Contains("stderr-log-marker", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousErr);
+        }
+
+        var bodies = new List<byte[]>();
+        using var listener = StartCollector(bodies);
+        var endpoint = listener.Prefixes.Single().TrimEnd('/');
+        var root = NewRoot();
+        var otelSink = new RecordingSink();
+        using var host = WorkerHostBuilder.Create(
+            [],
+            contentRoot: root,
+            environmentName: "Production",
+            operatingSystemIntegration: false,
+            enableTelemetry: true,
+            configureHost: builder =>
+            {
+                builder.Configuration.AddInMemoryCollection(
+                [
+                    new KeyValuePair<string, string?>("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint),
+                    new KeyValuePair<string, string?>("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"),
+                    new KeyValuePair<string, string?>("Logging:LogLevel:Default", "Information"),
+                ]);
+                builder.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(otelSink));
+            }).Build();
+
+        const string marker = "otlp-callback-marker-9b2e";
+        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation(marker);
+        Flush(host);
+        TelemetryShutdown.EnsureStarted(host.Services);
+        TelemetryShutdown.Flush(host.Services);
+        host.Dispose();
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline && CountRequestsContaining(bodies, marker) == 0)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(1, CountRequestsContaining(bodies, marker));
+        Assert.Single(otelSink.Events, e => e.RenderMessage().Contains(marker, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Repeated_AddWorkerSerilog_calls_are_idempotent_and_run_callbacks_in_order()
+    {
+        var order = new List<string>();
+        var sinkA = new RecordingSink();
+        var sinkB = new RecordingSink();
+        var root = NewRoot();
+        using var host = WorkerHostBuilder.Create(
+            [],
+            contentRoot: root,
+            environmentName: "Production",
+            operatingSystemIntegration: false,
+            configureHost: builder =>
+            {
+                builder.AddWorkerSerilog();
+                builder.AddWorkerSerilog((Action<global::Serilog.LoggerConfiguration>?)null);
+                builder.AddWorkerSerilog((Action<IServiceProvider, global::Serilog.LoggerConfiguration>?)null);
+                builder.AddWorkerSerilog(cfg =>
+                {
+                    order.Add("first");
+                    cfg.WriteTo.Sink(sinkA);
+                });
+                builder.AddWorkerSerilog((_, cfg) =>
+                {
+                    order.Add("second");
+                    cfg.WriteTo.Sink(sinkB);
+                });
+            }).Build();
+
+        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("idempotent-callback-marker");
+        Flush(host);
+        host.Dispose();
+
+        Assert.Equal(["first", "second"], order);
+        Assert.Single(sinkA.Events, e => e.RenderMessage().Contains("idempotent-callback-marker", StringComparison.Ordinal));
+        Assert.Single(sinkB.Events, e => e.RenderMessage().Contains("idempotent-callback-marker", StringComparison.Ordinal));
+        Assert.Equal(1, ReadOwnLines(root).Count(line => line.Contains("idempotent-callback-marker", StringComparison.Ordinal)));
+    }
+
     private static async Task AssertConsoleGoesToStandardError(bool configureSerilogSection)
     {
         var stdout = new StringWriter();
@@ -387,6 +551,32 @@ public sealed class SerilogLoggingTests
     {
         var result = await session.Client.ReadResourceAsync(uri);
         return ((TextResourceContents)result.Contents[0]).Text;
+    }
+
+
+    private sealed class RecordingSink : ILogEventSink
+    {
+        private readonly object _gate = new();
+        private readonly List<LogEvent> _events = [];
+
+        public IReadOnlyList<LogEvent> Events
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _events];
+                }
+            }
+        }
+
+        public void Emit(LogEvent logEvent)
+        {
+            lock (_gate)
+            {
+                _events.Add(logEvent);
+            }
+        }
     }
 
     private sealed class MarkerCommand : IWorkerCommand
