@@ -87,7 +87,7 @@ public sealed class DashboardMetricsCollector : IDisposable
             {
                 case "worker.iterations":
                     acc.Iterations += measurement;
-                    if (!string.Equals(ReadTag(tags, "outcome"), "ok", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(ReadTag(tags, "outcome"), "failure", StringComparison.OrdinalIgnoreCase))
                     {
                         acc.FailedIterations += measurement;
                     }

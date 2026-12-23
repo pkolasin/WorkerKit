@@ -56,10 +56,7 @@ public sealed class DelegateDashboardConsoleFactory(
 
     public bool IsOutputRedirected => isOutputRedirected;
 
-    public bool IsNoColor => isNoColor || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
+    public bool IsNoColor => isNoColor;
 
-    public bool IsDumbTerminal => isDumbTerminal || string.Equals(
-        Environment.GetEnvironmentVariable("TERM"),
-        "dumb",
-        StringComparison.OrdinalIgnoreCase);
+    public bool IsDumbTerminal => isDumbTerminal;
 }
