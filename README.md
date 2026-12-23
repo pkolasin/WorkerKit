@@ -68,7 +68,7 @@ The 11 packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
-A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. The first release tag is `v0.1.0-preview.1`, which packs `0.1.0-preview.1` and publishes the packages named in that workflow, and their symbol packages, to nuget.org. CI and release both pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates.
+A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](.github/workflows/release.yml), from the tag of a published GitHub Release. For example, the tag `v0.2.0-preview` packs `0.2.0-preview` and publishes all 11 packages named in that workflow, and their symbol packages, to nuget.org. Release notes for each version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Create a connector
 
