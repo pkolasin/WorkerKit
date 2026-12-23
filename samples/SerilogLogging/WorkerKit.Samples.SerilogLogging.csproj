@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>WorkerKit.Samples.SerilogLogging</RootNamespace>
+    <AssemblyName>WorkerKit.Samples.SerilogLogging</AssemblyName>
+    <Product>WorkerKitSerilogLogging</Product>
+    <IsPackable>false</IsPackable>
+    <Description>Standalone reference sample for WorkerKit.Logging.Serilog and additional Serilog sinks. Not a published package.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Logging.Serilog\WorkerKit.Logging.Serilog.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog.Sinks.Seq" />
+  </ItemGroup>
+</Project>
