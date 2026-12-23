@@ -61,6 +61,29 @@ public static class WorkerModuleBuilderExtensions
         return builder;
     }
 
+    /// <summary>
+    /// Adds <paramref name="descriptor"/> to the module catalog of <paramref name="builder"/> if no module with the same
+    /// name (ignoring case) is already registered.
+    /// </summary>
+    /// <param name="builder">Host application builder. It can be called before or after WorkerKit is added to the builder.</param>
+    /// <param name="descriptor">Module to register.</param>
+    /// <returns><see langword="true"/> when the module was added; <see langword="false"/> when a module with the same name is already registered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="descriptor"/> is <see langword="null"/>.</exception>
+    public static bool TryRegisterWorkerModule(this IHostApplicationBuilder builder, WorkerModuleDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(descriptor);
+        var catalog = WorkerModuleCatalog.Find(builder.Services);
+        if (catalog is null)
+        {
+            catalog = new WorkerModuleCatalog();
+            builder.Services.AddSingleton(catalog);
+            builder.Services.TryAddSingleton<IWorkerModuleCatalog>(catalog);
+        }
+
+        return catalog.TryAdd(descriptor);
+    }
+
     /// <summary>Adds a module named <paramref name="name"/> to the module catalog of <paramref name="builder"/>.</summary>
     /// <param name="builder">Host application builder. It can be called before or after WorkerKit is added to the builder.</param>
     /// <param name="name">Module name.</param>

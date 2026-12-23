@@ -261,6 +261,32 @@ public sealed class WorkerCommands
         return root;
     }
 
+    /// <summary>
+    /// Parses <paramref name="args"/> and executes the selected command against an already-built <paramref name="host"/>.
+    /// </summary>
+    /// <param name="host">
+    /// Built host whose services are used by commands and which is started when <c>run</c> (or no command) is selected.
+    /// The caller remains responsible for disposing <paramref name="host"/>.
+    /// </param>
+    /// <param name="args">Command-line arguments to parse.</param>
+    /// <param name="cancellationToken">Token passed to command invocation.</param>
+    /// <returns>The command's exit code.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="host"/> or <paramref name="args"/> is <see langword="null"/>.</exception>
+    public async Task<int> RunAsync(IHost host, string[] args, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(args);
+        _plan.SetPrebuiltHost(host);
+        try
+        {
+            return await Parse(args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _plan.ClearPrebuiltHost();
+        }
+    }
+
     /// <summary>Builds the tree and parses <paramref name="args"/>.</summary>
     /// <param name="args">Arguments to parse.</param>
     /// <returns>The parse result.</returns>

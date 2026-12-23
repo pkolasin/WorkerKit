@@ -11,6 +11,7 @@ internal sealed class WorkerHostPlan
     private readonly List<Action<IHostApplicationBuilder>> _configure = [];
     private Func<bool, bool, IHost>? _customHostFactory;
     private WorkerModuleCatalog? _modules;
+    private IHost? _prebuiltHost;
 
     public WorkerHostPlan(string[] args, WorkerAppIdentity? identity)
     {
@@ -28,6 +29,16 @@ internal sealed class WorkerHostPlan
     public bool HasConfiguration => _configure.Count > 0;
 
     public bool HasCustomHostFactory => _customHostFactory is not null;
+
+    internal IHost? PrebuiltHost => _prebuiltHost;
+
+    internal void SetPrebuiltHost(IHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        _prebuiltHost = host;
+    }
+
+    internal void ClearPrebuiltHost() => _prebuiltHost = null;
 
     internal void UseModules(WorkerModuleCatalog modules) => _modules = modules;
 

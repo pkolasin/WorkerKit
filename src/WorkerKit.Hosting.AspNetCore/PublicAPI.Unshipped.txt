@@ -1,0 +1,10 @@
+#nullable enable
+WorkerKit.Hosting.AspNetCore.WebApplicationExtensions
+static WorkerKit.Hosting.AspNetCore.WebApplicationExtensions.RunWorkerKitAsync(this Microsoft.AspNetCore.Builder.WebApplication! app, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.AspNetCore.WorkerWebHost
+static WorkerKit.Hosting.AspNetCore.WorkerWebHost.CreateBuilder(Microsoft.AspNetCore.Builder.WebApplicationOptions! options) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHost.CreateBuilder(string![]! args) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.AddWorkerKitWebHost(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, string![]! args, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configureOptions = null) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.ConfigureWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, System.Action<WorkerKit.Hosting.WorkerCommands!>! configure) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.GetWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder) -> WorkerKit.Hosting.WorkerCommands!

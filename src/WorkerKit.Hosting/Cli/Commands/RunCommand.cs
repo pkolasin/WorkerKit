@@ -21,14 +21,18 @@ internal static class RunCommand
     public static async Task<int> ExecuteAsync(WorkerHostPlan plan, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        var ownsHost = plan.PrebuiltHost is null;
+        IHost? host = null;
         try
         {
-            using var host = plan.BuildHost(enableTelemetry: true, forRun: true);
+            host = plan.PrebuiltHost ?? plan.BuildHost(enableTelemetry: true, forRun: true);
             var redactor = host.Services.GetService<IRedactor>();
-            var agentFailures = AgentCommandValidation.Failures(host.Services);
-            if (agentFailures.Count > 0)
+            var failures = new List<string>();
+            failures.AddRange(AgentCommandValidation.Failures(host.Services));
+            failures.AddRange(StartupValidation.GetFailures(host.Services));
+            if (failures.Count > 0)
             {
-                WriteError(new OptionsValidationException("Commands", typeof(WorkerCommandCatalog), agentFailures), redactor);
+                WriteError(new OptionsValidationException("Configuration", typeof(WorkerCommandCatalog), failures), redactor);
                 return ExitCodes.Error;
             }
 
@@ -62,8 +66,15 @@ internal static class RunCommand
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            WriteError(exception, null);
+            WriteError(exception, host?.Services.GetService<IRedactor>());
             return ExitCodes.Error;
+        }
+        finally
+        {
+            if (ownsHost)
+            {
+                host?.Dispose();
+            }
         }
     }
 

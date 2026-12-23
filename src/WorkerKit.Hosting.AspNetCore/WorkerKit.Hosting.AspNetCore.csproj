@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>WorkerKit.Hosting.AspNetCore</RootNamespace>
+    <Description>ASP.NET Core web host integration, Kestrel health endpoints, CLI-before-Kestrel lifecycle, web modules, and OpenTelemetry instrumentation for WorkerKit.</Description>
+    <PackageDescription>ASP.NET Core web host integration, Kestrel health endpoints, CLI-before-Kestrel lifecycle, web modules, and OpenTelemetry instrumentation for WorkerKit.</PackageDescription>
+    <PackageTags>workerkit;aspnetcore;web;hosting;health</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+  </ItemGroup>
+</Project>

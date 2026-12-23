@@ -1,0 +1,117 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace WorkerKit.Hosting.AspNetCore;
+
+/// <summary>
+/// Registers WorkerKit hosting services, CLI commands, and ASP.NET Core integration on a <see cref="WebApplicationBuilder"/>.
+/// </summary>
+public static class WorkerWebHostBuilderExtensions
+{
+    /// <summary>
+    /// Applies WorkerKit host setup to <paramref name="builder"/> for an ASP.NET Core web application.
+    /// <see cref="WorkerHostOptions.HttpHealthListener"/> is always set to <see langword="false"/> so Kestrel
+    /// owns HTTP health endpoints and <c>HealthEndpointWorker</c> is never registered.
+    /// </summary>
+    /// <param name="builder">The ASP.NET Core application builder.</param>
+    /// <param name="args">Command-line arguments used for instance resolution and CLI dispatch.</param>
+    /// <param name="configureOptions">Optional callback to configure <see cref="WorkerHostOptions"/>.</param>
+    /// <returns><paramref name="builder"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="args"/> is <see langword="null"/>.</exception>
+    public static WebApplicationBuilder AddWorkerKitWebHost(
+        this WebApplicationBuilder builder,
+        string[] args,
+        Action<WorkerHostOptions>? configureOptions = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(args);
+
+        var options = new WorkerHostOptions
+        {
+            HttpHealthListener = false,
+        };
+        configureOptions?.Invoke(options);
+        options.HttpHealthListener = false;
+
+        ((IHostApplicationBuilder)builder).AddWorkerKit(args, hostOptions =>
+        {
+            hostOptions.ContentRoot = options.ContentRoot;
+            hostOptions.EnvironmentName = options.EnvironmentName;
+            hostOptions.EnableTelemetry = options.EnableTelemetry;
+            hostOptions.Identity = options.Identity;
+            hostOptions.OperatingSystemIntegration = options.OperatingSystemIntegration;
+            hostOptions.HttpHealthListener = false;
+        });
+
+        var state = WorkerWebHostState.GetOrCreate(builder.Services);
+        state.Args = args;
+        if (state.Commands is null)
+        {
+            var commands = WorkerCommands.Create(args, options.Identity);
+            state.Commands = commands;
+            builder.Services.TryAddSingleton(commands);
+            builder.Services.TryAddSingleton(commands.Catalog);
+
+            foreach (var deferred in state.DeferredCommandConfigurators)
+            {
+                deferred(commands);
+            }
+
+            state.DeferredCommandConfigurators.Clear();
+        }
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Returns the <see cref="WorkerCommands"/> catalog registered on <paramref name="builder"/> by
+    /// <see cref="AddWorkerKitWebHost"/>.
+    /// </summary>
+    /// <param name="builder">The ASP.NET Core application builder.</param>
+    /// <returns>The <see cref="WorkerCommands"/> catalog for this web host.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="AddWorkerKitWebHost"/> has not been called on <paramref name="builder"/>.</exception>
+    public static WorkerCommands GetWorkerCommands(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var state = WorkerWebHostState.Find(builder.Services);
+        if (state?.Commands is not { } commands)
+        {
+            throw new InvalidOperationException(
+                "WorkerKit web host commands are not registered. Call builder.AddWorkerKitWebHost(args) first.");
+        }
+
+        return commands;
+    }
+
+    /// <summary>
+    /// Configures the <see cref="WorkerCommands"/> catalog for <paramref name="builder"/>.
+    /// When called before <see cref="AddWorkerKitWebHost"/>, the callback is queued and invoked once
+    /// <see cref="AddWorkerKitWebHost"/> registers the command catalog.
+    /// </summary>
+    /// <param name="builder">The ASP.NET Core application builder.</param>
+    /// <param name="configure">Callback that adds commands or groups to <see cref="WorkerCommands"/>.</param>
+    /// <returns><paramref name="builder"/> for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="configure"/> is <see langword="null"/>.</exception>
+    public static WebApplicationBuilder ConfigureWorkerCommands(
+        this WebApplicationBuilder builder,
+        Action<WorkerCommands> configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var state = WorkerWebHostState.GetOrCreate(builder.Services);
+        if (state.Commands is { } commands)
+        {
+            configure(commands);
+        }
+        else
+        {
+            state.DeferredCommandConfigurators.Add(configure);
+        }
+
+        return builder;
+    }
+}
