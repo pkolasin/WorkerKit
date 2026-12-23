@@ -1,4 +1,5 @@
 using System.Reflection;
+using WorkerKit.Abstractions.Security;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace WorkerKit.Hosting.Health;
@@ -94,5 +95,35 @@ public static class HealthResponses
     {
         ArgumentNullException.ThrowIfNull(report);
         return HealthJsonWriter.Serialize(report, instanceName, version);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="report"/> as JSON with <c>status</c>, <c>instance</c>, and <c>version</c>.
+    /// When <paramref name="includeDetails"/> is <see langword="true"/>, the document also contains <c>entries</c>
+    /// with status, description, duration, and data for each check, as <see cref="Serialize(HealthReport, string, string)"/> does.
+    /// When it is <see langword="false"/>, <c>entries</c> is omitted, so no check names, descriptions, or data leave the process.
+    /// </summary>
+    /// <param name="report">Report to serialize.</param>
+    /// <param name="instanceName">Value of the <c>instance</c> property.</param>
+    /// <param name="version">Value of the <c>version</c> property.</param>
+    /// <param name="redactor">
+    /// Removes secret values from entry descriptions and from string values in entry data, including nested objects and arrays.
+    /// Null writes the values unchanged. Ignored when <paramref name="includeDetails"/> is <see langword="false"/>.
+    /// </param>
+    /// <param name="includeDetails">
+    /// <see langword="true"/> writes <c>entries</c>. <see langword="false"/> writes only <c>status</c>, <c>instance</c>, and <c>version</c>.
+    /// The default is <see langword="true"/>.
+    /// </param>
+    /// <returns>JSON with the same formatting and escaping as <see cref="Serialize(HealthReport, string, string)"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
+    public static string Serialize(
+        HealthReport report,
+        string instanceName,
+        string version,
+        IRedactor? redactor,
+        bool includeDetails = true)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        return HealthJsonWriter.Serialize(report, instanceName, version, redactor, includeDetails);
     }
 }
