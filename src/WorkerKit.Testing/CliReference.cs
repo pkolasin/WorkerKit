@@ -5,7 +5,7 @@ namespace WorkerKit.Testing;
 /// </summary>
 /// <example>
 /// <code>
-/// CliReference.AssertUpToDate(path, markdown, "dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown &gt; doc/cli.md");
+/// CliReference.AssertUpToDate(path, markdown, "dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown &gt; doc/cli.md");
 /// </code>
 /// </example>
 public static class CliReference

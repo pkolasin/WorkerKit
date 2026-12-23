@@ -5,9 +5,9 @@ EU VAT checks through the VIES SOAP service, plus a queue worker that looks numb
 `ExampleHost` registers this sample. From the repository root:
 
 ```bash
-dotnet run --project src/ExampleHost -- check-vat --country-code DE --vat-number 123456789
-dotnet run --project src/ExampleHost -- vies enqueue DE123456789
-dotnet run --project src/ExampleHost -- vies stats
+dotnet run --project samples/ExampleHost -- check-vat --country-code DE --vat-number 123456789
+dotnet run --project samples/ExampleHost -- vies enqueue DE123456789
+dotnet run --project samples/ExampleHost -- vies stats
 ```
 
 `Queue:vies-queue:Enabled` defaults to `false`, so `run` does not poll the queue until it is turned on. When the worker starts and `CountryCode` plus `VatNumber` are set, it enqueues that lookup with dedup key `{country}{number}` and header `source=startup`.
@@ -89,11 +89,11 @@ A relative `SqliteDatabasePath` resolves under `{instance}/data`.
 `vies enqueue` writes through `IWorkQueueWriter<ViesQueuePayload>`. One VAT id uses `EnqueueAsync`. Two or more ids, including ids read from `--file`, use `EnqueueBatchAsync`. Each item gets dedup key `{country}{number}` and header `source=cli`.
 
 ```bash
-dotnet run --project src/ExampleHost -- vies enqueue DE123456789
-dotnet run --project src/ExampleHost -- vies enqueue DE123456789 FR12345678901
-dotnet run --project src/ExampleHost -- vies enqueue --file vat-ids.txt
-dotnet run --project src/ExampleHost -- vies enqueue DE123456789 --file vat-ids.txt
-dotnet run --project src/ExampleHost -- vies stats
+dotnet run --project samples/ExampleHost -- vies enqueue DE123456789
+dotnet run --project samples/ExampleHost -- vies enqueue DE123456789 FR12345678901
+dotnet run --project samples/ExampleHost -- vies enqueue --file vat-ids.txt
+dotnet run --project samples/ExampleHost -- vies enqueue DE123456789 --file vat-ids.txt
+dotnet run --project samples/ExampleHost -- vies stats
 ```
 
 `vat-ids.txt` contains one VAT id per line. `vies stats` prints pending, delayed, processing, dead-letter, and completed counts. In-memory storage reports pending depth and zeros for the other counters.

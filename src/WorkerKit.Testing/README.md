@@ -32,7 +32,7 @@ var markdown = await tester.RunCommandAsync("help", "--markdown");
 CliReference.AssertUpToDate(
     "doc/cli.md",
     markdown.StandardOutput,
-    "dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md");
+    "dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md");
 ```
 
 `TestCommandArgs` builds an `ICommandArgs` for a command exercised without the parser. `InMemoryQueue` reads pending count and dead letters from `InMemoryWorkQueue<T>`.

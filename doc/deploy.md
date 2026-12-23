@@ -27,7 +27,7 @@ Publish the example (self-contained is optional; `-r win-x64` produces `ExampleH
 Publish straight into the install directory, then run the script that landed there:
 
 ```powershell
-dotnet publish src/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o "C:\Program Files\WorkerKitExample"
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o "C:\Program Files\WorkerKitExample"
 cd "C:\Program Files\WorkerKitExample"
 .\deploy\windows\install-service.ps1 -HealthListenUrl "http://127.0.0.1:5088/health/"
 ```
@@ -35,7 +35,7 @@ cd "C:\Program Files\WorkerKitExample"
 Or publish to a temporary folder and copy once with `-PublishDir`. That first install is the default instance: it starts immediately, so a later `-PublishDir` is refused while that service (or any other service from the same install directory) is running. `appsettings*.json` files already in the install directory are left as they are.
 
 ```powershell
-dotnet publish src/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o C:\publish\WorkerKitExample
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o C:\publish\WorkerKitExample
 cd C:\publish\WorkerKitExample
 .\deploy\windows\install-service.ps1 -PublishDir C:\publish\WorkerKitExample -HealthListenUrl "http://127.0.0.1:5088/health/"
 ```
@@ -74,7 +74,7 @@ Uninstall removes the service entry and the URL reservation when that account is
 Publish into the install directory, or publish elsewhere and pass `--publish-dir` (existing `appsettings*.json` files are kept; the copy is refused while the unit is active):
 
 ```bash
-dotnet publish src/ExampleHost/ExampleHost.csproj -c Release -o /tmp/workerkit-example
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -o /tmp/workerkit-example
 sudo /tmp/workerkit-example/deploy/systemd/install.sh --publish-dir /tmp/workerkit-example
 ```
 

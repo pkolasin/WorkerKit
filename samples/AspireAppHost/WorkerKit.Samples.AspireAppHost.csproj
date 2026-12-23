@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ExampleHost\ExampleHost.csproj" />
+    <ProjectReference Include="..\ExampleHost\ExampleHost.csproj" />
     <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
   </ItemGroup>
 </Project>

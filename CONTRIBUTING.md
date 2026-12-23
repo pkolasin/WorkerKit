@@ -1,6 +1,6 @@
 # Contributing
 
-WorkerKit lives at https://github.com/pkolasin/WorkerKit. The libraries under `src/WorkerKit.*` are the packages. `src/ExampleHost` and `samples/` are examples and are not published.
+WorkerKit lives at https://github.com/pkolasin/WorkerKit. The libraries under `src/WorkerKit.*` are the packages. Projects under `samples/` (including `samples/ExampleHost`) are examples and are not published.
 
 ## Build and test
 

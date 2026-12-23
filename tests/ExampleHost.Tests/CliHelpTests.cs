@@ -11,7 +11,7 @@ namespace ExampleHost.Tests;
 public sealed class CliHelpTests
 {
     private const string Regenerate =
-        "dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md";
+        "dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md";
 
     [Fact]
     public void Every_command_option_and_argument_has_a_description()

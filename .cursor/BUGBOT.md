@@ -33,7 +33,7 @@ Applies to `src/WorkerKit.Abstractions`, `src/WorkerKit.Hosting`, `src/WorkerKit
 
 ## Generated files
 
-- `doc/cli.md` is generated. Flag a hand edit. Regenerate with `dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md`. A command-tree change that leaves the file stale fails `Cli_reference_in_doc_is_up_to_date`.
+- `doc/cli.md` is generated. Flag a hand edit. Regenerate with `dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md`. A command-tree change that leaves the file stale fails `Cli_reference_in_doc_is_up_to_date`.
 - `samples/Vies/Generated/CheckVatService.cs` is generated. Flag a hand edit. Regenerate with `samples/Vies/regenerate-vies.sh`.
 
 ## Deploy scripts

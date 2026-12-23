@@ -14,7 +14,7 @@ public sealed class DeployScriptsPublishFixture : IDisposable
     public DeployScriptsPublishFixture()
     {
         PublishDir = Path.Combine(Path.GetTempPath(), "wk-deploy-" + Guid.NewGuid().ToString("N"));
-        var project = RepoPaths.RepoFile("src/ExampleHost/ExampleHost.csproj");
+        var project = RepoPaths.RepoFile("samples/ExampleHost/ExampleHost.csproj");
         var result = DeployPublish.Publish(project, PublishDir);
         if (result.ExitCode != 0)
         {
@@ -252,7 +252,7 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
     [Fact]
     public void Opt_out_publish_omits_scripts_and_an_app_name_override_is_written()
     {
-        var project = RepoPaths.RepoFile("src/ExampleHost/ExampleHost.csproj");
+        var project = RepoPaths.RepoFile("samples/ExampleHost/ExampleHost.csproj");
         var optedOut = Path.Combine(Path.GetTempPath(), "wk-optout-" + Guid.NewGuid().ToString("N"));
         var overridden = Path.Combine(Path.GetTempPath(), "wk-acme-" + Guid.NewGuid().ToString("N"));
         try
