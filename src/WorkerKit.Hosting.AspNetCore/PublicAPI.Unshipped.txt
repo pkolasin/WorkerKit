@@ -29,3 +29,12 @@ WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions
 static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.AddWorkerKitWebHost(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, string![]! args, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configureOptions = null) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
 static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.ConfigureWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, System.Action<WorkerKit.Hosting.WorkerCommands!>! configure) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
 static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.GetWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder) -> WorkerKit.Hosting.WorkerCommands!
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Configure(Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, WorkerKit.Hosting.WorkerCommands! commands) -> void
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Description.get -> string?
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.MapEndpoints(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> void
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Name.get -> string!
+WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.AddWebModule(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, WorkerKit.Hosting.AspNetCore.IWebWorkerModule! module) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.AddWebModule<TModule>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.MapWebModules(this Microsoft.AspNetCore.Builder.WebApplication! app) -> Microsoft.AspNetCore.Builder.WebApplication!

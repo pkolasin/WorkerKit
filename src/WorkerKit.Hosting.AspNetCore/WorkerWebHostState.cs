@@ -10,6 +10,8 @@ internal sealed class WorkerWebHostState
 
     public List<Action<WorkerCommands>> DeferredCommandConfigurators { get; } = [];
 
+    public List<IWebWorkerModule> WebModules { get; } = [];
+
     public static WorkerWebHostState? Find(IServiceCollection services)
     {
         for (var index = services.Count - 1; index >= 0; index--)
