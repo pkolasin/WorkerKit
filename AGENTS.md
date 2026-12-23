@@ -16,7 +16,7 @@ In-repo projects reference WorkerKit with `ProjectReference`. A `PackageReferenc
 
 ## Packages
 
-Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog and the three SQL provider packages are packed from this repository; adding them to those workflow pack lines is an owner change.
+Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog and the three SQL provider packages are packed from this repository; adding them to those workflow pack lines is an owner change.
 
 ## Public API and XML docs
 
@@ -54,7 +54,7 @@ Handlers write through `ICommandOutput` in `WorkerKit.Abstractions.Commands`. `W
 `doc/cli.md` is the checked-in ExampleHost `help --markdown` output. `Cli_reference_in_doc_is_up_to_date` in `tests/ExampleHost.Tests/CliHelpTests.cs` fails when the file does not match the command tree. Regenerate it from the repository root:
 
 ```bash
-dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
+dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
 ```
 
 `--no-launch-profile` keeps the launch-settings banner out of the file.

@@ -7,7 +7,7 @@ internal static class RepoPaths
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            var candidate = Path.Combine(dir.FullName, "src", "ExampleHost");
+            var candidate = Path.Combine(dir.FullName, "samples", "ExampleHost");
             if (File.Exists(Path.Combine(candidate, "appsettings.json")))
             {
                 return candidate;
@@ -16,7 +16,7 @@ internal static class RepoPaths
             dir = dir.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate src/ExampleHost from " + AppContext.BaseDirectory);
+        throw new DirectoryNotFoundException("Could not locate samples/ExampleHost from " + AppContext.BaseDirectory);
     }
 
     public static string RepoFile(string relativePath)

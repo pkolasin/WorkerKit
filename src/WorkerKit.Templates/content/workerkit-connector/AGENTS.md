@@ -6,7 +6,7 @@ The host targets `__TARGET_FRAMEWORK__`. WorkerKit packages also support a `net9
 
 ## Layout
 
-- `src/Contoso.Billing.Host/Program.cs` creates `WorkerApp`, adds commands, and calls `ConfigureHost`.
+- `src/Contoso.Billing.Host/Program.cs` creates `WorkerApp`, adds commands, and calls `ConfigureHost` (or `UseHostBuilder` when modules register services and CLI commands together, or when wrapping a custom `IHostApplicationBuilder` such as Aspire ServiceDefaults).
 - `AddContosoBillingConnector` in `ContosoBillingConnectorExtensions` is the composition root. Register options, clients, workers, and handlers there. `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT connector binds a concrete options type in this project.
 - `SamplePollingWorker` is the periodic worker. `SampleCommand` is the CLI command. `SampleApiClient` is the typed HTTP client.
 - `src/Contoso.Billing.Host/Queue/SampleQueue.cs` exists only when the connector was generated with `--queue`. It is an in-memory sample, not a durable broker.
@@ -72,7 +72,7 @@ Commands and the host share one configuration stack and one DI container. The co
 3. Do not discover options with reflection. The spec is the whole contract, which keeps the command tree AOT-clean.
 4. Register it in `Program.cs` with `app.Commands.Add<MyCommand>()` or `app.Commands.AddGroup(...)`.
 5. A root name or alias of `run`, `check-config`, `health`, `version`, or `help` fails at startup. `run` is also the default when no command is given.
-6. Leave static `ValidateOptions` true unless the command reports configuration errors itself. Set static `EnableTelemetry` to record traces on every invocation. Otherwise the caller can pass `--telemetry`. `--json` writes one JSON document to standard output. `run` ignores it. Other commands send console logs to standard error.
+6. Leave static `ValidateOptions` true unless the command reports configuration errors itself. Set static `EnableTelemetry` to record traces on every invocation. Otherwise the caller can pass `--telemetry`. `--json` writes one JSON document to standard output. `run` ignores it. Other commands send console logs to standard error. Interactive TUI commands (for example `Spectre.Console` `Live`) can suppress console log output without affecting file or OTLP logs via static `SuppressConsoleLogging => true` on `IWorkerCommand`, or dynamically around an interactive block via `IConsoleLogControl.Suppress()`.
 7. Agent exposure is opt-in. `CommandSpec.ForAgents(CommandRisk.ReadOnly)` marks the command `AgentVisible` and records its risk (`ReadOnly`, `Mutating`, or `Destructive`). Leave that call off unless an agent should run the command. Set `IsSensitive = true` on an option or argument whose value must be masked in diagnostics. `check-config` and startup reject an agent-visible command without a defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`.
 8. Update `doc/cli.md` in the same change. The test below fails when the file is stale.
 
@@ -94,7 +94,11 @@ A client launches that command, or an SSH command that runs the published execut
 
 `Sample:Enabled` defaults to false. `Sample:ItemId` empty makes `SamplePollingWorker` log and skip HTTP. `SampleApi:BaseAddress` is `https://example.invalid/api/` until you replace it. Register a real client with `AddResilientJsonClient`. A large download uses `AddStreamingClient` and `SendStreamingAsync`, because the resilience handler buffers the body. `AddStreamingClient` accepts an empty `BaseAddress` so the caller can pass an absolute URL, and `AutomaticDecompression` defaults to true. Do not call `new HttpClient()`. Register connector traces with `AddTelemetrySource`, or with `AddActivitySource` and `AddMeter` separately.
 
-`Data:Provider` `SqlServer`, `PostgreSQL`, or `Sqlite` is read when the dialect is resolved, so a test `UseSetting` still selects the provider. Call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `Custom` means this connector registers `IDbConnectionFactory`. Cast `COUNT` to `int`. SQLite is single-writer and belongs on a local disk.
+For SQL access, reference the provider-neutral `WorkerKit.Sql` package plus the provider package(s) you need (`WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, or `WorkerKit.Sql.SqlServer`). `Data:Provider` (`SqlServer`, `PostgreSQL`, or `Sqlite`) is read when the dialect is resolved, so a test `UseSetting` still selects the provider. Call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `Custom` means this connector registers `IDbConnectionFactory`. Cast `COUNT` to `int`. SQLite is single-writer and belongs on a local disk.
+
+## Logging
+
+Application code logs through `ILogger<T>`. WorkerKit.Hosting provides built-in rolling JSON file logging (`LogFile:Enabled`, writing `worker-YYYYMMDD.json` in the instance directory) and owns OpenTelemetry log export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. For custom sinks or enrichers, add the optional `WorkerKit.Logging.Serilog` package and call `AddWorkerSerilog(...)` (including callback overloads for extra sinks); OpenTelemetry log export stays on the host. Both the built-in console logger and `WorkerKit.Logging.Serilog` respect `IConsoleLogControl.Suppress()` and `IWorkerCommand.SuppressConsoleLogging`.
 
 Later sources win: install `appsettings.json`, environment-specific JSON, instance JSON when the instance is not `default`, user secrets in Development, environment variables, then the command line. `run` and `check-config` also accept `--Section:Key value`. The content root is the install directory, not the process working directory.
 

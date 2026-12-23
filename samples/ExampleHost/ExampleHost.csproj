@@ -8,11 +8,11 @@
     <UserSecretsId>7f3c1a2e-6b54-4d8e-9a10-2c5e8f0b1d44</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
-    <ProjectReference Include="..\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
-    <ProjectReference Include="..\..\samples\Vies\WorkerKit.Samples.Vies.csproj" />
-    <ProjectReference Include="..\..\samples\OpenMeteo\WorkerKit.Samples.OpenMeteo.csproj" />
-    <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
+    <ProjectReference Include="..\Vies\WorkerKit.Samples.Vies.csproj" />
+    <ProjectReference Include="..\OpenMeteo\WorkerKit.Samples.OpenMeteo.csproj" />
+    <ProjectReference Include="..\Outbound\WorkerKit.Samples.Outbound.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />

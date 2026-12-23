@@ -26,7 +26,7 @@ src/WorkerKit.Sql.Sqlite     SQLite dialect, WAL edge defaults, and serialized w
 src/WorkerKit.Sql.SqlServer  SQL Server dialect, SqlBulkCopy, and application locks. Packs as WorkerKit.Sql.SqlServer.
 src/WorkerKit.Testing        in-process host, one-iteration workers, and CLI capture for tests. Packs as WorkerKit.Testing.
 src/WorkerKit.Templates      `dotnet new workerkit-connector`. Packs as WorkerKit.Templates.
-src/ExampleHost              sample composition root. Assembly ExampleHost, product WorkerKitExample.
+samples/ExampleHost          sample composition root. Assembly ExampleHost, product WorkerKitExample.
 samples/Vies                 EU VIES SOAP client, `check-vat`, `vies-queue`, and `vies enqueue` / `vies stats`
 samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodic worker
 samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`. Also a runnable host.
@@ -36,14 +36,17 @@ samples/SpectreDashboard     Spectre.Console live CLI dashboard sample (`demo` a
 samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
 tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
+tests/WorkerKit.Mcp.Tests       stdio MCP server, tool catalog, and resource tests, net8.0 and net10.0
 tests/WorkerKit.Sql.Tests       dialect, lease, bulk, and migration tests, net8.0 and net10.0
 tests/WorkerKit.Templates.Tests packs the libraries, instantiates the template, and builds it
 tests/ExampleHost.Tests          host composition tests, net10.0
 tests/WorkerKit.Samples.Tests    sample tests, net10.0
+tests/WorkerKit.Spectre.Tests    SpectreDashboard sample and console log suppression tests, net10.0
 tests/WorkerKit.Aspire.Tests     Aspire AppHost model test, net10.0. No Docker.
 doc/deploy.md                how to publish, install, update, and uninstall a connector
 doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
 doc/aspire.md                Aspire AppHost, OTLP environment variables, and ServiceDefaults coexistence
+doc/spectre.md               interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
 ```
 
 `WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
@@ -61,7 +64,7 @@ Library namespaces match the folder under `WorkerKit.*`. The host root namespace
 
 ## Packages and versions
 
-The packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Testing, and WorkerKit.Templates. `src/ExampleHost` and `samples/` are not packed.
+The 11 packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed.
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
@@ -86,18 +89,18 @@ Run the example in place:
 ```bash
 dotnet build
 dotnet test
-dotnet run --project src/ExampleHost -- --help
-dotnet run --project src/ExampleHost -- help
-dotnet run --project src/ExampleHost -- help check-vat
-dotnet run --project src/ExampleHost -- version
-dotnet run --project src/ExampleHost -- check-config
-dotnet run --project src/ExampleHost -- run
+dotnet run --project samples/ExampleHost -- --help
+dotnet run --project samples/ExampleHost -- help
+dotnet run --project samples/ExampleHost -- help check-vat
+dotnet run --project samples/ExampleHost -- version
+dotnet run --project samples/ExampleHost -- check-config
+dotnet run --project samples/ExampleHost -- run
 ```
 
 `help` lists every command, option, alias, argument, default, and required flag by walking the command tree, then a short section on host configuration overrides (`--Section:Key`, `Section__Key`) and instance options. `help check-vat` prints the same text as `check-vat --help`. `help` does not build the host, so it still runs when configuration is invalid. The checked-in reference is [doc/cli.md](doc/cli.md). Regenerate it with:
 
 ```bash
-dotnet run --project src/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
+dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
 ```
 
 `--no-launch-profile` keeps the launch-settings banner out of the file. `dotnet run` with no command also starts the host. `Ctrl+C` and `SIGTERM` stop it. Exit code `0` is success, `1` is a command failure, invalid configuration, or a usage error.
@@ -108,7 +111,7 @@ The same build calls `AddWindowsService` and `AddSystemd`. Each integration turn
 
 ### Console
 
-`dotnet run --project src/ExampleHost` uses `Properties/launchSettings.json`, which sets `DOTNET_ENVIRONMENT=Development`. The Open-Meteo worker logs a heartbeat and does not call the network unless both `OpenMeteo:Latitude` and `OpenMeteo:Longitude` are set. The VIES and outbound queues stay off until their `Enabled` flags are true. With no instance selected, the instance name is `default` and its directory is the built assembly's directory, so the file logger writes `bin/Debug/net10.0/logs/worker-YYYYMMDD.json`.
+`dotnet run --project samples/ExampleHost` uses `Properties/launchSettings.json`, which sets `DOTNET_ENVIRONMENT=Development`. The Open-Meteo worker logs a heartbeat and does not call the network unless both `OpenMeteo:Latitude` and `OpenMeteo:Longitude` are set. The VIES and outbound queues stay off until their `Enabled` flags are true. With no instance selected, the instance name is `default` and its directory is the built assembly's directory, so the file logger writes `bin/Debug/net10.0/logs/worker-YYYYMMDD.json`.
 
 ### Docker
 
@@ -152,8 +155,8 @@ A named volume inherits the image ownership (uid 1654). A bind mount keeps the h
 `run` and `check-config` accept extra `--Section:Key value` tokens and pass the original arguments to the host, so this works:
 
 ```bash
-dotnet run --project src/ExampleHost -- run --Worker:PollIntervalSeconds 12
-dotnet run --project src/ExampleHost -- check-config --Worker:PollIntervalSeconds 0
+dotnet run --project samples/ExampleHost -- run --Worker:PollIntervalSeconds 12
+dotnet run --project samples/ExampleHost -- check-config --Worker:PollIntervalSeconds 0
 ```
 
 The root command stays strict, so an unknown command is an error. `--instance-dir`, `--instance`, `--telemetry`, and `--json` are recursive global options, so every command accepts them. `--json` writes one document to standard output: `{"ok":true,"data":...}` on success and `{"ok":false,"error":{"code":"...","message":"..."}}` on failure. `run` accepts `--json` and ignores it. Every other command sends console logs to standard error, so standard output stays the command result. `run` keeps its logs on standard output. Options classes use `IOptions<T>` with `ValidateDataAnnotations` and `ValidateOnStart`. Cross-field HTTP rules (total timeout greater than the attempt timeout, circuit-breaker sampling at least twice the attempt timeout) are checked by `IValidateOptions`. Invalid options fail `run` and `check-config` before the worker loop starts.
@@ -269,7 +272,7 @@ public sealed class LookupCommand(IMyClient client) : IWorkerCommand
 `check-vat` is the sample. Exit 0 means VIES reported the number as valid. Exit 1 means the number is not valid, or the arguments failed to parse.
 
 ```bash
-dotnet run --project src/ExampleHost -- check-vat --country-code DE --vat-number 123456789
+dotnet run --project samples/ExampleHost -- check-vat --country-code DE --vat-number 123456789
 ```
 
 ## MCP
@@ -293,7 +296,7 @@ app.Commands.AddMcp(mcp =>
 Tool names follow the MCP guidance that allows letters, digits, `_`, `-`, and `.`. `check-vat` stays `check-vat`. A grouped path is joined with `_` because a tool name cannot contain a space. [doc/mcp-tools.json](doc/mcp-tools.json) is the example host's tool list.
 
 ```bash
-dotnet run --project src/ExampleHost -- mcp serve
+dotnet run --project samples/ExampleHost -- mcp serve
 ```
 
 A client launches that process. Over SSH, the client launches `ssh` and the remote command is the published executable plus `mcp serve`:
@@ -309,7 +312,7 @@ A client launches that process. Over SSH, the client launches `ssh` and the remo
 }
 ```
 
-Locally, `command` is `dotnet` and `args` are `["run", "--project", "src/ExampleHost", "--", "mcp", "serve"]`. Resources and Streamable HTTP are not part of this package. `McpToolCatalog` is the list a later transport can host.
+Locally, `command` is `dotnet` and `args` are `["run", "--project", "samples/ExampleHost", "--", "mcp", "serve"]`. Streamable HTTP is not part of this package. `McpToolCatalog` and `McpResourceCatalog` provide the tool and resource lists a later transport can host.
 
 ## Add a REST client
 
@@ -439,7 +442,7 @@ docker run --rm -d -p 18888:18888 -p 4317:18889 -p 4318:18890 --name aspire-dash
 ```
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 OTEL_EXPORTER_OTLP_PROTOCOL=grpc dotnet run --project src/ExampleHost -- check-vat --country-code DE --vat-number 123456789
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 OTEL_EXPORTER_OTLP_PROTOCOL=grpc dotnet run --project samples/ExampleHost -- check-vat --country-code DE --vat-number 123456789
 ```
 
 The UI is at <http://localhost:18888>. Instances are distinguished by `service.instance.id`. A production collector and backend are outside this skeleton. `check-config` prints the service name, version, instance, and whether the OTLP endpoint is set.

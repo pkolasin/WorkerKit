@@ -8,6 +8,7 @@ Stdio MCP server for agent-visible WorkerKit commands. The package references Wo
 app.Commands.AddMcp(mcp =>
 {
     mcp.AllowedRisk = CommandRisk.ReadOnly;
+    mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail();
 });
 ```
 
@@ -31,15 +32,28 @@ Tool names keep the command name. The MCP tool-name guidance allows ASCII letter
 
 The tool text and the structured content are the same JSON envelope `--json` writes. `data` is the command's `WriteResult<T>` JSON. A failure sets `isError` and carries `error.code` and `error.message`. `IRedactor` is applied to that JSON and to exception text. Each call is logged with the tool name, risk, outcome, and duration. Argument values are not logged.
 
+## Resources
+
+Resources are opt-in on the `AddMcp` callback through `mcp.Resources` (`McpResourceList`). Configuration cannot turn a resource on. Each resource read runs in its own DI scope and applies `IRedactor` where noted.
+
+| URI | Name | MIME type | Registration | Description |
+| --- | --- | --- | --- | --- |
+| `workerkit://health` | `health` | `application/json` | `AddHealth()` | The latest `health.json` report (redacted). A missing, stale, or unreadable file returns status `Unknown`. |
+| `workerkit://config` | `config` | `application/json` | `AddConfig()` | Effective configuration with secret values masked. Sections come from `OptionsSectionCatalog` when it has entries. |
+| `workerkit://commands` | `commands` | `application/json` | `AddCommandCatalog()` | Agent-visible commands with their risk annotations and input schemas. |
+| `workerkit://logs/tail` | `logs` | `text/plain` | `AddLogTail()` | The last lines of the newest log file (redacted). Omitted when file logging is disabled (`LogFile:Enabled` is false or no `ILogFileLocation` is registered). |
+
+`Mcp:LogTailLines` replaces `McpCommandOptions.LogTailLines` when that key is present. The default is `200`, and values are clamped to `1..1000`. `McpResourceCatalog.Describe(options)` writes the registered resource list as indented JSON.
+
 ## Run
 
-```bash
+```powershell
 dotnet run --project src/YourHost -- mcp serve
 ```
 
 A client launches that command. Over SSH, the client launches `ssh` and the remote command is the published executable followed by `mcp serve`.
 
-Resources and Streamable HTTP are not in this package. `McpToolCatalog` is the list a later transport can host.
+Streamable HTTP is not in this package. `McpToolCatalog` and `McpResourceCatalog` provide the tool and resource lists a later transport can host.
 
 ## Sample
 

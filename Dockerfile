@@ -10,15 +10,14 @@ COPY src/WorkerKit.Soap/WorkerKit.Soap.csproj src/WorkerKit.Soap/
 COPY samples/Vies/WorkerKit.Samples.Vies.csproj samples/Vies/
 COPY samples/OpenMeteo/WorkerKit.Samples.OpenMeteo.csproj samples/OpenMeteo/
 COPY samples/Outbound/WorkerKit.Samples.Outbound.csproj samples/Outbound/
-COPY src/ExampleHost/ExampleHost.csproj src/ExampleHost/
-RUN dotnet restore src/ExampleHost/ExampleHost.csproj
+COPY samples/ExampleHost/ExampleHost.csproj samples/ExampleHost/
+RUN dotnet restore samples/ExampleHost/ExampleHost.csproj
 
 COPY src/WorkerKit.Abstractions/ src/WorkerKit.Abstractions/
 COPY src/WorkerKit.Hosting/ src/WorkerKit.Hosting/
 COPY src/WorkerKit.Soap/ src/WorkerKit.Soap/
 COPY samples/ samples/
-COPY src/ExampleHost/ src/ExampleHost/
-RUN dotnet publish src/ExampleHost/ExampleHost.csproj \
+RUN dotnet publish samples/ExampleHost/ExampleHost.csproj \
     -c Release \
     -o /app/publish \
     --no-restore \
