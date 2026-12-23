@@ -101,6 +101,19 @@ internal sealed class WorkerHostPlan
         };
     }
 
+    private void ApplyModulesAndConfiguration(IHostApplicationBuilder builder)
+    {
+        if (_modules is not null)
+        {
+            WorkerModuleCatalog.Attach(builder.Services, _modules);
+        }
+
+        if (HasConfiguration)
+        {
+            Apply(builder);
+        }
+    }
+
     public IHost BuildHost(bool enableTelemetry, bool forRun)
     {
         if (_customHostFactory is not null)
@@ -112,7 +125,7 @@ internal sealed class WorkerHostPlan
             Args,
             enableTelemetry: enableTelemetry,
             identity: Identity,
-            configureHost: HasConfiguration ? Apply : null,
+            configureHost: ApplyModulesAndConfiguration,
             operatingSystemIntegration: OperatingSystemIntegration).Build();
     }
 }

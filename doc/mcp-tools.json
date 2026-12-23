@@ -31,6 +31,21 @@
       }
     },
     {
+      "name": "modules",
+      "description": "List the modules registered with the host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "version",
       "description": "Print the host version.",
       "inputSchema": {

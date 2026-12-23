@@ -69,6 +69,7 @@ internal static class WorkerHostSetup
         builder.Services.AddSingleton<VersionHandler>();
         builder.Services.AddSingleton<CheckConfigHandler>();
         builder.Services.AddSingleton<HealthHandler>();
+        builder.Services.AddSingleton<ModulesHandler>();
         if (WorkerModuleCatalog.Find(builder.Services) is not { } moduleCatalog)
         {
             moduleCatalog = new WorkerModuleCatalog();

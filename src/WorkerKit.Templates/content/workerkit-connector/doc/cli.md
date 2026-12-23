@@ -56,6 +56,10 @@ Validate options and print a redacted configuration summary.
 
 Read health.json from the instance directory and print the status. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when the file is missing, 3 when it is stale, and 4 when it cannot be read.
 
+## `Contoso.Billing.Host modules`
+
+List the modules registered with the host.
+
 ## `Contoso.Billing.Host version`
 
 Print the host version.

@@ -95,6 +95,7 @@ public sealed class CommandGroupMergeTests
     [InlineData("run")]
     [InlineData("check-config")]
     [InlineData("health")]
+    [InlineData("modules")]
     [InlineData("version")]
     [InlineData("help")]
     public void A_root_group_that_matches_a_built_in_command_fails(string name)

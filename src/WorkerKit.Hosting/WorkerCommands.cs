@@ -8,13 +8,13 @@ namespace WorkerKit.Hosting;
 
 /// <summary>
 /// Command catalog. Built-in commands are <c>run</c> (also the default with no command), <c>check-config</c>,
-/// <c>health</c>, <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
+/// <c>health</c>, <c>modules</c>, <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
 /// Connector commands are added with <see cref="Add{TCommand}"/> and <see cref="AddGroup(string, string, Action{WorkerCommandGroup})"/>.
 /// <see cref="WorkerAppBuilder"/> exposes this object as <c>Commands</c>.
 /// </summary>
 public sealed class WorkerCommands
 {
-    internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "version", "help"];
+    internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "modules", "version", "help"];
 
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
@@ -43,6 +43,7 @@ public sealed class WorkerCommands
         _catalog.Add(BuiltInCommandRegistrations.Version(_plan));
         _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Health(_plan));
+        _catalog.Add(BuiltInCommandRegistrations.Modules(_plan));
         _plan.Add(builder => builder.Services.AddSingleton(_catalog));
     }
 
@@ -108,7 +109,7 @@ public sealed class WorkerCommands
     /// <typeparam name="TCommand">Command type. Its <see cref="IWorkerCommand.Spec"/> supplies the name and symbols.</typeparam>
     /// <returns>This catalog.</returns>
     /// <remarks>
-    /// The command name and its aliases cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.
+    /// The command name and its aliases cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>modules</c>, <c>version</c>, or <c>help</c>.
     /// Telemetry for the command is on when <see cref="IWorkerCommand.EnableTelemetry"/> is true or the caller passes <c>--telemetry</c>.
     /// </remarks>
     public WorkerCommands Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommand>()
@@ -134,7 +135,7 @@ public sealed class WorkerCommands
     /// or a root command or alias already uses <paramref name="name"/>.
     /// </exception>
     /// <remarks>
-    /// The group name cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.
+    /// The group name cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>modules</c>, <c>version</c>, or <c>help</c>.
     /// When a root group with the same name was already added, the existing group is reopened and
     /// <paramref name="configure"/> adds to it. See <see cref="AddGroup(string, Action{WorkerCommandGroup})"/>.
     /// </remarks>
@@ -210,7 +211,7 @@ public sealed class WorkerCommands
     }
 
     /// <summary>
-    /// Builds the root command, including <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, <c>help</c>, and the commands added so far.
+    /// Builds the root command, including <c>run</c>, <c>check-config</c>, <c>health</c>, <c>modules</c>, <c>version</c>, <c>help</c>, and the commands added so far.
     /// A second call returns the same command.
     /// </summary>
     /// <returns>The root command. With no command, it runs the host.</returns>
@@ -246,6 +247,7 @@ public sealed class WorkerCommands
         root.Add(RunCommand.Create(_plan));
         root.Add(CheckConfigCommand.Create(_plan, _json));
         root.Add(HealthCommand.Create(_plan, _json));
+        root.Add(ModulesCommand.Create(_plan, _json));
         root.Add(VersionCommand.Create(_plan.Identity, _json));
         foreach (var command in _added)
         {

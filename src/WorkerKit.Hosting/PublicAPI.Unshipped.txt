@@ -652,3 +652,6 @@ static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterWorkerModule(this
 static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterWorkerModule(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! name, string? description = null) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Hosting.WorkerModuleDescriptor.operator !=(WorkerKit.Hosting.WorkerModuleDescriptor? left, WorkerKit.Hosting.WorkerModuleDescriptor? right) -> bool
 static WorkerKit.Hosting.WorkerModuleDescriptor.operator ==(WorkerKit.Hosting.WorkerModuleDescriptor? left, WorkerKit.Hosting.WorkerModuleDescriptor? right) -> bool
+WorkerKit.Hosting.Cli.Handlers.ModulesHandler
+WorkerKit.Hosting.Cli.Handlers.ModulesHandler.ModulesHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Hosting.IWorkerModuleCatalog! catalog) -> void
+WorkerKit.Hosting.Cli.Handlers.ModulesHandler.Execute() -> int
