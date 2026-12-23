@@ -10,8 +10,11 @@ public static class DashboardRenderer
     /// <summary>Minimum console width required to include the compact <see cref="BarChart"/>.</summary>
     public const int MinimumBarChartWidth = 80;
 
+    /// <summary>Minimum console height required to include the compact <see cref="BarChart"/>.</summary>
+    public const int MinimumBarChartHeight = 30;
+
     /// <summary>Builds the full Spectre.Console layout for live rendering.</summary>
-    public static IRenderable Render(DashboardSnapshot snapshot, int consoleWidth)
+    public static IRenderable Render(DashboardSnapshot snapshot, int consoleWidth, int consoleHeight = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -31,7 +34,7 @@ public static class DashboardRenderer
         {
             sections.Add(BuildMetricsTable(snapshot));
 
-            if (consoleWidth >= MinimumBarChartWidth)
+            if (consoleWidth >= MinimumBarChartWidth && consoleHeight >= MinimumBarChartHeight)
             {
                 sections.Add(BuildMetricsBarChart(snapshot, consoleWidth));
             }

@@ -15,9 +15,10 @@ WorkerKit's `CommandPipeline` enforces strict stream separation for every `IWork
 1. **`ILogger` always writes to `stderr`.** Background workers and command diagnostics never corrupt live terminal output or structured `stdout`.
 2. **`--json` writes one valid JSON envelope to `stdout`** (`{"ok":true,"data":...}` or `{"ok":false,"error":...}`) through `ICommandOutput.WriteResult` and a source-generated `JsonSerializerContext`, with zero ANSI escape sequences.
 3. **Non-interactive environments degrade automatically.** When `Console.IsOutputRedirected` is true, `NO_COLOR` is set, `TERM=dumb`, `!console.Profile.Capabilities.Interactive`, or `--once` is passed, the command skips `AnsiConsole.Live(...)` and writes a single plain-text snapshot without ANSI codes.
-4. **Responsive layout.** Compact visual widgets such as `BarChart` are omitted when the console width is below 80 columns.
-5. **Clean shutdown on `Ctrl+C`.** Passing the command's `CancellationToken` into the live loop lets Spectre.Console exit `Live` cleanly (restoring the cursor), stop any in-process demo workers, and return exit code `0`.
-6. **MCP stdio isolation.** Because MCP runs over `mcp serve` with `OwnsStandardOutput => true` and never invokes live terminal loops, adding `Spectre.Console` to an interactive command does not interfere with MCP tools.
+4. **Responsive layout.** Compact visual widgets such as `BarChart` are omitted when the console is narrower than 80 columns or shorter than 30 rows, so the live view fits standard PowerShell and Visual Studio terminals.
+5. **No per-tick console logs while `Live` is active.** In an interactive terminal `stdout` and `stderr` share the same screen buffer. A log line written to `stderr` between `AnsiConsole.Live(...)` frames moves the cursor and breaks in-place redrawing, so the tables scroll instead. While `Live` owns the terminal, in-process workers must not write per-tick console logs: send them to the log file or OTLP, or suppress per-tick console logging (the sample sets `SuppressTickLogs` on its demo workers before `Live` starts and resets it afterwards). Startup and shutdown logs outside `Live` are fine.
+6. **Clean shutdown on `Ctrl+C`.** Passing the command's `CancellationToken` into the live loop lets Spectre.Console exit `Live` cleanly (restoring the cursor), stop any in-process demo workers, and return exit code `0`.
+7. **MCP stdio isolation.** Because MCP runs over `mcp serve` with `OwnsStandardOutput => true` and never invokes live terminal loops, adding `Spectre.Console` to an interactive command does not interfere with MCP tools.
 
 ## Reference Sample: `samples/SpectreDashboard`
 

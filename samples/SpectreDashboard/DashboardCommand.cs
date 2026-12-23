@@ -164,6 +164,9 @@ public sealed class DashboardCommand(
             return snapshot.ExitCode;
         }
 
+        // stdout and stderr share one screen buffer in an interactive terminal; per-tick stderr logs would break Live redraws.
+        ingestWorker.SuppressTickLogs = true;
+        syncWorker.SuppressTickLogs = true;
         await ingestWorker.StartAsync(workerCts.Token);
         await syncWorker.StartAsync(workerCts.Token);
         try
@@ -173,7 +176,7 @@ public sealed class DashboardCommand(
 
             try
             {
-                await console.Live(DashboardRenderer.Render(initial, console.Profile.Width))
+                await console.Live(DashboardRenderer.Render(initial, console.Profile.Width, console.Profile.Height))
                     .AutoClear(false)
                     .Overflow(VerticalOverflow.Ellipsis)
                     .StartAsync(async ctx =>
@@ -182,7 +185,7 @@ public sealed class DashboardCommand(
                         {
                             await Task.Delay(refreshMs, loopCts.Token);
                             var next = await CaptureDemoSnapshotAsync(telemetry, metrics, refreshMs, started, interactive: true, loopCts.Token);
-                            ctx.UpdateTarget(DashboardRenderer.Render(next, console.Profile.Width));
+                            ctx.UpdateTarget(DashboardRenderer.Render(next, console.Profile.Width, console.Profile.Height));
                         }
                     });
             }
@@ -198,6 +201,8 @@ public sealed class DashboardCommand(
             await workerCts.CancelAsync();
             await ingestWorker.StopAsync(CancellationToken.None);
             await syncWorker.StopAsync(CancellationToken.None);
+            ingestWorker.SuppressTickLogs = false;
+            syncWorker.SuppressTickLogs = false;
         }
     }
 
@@ -223,7 +228,7 @@ public sealed class DashboardCommand(
 
         try
         {
-            await console.Live(DashboardRenderer.Render(lastSnapshot, console.Profile.Width))
+            await console.Live(DashboardRenderer.Render(lastSnapshot, console.Profile.Width, console.Profile.Height))
                 .AutoClear(false)
                 .Overflow(VerticalOverflow.Ellipsis)
                 .StartAsync(async ctx =>
@@ -232,7 +237,7 @@ public sealed class DashboardCommand(
                     {
                         await Task.Delay(refreshMs, loopCts.Token);
                         lastSnapshot = await CaptureInspectSnapshotAsync(healthFile, inspectUri, refreshMs, started, interactive: true, loopCts.Token);
-                        ctx.UpdateTarget(DashboardRenderer.Render(lastSnapshot, console.Profile.Width));
+                        ctx.UpdateTarget(DashboardRenderer.Render(lastSnapshot, console.Profile.Width, console.Profile.Height));
                     }
                 });
         }

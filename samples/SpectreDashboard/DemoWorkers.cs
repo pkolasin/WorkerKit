@@ -34,6 +34,15 @@ public sealed class IngestDemoWorker(WorkerContext context, DemoQueueState queue
 {
     public const string DemoWorkerName = "ingest-worker";
 
+    private volatile bool _suppressTickLogs;
+
+    /// <summary>When true, per-tick console logs are skipped (used while a Spectre.Console Live session owns the terminal).</summary>
+    public bool SuppressTickLogs
+    {
+        get => _suppressTickLogs;
+        set => _suppressTickLogs = value;
+    }
+
     private int _cycle;
 
     protected override string WorkerName => DemoWorkerName;
@@ -49,11 +58,14 @@ public sealed class IngestDemoWorker(WorkerContext context, DemoQueueState queue
         var batch = 3 + (tick % 4);
         var current = queue.Advance(batch);
 
-        Logger.LogInformation(
+        if (!SuppressTickLogs)
+        {
+            Logger.LogInformation(
             "Demo worker {Worker} processed {Items} items ({Pending} pending)",
             WorkerName,
             batch,
             current);
+        }
 
         return Task.FromResult(batch);
     }
@@ -64,6 +76,15 @@ public sealed class IngestDemoWorker(WorkerContext context, DemoQueueState queue
 /// </summary>
 public sealed class SyncDemoWorker(WorkerContext context) : PeriodicWorker(context)
 {
+    private volatile bool _suppressTickLogs;
+
+    /// <summary>When true, per-tick console logs are skipped (used while a Spectre.Console Live session owns the terminal).</summary>
+    public bool SuppressTickLogs
+    {
+        get => _suppressTickLogs;
+        set => _suppressTickLogs = value;
+    }
+
     private int _cycle;
 
     protected override string WorkerName => "sync-worker";
@@ -78,11 +99,14 @@ public sealed class SyncDemoWorker(WorkerContext context) : PeriodicWorker(conte
         var tick = Interlocked.Increment(ref _cycle);
         var batch = 1 + (tick % 3);
 
-        Logger.LogInformation(
+        if (!SuppressTickLogs)
+        {
+            Logger.LogInformation(
             "Demo worker {Worker} synchronized {Items} records (cycle {Cycle})",
             WorkerName,
             batch,
             tick);
+        }
 
         return Task.FromResult(batch);
     }
