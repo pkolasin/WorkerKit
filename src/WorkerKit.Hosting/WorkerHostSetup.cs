@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Reflection;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Json;
@@ -71,6 +72,7 @@ internal static class WorkerHostSetup
 
         configureHost?.Invoke(builder);
         configure?.Invoke(builder);
+        ConsoleLoggingBuilderExtensions.WrapConsoleLoggerProvider(builder.Services);
         builder.AddWorkerFileLogging();
         if (options.EnableTelemetry)
         {
@@ -183,6 +185,9 @@ internal static class WorkerHostSetup
 
     private static void ConfigureConsoleLogging(IHostApplicationBuilder builder)
     {
+        var initiallySuppressed = ConsoleLogRouting.SuppressConsole;
+        builder.Services.TryAddSingleton<IConsoleLogControl>(_ => new ConsoleLogControl(initiallySuppressed));
+
         if (!ConsoleLogRouting.UseStandardError)
         {
             return;

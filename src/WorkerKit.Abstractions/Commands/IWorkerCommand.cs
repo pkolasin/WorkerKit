@@ -47,6 +47,16 @@ public interface IWorkerCommand
     /// <remarks>The default implementation returns <see langword="false"/>.</remarks>
     static virtual bool OwnsStandardOutput => false;
 
+    /// <summary>
+    /// When true, console log output is suppressed for the entire command while file logging (<c>LogFile</c>)
+    /// and OpenTelemetry (<c>OTLP</c>) log export remain active.
+    /// Commands that need console logs in non-interactive modes such as <c>--once</c> or <c>--json</c>
+    /// can leave this <see langword="false"/> and suppress console logging dynamically around interactive sections
+    /// through <c>IConsoleLogControl.Suppress()</c>.
+    /// </summary>
+    /// <remarks>The default implementation returns <see langword="false"/>.</remarks>
+    static virtual bool SuppressConsoleLogging => false;
+
     /// <summary>Runs the command for one invocation.</summary>
     /// <param name="args">Parsed options and arguments.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the invocation.</param>

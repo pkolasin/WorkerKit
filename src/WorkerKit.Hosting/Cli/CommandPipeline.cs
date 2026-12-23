@@ -9,19 +9,21 @@ internal static class CommandPipeline
         ParseResult parse,
         Option<bool> json,
         CancellationToken cancellationToken,
-        Func<CancellationToken, Task<int>> action)
+        Func<CancellationToken, Task<int>> action,
+        bool suppressConsoleLogging = false)
     {
         ArgumentNullException.ThrowIfNull(parse);
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(action);
-        return RunAsync(parse, parse.GetValue(json), cancellationToken, action);
+        return RunAsync(parse, parse.GetValue(json), cancellationToken, action, suppressConsoleLogging);
     }
 
     public static async Task<int> RunAsync(
         ParseResult parse,
         bool json,
         CancellationToken cancellationToken,
-        Func<CancellationToken, Task<int>> action)
+        Func<CancellationToken, Task<int>> action,
+        bool suppressConsoleLogging = false)
     {
         ArgumentNullException.ThrowIfNull(parse);
         ArgumentNullException.ThrowIfNull(action);
@@ -32,6 +34,7 @@ internal static class CommandPipeline
             : new WriterCommandOutput(output, error);
 
         using (ConsoleLogRouting.ToStandardError())
+        using (suppressConsoleLogging ? ConsoleLogRouting.SuppressConsoleScope() : null)
         using (CommandOutputScope.Begin(terminal))
         {
             int code;
@@ -63,10 +66,12 @@ internal static class CommandPipeline
     /// </summary>
     internal static async Task<int> RunOwningStandardOutput(
         CancellationToken cancellationToken,
-        Func<CancellationToken, Task<int>> action)
+        Func<CancellationToken, Task<int>> action,
+        bool suppressConsoleLogging = false)
     {
         ArgumentNullException.ThrowIfNull(action);
         using (ConsoleLogRouting.ToStandardError())
+        using (suppressConsoleLogging ? ConsoleLogRouting.SuppressConsoleScope() : null)
         using (CommandOutputScope.Begin(new WriterCommandOutput(TextWriter.Null, Console.Error)))
         {
             try
