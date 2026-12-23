@@ -16,6 +16,8 @@ public sealed class Program
                 options.EnvPrefix = "SPECTREDASHBOARD";
             });
 
+        app.AddSpectreDashboardSample();
+
         return await app.RunAsync();
     }
 }
