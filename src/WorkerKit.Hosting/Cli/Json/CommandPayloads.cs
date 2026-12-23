@@ -47,3 +47,23 @@ internal sealed class CheckConfigReport
 
     public List<string> Notes { get; set; } = [];
 }
+
+/// <summary>JSON payload for <c>modules</c>.</summary>
+internal sealed class ModulesPayload
+{
+    public List<ModulePayload> Modules { get; set; } = [];
+}
+
+/// <summary>One module in the <c>modules</c> JSON payload.</summary>
+internal sealed class ModulePayload
+{
+    public string Name { get; set; } = "";
+
+    public string? Description { get; set; }
+
+    public string? Version { get; set; }
+
+    public List<string> CommandGroups { get; set; } = [];
+
+    public List<string> HealthCheckPrefixes { get; set; } = [];
+}

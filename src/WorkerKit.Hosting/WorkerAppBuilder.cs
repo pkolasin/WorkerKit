@@ -187,6 +187,8 @@ public sealed class WorkerAppBuilder
         return await _commands.Parse(_args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    internal void EnsureNotStarted() => EnsureOpen();
+
     private void EnsureOpen()
     {
         if (_started)

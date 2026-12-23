@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Primitives;
 using WorkerKit.Hosting.Configuration;
 
 namespace WorkerKit.Hosting.Security;
@@ -6,10 +7,12 @@ namespace WorkerKit.Hosting.Security;
 /// <summary>
 /// <see cref="IRedactor"/> built from configuration. Secret keys contribute their values.
 /// <see cref="IRedactor.MarkKey"/> and <see cref="IRedactor.MarkValue"/> add more.
-/// Values are captured when this object is created and when a key or value is marked, so
-/// <see cref="IRedactor.Redact"/> does not read configuration again.
+/// Values are captured when this object is created, when a key or value is marked, and when
+/// configuration reloads, so <see cref="IRedactor.Redact"/> does not read configuration itself.
+/// Values captured earlier stay known after a reload, so a rotated secret is still redacted
+/// while older log lines or files that contain the previous value are processed.
 /// </summary>
-public sealed class ConfigurationRedactor : IRedactor
+public sealed class ConfigurationRedactor : IRedactor, IDisposable
 {
     private readonly IConfiguration _configuration;
     private readonly OptionsSectionCatalog _catalog;
@@ -28,7 +31,11 @@ public sealed class ConfigurationRedactor : IRedactor
         _configuration = configuration;
         _catalog = catalog;
         Capture();
+        _reloadRegistration = ChangeToken.OnChange(() => _configuration.GetReloadToken(), OnReload);
     }
+
+    private readonly IDisposable? _reloadRegistration;
+    private bool _disposed;
 
     /// <inheritdoc />
     public bool IsSecretKey(string key)
@@ -106,9 +113,60 @@ public sealed class ConfigurationRedactor : IRedactor
         return text;
     }
 
+    /// <summary>Stops listening for configuration reloads.</summary>
+    /// <remarks>
+    /// The host disposes this object with the service provider. Values captured so far stay available,
+    /// so <see cref="Redact"/> keeps working after disposal.
+    /// </remarks>
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+        }
+
+        _reloadRegistration?.Dispose();
+    }
+
+    private void OnReload()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+        }
+
+        Capture();
+        string[] marked;
+        lock (_gate)
+        {
+            marked = [.. _markedKeys];
+        }
+
+        foreach (var key in marked)
+        {
+            TryAddConfiguredValue(key);
+        }
+    }
+
     private void Capture()
     {
-        Collect(_configuration);
+        try
+        {
+            Collect(_configuration);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // A provider can be disposed or fail while it reloads, for example a database source that is briefly unreachable.
+            // A reload callback must not throw, so keep the values captured earlier.
+        }
     }
 
     private void Collect(IConfiguration node)

@@ -10,6 +10,7 @@ internal sealed class WorkerHostPlan
 {
     private readonly List<Action<IHostApplicationBuilder>> _configure = [];
     private Func<bool, bool, IHost>? _customHostFactory;
+    private WorkerModuleCatalog? _modules;
 
     public WorkerHostPlan(string[] args, WorkerAppIdentity? identity)
     {
@@ -27,6 +28,8 @@ internal sealed class WorkerHostPlan
     public bool HasConfiguration => _configure.Count > 0;
 
     public bool HasCustomHostFactory => _customHostFactory is not null;
+
+    internal void UseModules(WorkerModuleCatalog modules) => _modules = modules;
 
     public void Add(Action<IHostApplicationBuilder> configure)
     {
@@ -67,6 +70,11 @@ internal sealed class WorkerHostPlan
 
             var builder = createBuilder(Args)
                 ?? throw new InvalidOperationException("The createBuilder delegate returned null.");
+            if (_modules is not null)
+            {
+                WorkerModuleCatalog.Attach(builder.Services, _modules);
+            }
+
             WorkerHostSetup.Apply(
                 builder,
                 Args,
@@ -93,6 +101,19 @@ internal sealed class WorkerHostPlan
         };
     }
 
+    private void ApplyModulesAndConfiguration(IHostApplicationBuilder builder)
+    {
+        if (_modules is not null)
+        {
+            WorkerModuleCatalog.Attach(builder.Services, _modules);
+        }
+
+        if (HasConfiguration)
+        {
+            Apply(builder);
+        }
+    }
+
     public IHost BuildHost(bool enableTelemetry, bool forRun)
     {
         if (_customHostFactory is not null)
@@ -104,7 +125,7 @@ internal sealed class WorkerHostPlan
             Args,
             enableTelemetry: enableTelemetry,
             identity: Identity,
-            configureHost: HasConfiguration ? Apply : null,
+            configureHost: ApplyModulesAndConfiguration,
             operatingSystemIntegration: OperatingSystemIntegration).Build();
     }
 }

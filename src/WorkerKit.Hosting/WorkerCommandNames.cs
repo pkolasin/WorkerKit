@@ -4,12 +4,21 @@ internal static class WorkerCommandNames
 {
     private static readonly HashSet<string> BuiltIn = new(WorkerCommands.BuiltInNames, StringComparer.Ordinal);
 
-    public static Command CreateGroup(string name, string description)
+    public static Command CreateGroup(string name, string? description, bool requireDescription)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(description);
-        return new Command(name, description);
+        if (requireDescription)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        }
+
+        return new Command(name, description ?? "");
     }
+
+    public static bool IsBuiltIn(string name) => BuiltIn.Contains(name);
+
+    public static string BuiltInCollision(string name) =>
+        $"Command name '{name}' collides with a built-in command. Built-in commands are {string.Join(", ", WorkerCommands.BuiltInNames)}.";
 
     public static void Reserve(HashSet<string> taken, Command command, bool builtIn)
     {
@@ -19,8 +28,7 @@ internal static class WorkerCommandNames
         {
             if (builtIn && BuiltIn.Contains(name))
             {
-                throw new InvalidOperationException(
-                    $"Command name '{name}' collides with a built-in command. Built-in commands are {string.Join(", ", WorkerCommands.BuiltInNames)}.");
+                throw new InvalidOperationException(BuiltInCollision(name));
             }
 
             if (!taken.Add(name))

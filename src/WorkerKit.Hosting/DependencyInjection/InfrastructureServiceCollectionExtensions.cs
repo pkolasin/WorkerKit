@@ -82,6 +82,8 @@ public static class InfrastructureServiceCollectionExtensions
             .AddCheck<WorkerHeartbeatHealthCheck>("workers", tags: ["live", "ready"])
             .AddCheck<InstanceDirectoriesHealthCheck>("instance-dirs", tags: ["ready"])
             .AddCheck<DataStoreHealthCheck>("data-store", tags: ["ready"]);
+        services.AddSingleton<IValidateOptions<HealthCheckServiceOptions>, DuplicateHealthCheckNameValidator>();
+        services.AddOptions<HealthCheckServiceOptions>().ValidateOnStart();
         services.AddSingleton<IRedactor>(static services => new ConfigurationRedactor(
             services.GetRequiredService<IConfiguration>(),
             services.GetRequiredService<OptionsSectionCatalog>()));

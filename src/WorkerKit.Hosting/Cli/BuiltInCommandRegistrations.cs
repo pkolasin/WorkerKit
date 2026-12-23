@@ -63,4 +63,21 @@ internal static class BuiltInCommandRegistrations
                 return Task.FromResult(handler.Execute());
             });
     }
+
+    public static WorkerCommandRegistration Modules(WorkerHostPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var spec = new CommandSpec("modules", "List the modules registered with the host.").ForAgents(CommandRisk.ReadOnly);
+        return new WorkerCommandRegistration(
+            [],
+            spec,
+            validateOptions: false,
+            enableTelemetry: false,
+            isBuiltIn: true,
+            (services, _, _) =>
+            {
+                var handler = services.GetRequiredService<Handlers.ModulesHandler>();
+                return Task.FromResult(handler.Execute());
+            });
+    }
 }

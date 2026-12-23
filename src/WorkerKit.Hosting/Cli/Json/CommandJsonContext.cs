@@ -10,6 +10,7 @@ namespace WorkerKit.Hosting.Cli;
 [JsonSerializable(typeof(VersionPayload))]
 [JsonSerializable(typeof(CheckConfigReport))]
 [JsonSerializable(typeof(HealthReportFileDocument))]
+[JsonSerializable(typeof(ModulesPayload))]
 [JsonSerializable(typeof(string))]
 internal partial class CommandJsonContext : JsonSerializerContext
 {
