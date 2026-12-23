@@ -176,6 +176,7 @@ public sealed class DashboardCommand(
 
             try
             {
+                console.Clear();
                 await console.Live(DashboardRenderer.Render(initial, console.Profile.Width, console.Profile.Height))
                     .AutoClear(false)
                     .Overflow(VerticalOverflow.Ellipsis)
@@ -228,6 +229,7 @@ public sealed class DashboardCommand(
 
         try
         {
+            console.Clear();
             await console.Live(DashboardRenderer.Render(lastSnapshot, console.Profile.Width, console.Profile.Height))
                 .AutoClear(false)
                 .Overflow(VerticalOverflow.Ellipsis)
