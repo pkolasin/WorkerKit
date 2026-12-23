@@ -17,6 +17,7 @@ Choose Hangfire, Quartz, Wolverine, or MassTransit when the problem is a distrib
 ```
 src/WorkerKit.Abstractions   contracts (queues, identity, options). Packs as WorkerKit.Abstractions.
 src/WorkerKit.Hosting        host, CLI, health, file logging, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
+src/WorkerKit.Hosting.AspNetCore  ASP.NET Core web host, Kestrel health endpoints, CLI before Kestrel, web modules. Packs as WorkerKit.Hosting.AspNetCore.
 src/WorkerKit.Logging.Serilog optional Serilog console and file writers. Packs as WorkerKit.Logging.Serilog.
 src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
 src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
@@ -31,10 +32,12 @@ samples/Vies                 EU VIES SOAP client, `check-vat`, `vies-queue`, and
 samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodic worker
 samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`. Also a runnable host.
 samples/SerilogLogging       Standalone reference host for `WorkerKit.Logging.Serilog` (custom sink + optional Seq). See [samples/SerilogLogging/README.md](samples/SerilogLogging/README.md).
-samples/ModularHost          Modular host sample using `WorkerAppBuilder.UseHostBuilder`, two modules, and an end-to-end MCP server. See [samples/ModularHost/README.md](samples/ModularHost/README.md).
+samples/ModularHost          Modular host sample using `WorkerAppBuilder.UseHostBuilder`, two `IWorkerModule` modules, and an end-to-end MCP server. See [samples/ModularHost/README.md](samples/ModularHost/README.md).
+samples/AspNetCoreHost       ASP.NET Core host sample using `WorkerKit.Hosting.AspNetCore`, both module styles, `catalog routes`, and Kestrel `/health*`. See [samples/AspNetCoreHost/README.md](samples/AspNetCoreHost/README.md).
 samples/SpectreDashboard     Spectre.Console live CLI dashboard sample (`demo` and `inspect` modes). See [doc/spectre.md](doc/spectre.md) and [samples/SpectreDashboard/README.md](samples/SpectreDashboard/README.md).
 samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
+tests/WorkerKit.Hosting.AspNetCore.Tests   ASP.NET Core web host, CLI before Kestrel, health endpoint, and web module tests, net8.0 and net10.0
 tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
 tests/WorkerKit.Mcp.Tests       stdio MCP server, tool catalog, and resource tests, net8.0 and net10.0
 tests/WorkerKit.Sql.Tests       dialect, lease, bulk, and migration tests, net8.0 and net10.0
@@ -47,6 +50,7 @@ doc/deploy.md                how to publish, install, update, and uninstall a co
 doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
 doc/aspire.md                Aspire AppHost, OTLP environment variables, and ServiceDefaults coexistence
 doc/spectre.md               interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
+doc/aspnetcore.md            ASP.NET Core web host, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, and ASP.NET Core telemetry
 ```
 
 `WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
@@ -64,7 +68,7 @@ Library namespaces match the folder under `WorkerKit.*`. The host root namespace
 
 ## Packages and versions
 
-The 11 packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed.
+The 12 packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCore, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed.
 
 `dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
 
@@ -469,7 +473,7 @@ dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warna
 - **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
 - **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
 - **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
-- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, `samples/Outbound`, `samples/SerilogLogging`, and `samples/ModularHost` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. MQTTnet is referenced from the outbound sample.
+- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, `samples/Outbound`, `samples/SerilogLogging`, and `samples/ModularHost`, and `samples/AspNetCoreHost` are `IsPackable` false. The CI and release workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. MQTTnet is referenced from the outbound sample.
 - **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Custom` means the connector registered `IDbConnectionFactory`. `SqlServer`, `PostgreSQL`, and `Sqlite` mean the matching provider package registered the dialect, and the provider is read when that dialect is resolved.
 - **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
 - **The queue contract is `IWorkQueue<T>` plus `IWorkQueueWriter<T>`.** `InMemoryWorkQueue<T>` is not durable. `WorkerKit.Sql` ships `SqlWorkQueue<T>` for SQL Server, PostgreSQL, and local SQLite. A RabbitMQ or Azure Service Bus implementation still belongs in its own project and is registered as `IWorkQueue<T>`.

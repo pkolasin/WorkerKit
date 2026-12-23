@@ -4,9 +4,16 @@ using WorkerKit.Hosting.DependencyInjection;
 namespace WorkerKit.Samples.ModularHost.Modules.Ingest;
 
 /// <summary>Self-contained ingest module registering options, worker, health check, and CLI commands.</summary>
-public sealed class IngestModule : IHostModule
+public sealed class IngestModule : IWorkerModule
 {
-    public void Register(WorkerAppBuilder app)
+    /// <inheritdoc />
+    public string Name => "ingest";
+
+    /// <inheritdoc />
+    public string? Description => "Batch ingest from the configured source, with replay.";
+
+    /// <inheritdoc />
+    public void Configure(WorkerAppBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
 

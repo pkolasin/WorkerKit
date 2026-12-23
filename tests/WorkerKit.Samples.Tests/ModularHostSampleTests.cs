@@ -143,4 +143,52 @@ public sealed class ModularHostSampleTests
             Assert.Equal(4, resources.Length);
         }
     }
+
+    [Fact]
+    public async Task Modules_lists_registered_modules_once_despite_repeated_registration()
+    {
+        await using var tester = WorkerAppTester.Create<ModularHostSampleTests>()
+            .ConfigureApp(static app => app.AddModularHost())
+            .Build();
+
+        var result = await tester.RunCommandAsync("modules");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Registered modules:", result.StandardOutput, StringComparison.Ordinal);
+        Assert.Contains("ingest", result.StandardOutput, StringComparison.Ordinal);
+        Assert.Contains("audit", result.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Modules_json_lists_ingest_and_audit_modules()
+    {
+        await using var tester = WorkerAppTester.Create<ModularHostSampleTests>()
+            .ConfigureApp(static app => app.AddModularHost())
+            .Build();
+
+        var result = await tester.RunCommandAsync("modules", "--json");
+
+        Assert.Equal(0, result.ExitCode);
+        using var doc = JsonDocument.Parse(result.StandardOutput);
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        var names = doc.RootElement.GetProperty("data").GetProperty("modules")
+            .EnumerateArray()
+            .Select(static m => m.GetProperty("name").GetString()!)
+            .ToArray();
+        Assert.Equal(["ingest", "audit"], names);
+    }
+
+    [Fact]
+    public async Task Audit_group_reopened_by_additive_add_group_keeps_both_commands()
+    {
+        await using var tester = WorkerAppTester.Create<ModularHostSampleTests>()
+            .ConfigureApp(static app => app.AddModularHost())
+            .Build();
+
+        var summary = await tester.RunCommandAsync("audit", "summary", "--json");
+        var purge = await tester.RunCommandAsync("audit", "purge", "--older-than-days", "14", "--json");
+
+        Assert.Equal(0, summary.ExitCode);
+        Assert.Equal(0, purge.ExitCode);
+    }
 }

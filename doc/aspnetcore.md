@@ -1,0 +1,186 @@
+# ASP.NET Core Hosting
+
+`WorkerKit.Hosting.AspNetCore` runs a WorkerKit host inside ASP.NET Core. The same executable serves HTTP through Kestrel and answers the WorkerKit CLI (`run`, `check-config`, `health`, `modules`, `version`, `help`, and application commands). CLI commands run against the built `WebApplication` without starting Kestrel or acquiring the instance lock. The package targets `net8.0` and `net10.0`, references `WorkerKit.Hosting`, and uses the `Microsoft.AspNetCore.App` framework reference.
+
+The reference sample is [samples/AspNetCoreHost](../samples/AspNetCoreHost).
+
+## Install and wire the web host
+
+```powershell
+dotnet add package WorkerKit.Hosting.AspNetCore
+```
+
+There are two supported entry points. Both end with `app.RunWorkerKitAsync()`.
+
+### `WorkerWebHost.CreateBuilder(args)`
+
+```csharp
+var builder = WorkerWebHost.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args, static options =>
+{
+    options.Identity = WorkerAppIdentity.Create(
+        typeof(Program).Assembly,
+        name: "MyWebHost",
+        serviceName: "MyWebHost",
+        envPrefix: "MYWEBHOST");
+});
+
+var app = builder.Build();
+app.MapWorkerKitHealth();
+
+return await app.RunWorkerKitAsync();
+```
+
+`WorkerWebHost.CreateBuilder` calls `WebApplication.CreateBuilder` with `ContentRootPath` set to `AppContext.BaseDirectory`. Static assets, `appsettings*.json`, and instance files then resolve the same way under a Windows Service, systemd, and Docker, independent of the process working directory. `ASPNETCORE_ENVIRONMENT` is preserved. An overload accepts `WebApplicationOptions` and fills in `ContentRootPath` only when it is not set. Because the content root is the output directory, copy `appsettings*.json` next to the assembly (`CopyToOutputDirectory`) when the project does not use the web SDK.
+
+### `builder.AddWorkerKitWebHost(args)` on an existing builder
+
+Use this when the application already creates its builder, for example with `WebApplication.CreateBuilder(args)` or an Aspire `DistributedApplication` service defaults setup:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args);
+```
+
+`AddWorkerKitWebHost` applies the normal WorkerKit host setup (identity, instances, layered configuration, console and file logging, health publishers, telemetry) through `AddWorkerKit`. It always sets `HttpHealthListener = false`, even when the callback sets it to `true`, because Kestrel serves health through `MapWorkerKitHealth` and the built-in `HttpListener` would compete for a port.
+
+Other helpers on `WebApplicationBuilder`:
+
+- `builder.GetWorkerCommands()` returns the `WorkerCommands` tree, for registering application commands and groups. It throws when `AddWorkerKitWebHost` has not been called.
+- `builder.ConfigureWorkerCommands(configure)` runs the callback on the command tree. It can be called before `AddWorkerKitWebHost`; the callback is then deferred until WorkerKit is added.
+
+## CLI before Kestrel
+
+`await app.RunWorkerKitAsync()` parses the arguments and dispatches the selected command:
+
+| Invocation | Behavior |
+|---|---|
+| `run`, or no command | Acquires `InstanceLock`, starts Kestrel, and runs the web host until shutdown. |
+| `check-config`, `health`, `modules`, application commands, `mcp serve` | Builds the host and runs the command. Kestrel does not start and `InstanceLock` is not acquired. |
+| `version`, `help` | Do not build the host. |
+
+For CLI commands other than `run`, `version`, and `help`, `RunWorkerKitAsync` attaches the endpoints mapped on the `WebApplication` to the DI `EndpointDataSource`. A command can inject `EndpointDataSource` and inspect the mapped routes, for example to export an OpenAPI document or list routes, without binding a port. `samples/AspNetCoreHost` shows this with `catalog routes`.
+
+`RunWorkerKitAsync` disposes the `WebApplication` before it returns and returns the command exit code. Return it from `Main`.
+
+Exit codes follow the WorkerKit CLI: `0` on success and `1` on error, including invalid configuration or arguments. The `health` command, which reads `health.json`, uses `0` for Healthy or Degraded, `1` for Unhealthy, `2` when the file is missing, `3` when it is stale, and `4` when it cannot be read.
+
+## Kestrel health endpoints
+
+`app.MapWorkerKitHealth()` maps health endpoints on Kestrel:
+
+| Endpoint | Checks | Healthy | Degraded | Unhealthy |
+|---|---|---|---|---|
+| `/health` | All checks | 200 | 200 | 503 |
+| `/health/live` | Tag `live` | 200 | 200 | 503 |
+| `/health/ready` | Tag `ready` | 200 | 503 | 503 |
+| `/health/startup` | Tag `startup`, opt-in | 200 | 503 | 503 |
+
+WorkerKit's built-in checks already carry these tags: `self` (`live`), `workers` (`live`, `ready`), `instance-dirs` (`ready`), and `data-store` (`ready`). Tag application checks the same way.
+
+The options are `WorkerWebHealthOptions`, bound from the `Health` configuration section by `AddWorkerKitWebHost`. The optional callback of `MapWorkerKitHealth(configure)` is applied on top of the bound options.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `BasePath` | `/health` | Prefix for all health endpoints. |
+| `MapLiveness` | `true` | Map `{BasePath}/live`. |
+| `MapReadiness` | `true` | Map `{BasePath}/ready`. |
+| `MapStartup` | `false` | Map `{BasePath}/startup`. |
+| `DetailMode` | `SummaryOnly` | `SummaryOnly` or `Detailed`. |
+| `AllowDetailed` | `null` | Per-request `Func<HttpContext, bool>` that allows details while `DetailMode` is `SummaryOnly`. |
+| `RequireHosts` | `null` | Host patterns passed to `RequireHost`, for example to limit probes to a management host or port. |
+
+### Detail mode
+
+- `SummaryOnly` (default) returns `{ "status", "instance", "version" }` and the status code. Load balancers, Docker, and Kubernetes need nothing more, and check names, descriptions, and data do not leave the public port.
+- `Detailed` adds `entries`: each check's status, description, `duration`, and `data`. Descriptions and data values pass through `IRedactor`, so configured secrets are masked.
+
+The library does not switch to `Detailed` automatically in Development. The response shape does not depend on `ASPNETCORE_ENVIRONMENT`, so tests and deployments without a configured environment behave the same. Turn details on explicitly:
+
+```json
+{
+  "Health": {
+    "DetailMode": "Detailed"
+  }
+}
+```
+
+`samples/AspNetCoreHost/appsettings.Development.json` does this for local development. `AllowDetailed` can allow details per request, for example only for an authenticated administrator or only on an internal management port, while the public port stays `SummaryOnly`. Because the options come from `IOptions<WorkerWebHealthOptions>`, a configuration source added late, such as database configuration, can still set `Health:DetailMode`.
+
+Responses set `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`. Every mapped health endpoint calls `AllowAnonymous()`, so applications with `UseAuthorization()` or a fallback authorization policy do not return `401` to probes. Use `RequireHosts` to restrict who can reach them.
+
+### `health.json` and the `health` command
+
+The Kestrel endpoints do not replace `health.json`. While `run` is active, the health publishers still write `health.json` in the instance directory, and the `health` CLI command reads that file with the exit codes listed above. Operators and container `HEALTHCHECK` instructions can use either the HTTP endpoints or `health`. The `health` command output includes `entries`, so it is a local way to see per-check details even when the HTTP endpoints use `SummaryOnly`.
+
+## Modules
+
+WorkerKit keeps a module registry (variant B): modules are described, listed, and registered idempotently, but each module still registers its services and commands explicitly.
+
+- `WorkerModuleDescriptor(Name, Description, Version, CommandGroups, HealthCheckPrefixes)` describes one module. Names are compared ignoring case.
+- `IWorkerModuleCatalog` exposes `Modules` and `Contains(name)`. It is registered in DI, and the same catalog instance is shared by the application builder and every host that its commands build.
+- The built-in `modules` command lists the catalog. `modules --json` writes `{"ok":true,"data":{"modules":[...]}}`. Logs go to standard error.
+
+Two registration styles write into the same catalog:
+
+| Style | API | Where |
+|---|---|---|
+| Descriptor or extension method | `builder.RegisterWorkerModule(descriptor)`, `builder.RegisterWorkerModule(name, description)`, `builder.TryRegisterWorkerModule(descriptor)`; on `WorkerAppBuilder`: `app.RegisterModule(...)` | `WorkerKit.Hosting`, on any `IHostApplicationBuilder` |
+| Class-based | `IWorkerModule` with `app.AddModule<T>()` / `app.AddModule(module)` | `WorkerKit.Hosting`, on `WorkerAppBuilder` |
+| Class-based web module | `IWebWorkerModule` with `builder.AddWebModule<T>()` / `builder.AddWebModule(module)`, mapped by `app.MapWebModules()` | `WorkerKit.Hosting.AspNetCore` |
+
+`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
+
+All `AddModule` and `AddWebModule` calls are idempotent by module name: when a module with the same name is already registered, the second call is skipped and `Configure` is not called again. `RegisterWorkerModule` can be called before or after WorkerKit is added to the builder; modules registered earlier are kept.
+
+`samples/ModularHost` uses `IWorkerModule` with `AddModule<T>()`. `samples/AspNetCoreHost` combines an extension-method module (`AddCatalogModule`, which calls `RegisterWorkerModule`) with a class-based web module (`DiagnosticsWebModule`).
+
+### Additive `AddGroup`
+
+`AddGroup` merges when a group with the same name already exists instead of failing. The first non-empty description wins. Separate modules, or one module split across calls, can therefore contribute commands to the same group. `samples/ModularHost` reopens the `audit` group to add `audit purge`. A name that is already used by a command or alias in the same group is still an error.
+
+### Duplicate health check names
+
+Two modules can accidentally register health checks with the same name. WorkerKit validates `HealthCheckServiceOptions` on start and fails fast when check names collide (comparison ignores case). The failure happens during `run` and during `check-config`, before the host starts serving. Give each module its own check name prefix, and record it in `WorkerModuleDescriptor.HealthCheckPrefixes`.
+
+## Configuration layering and late configuration sources
+
+An ASP.NET Core host keeps the WorkerKit configuration order. Later sources win:
+
+1. `appsettings.json`
+2. `appsettings.{Environment}.json`
+3. Instance `appsettings.json` and `appsettings.{Environment}.json` for a named instance
+4. User secrets in Development
+5. Environment variables
+6. Command line
+
+WorkerKit inserts its instance files right after the other `appsettings*.json` files and inserts user secrets just before environment variables. It never clears or replaces `builder.Configuration.Sources`. An application can therefore append its own `IConfigurationSource`, for example configuration stored in an encrypted database:
+
+```csharp
+var builder = WorkerWebHost.CreateBuilder(args);
+((IConfigurationBuilder)builder.Configuration).Add(new DatabaseConfigurationSource(connectionString));
+builder.AddWorkerKitWebHost(args);
+```
+
+- A source added at the end overrides files, user secrets, environment variables, and the command line.
+- Add the source before `AddWorkerKitWebHost` when the database should also override bootstrap values that WorkerKit reads while it sets up the host, such as the instance environment, `LogFile:*`, and `Telemetry:*` / `OTEL_*`. Everything resolved later, including `IOptions<T>`, `IOptionsMonitor<T>`, `IConfiguration` from DI, and `WorkerWebHealthOptions`, sees the source wherever it was added, as long as it is added before `builder.Build()`.
+- CLI commands build the same host, so they load the database source too. `check-config` therefore verifies access to the database configuration. Make sure the source tolerates `version` and `--help` in an environment without the database, or add it only when its bootstrap connection string is present.
+
+### Redaction and live reload
+
+`ConfigurationRedactor` is the `IRedactor` built from configuration. It is created from DI after `builder.Build()`, so secrets loaded from a late source are captured and redacted in logs, `health.json`, and detailed health responses. It subscribes to `configuration.GetReloadToken()`, so secrets that appear or change after a reload, for example after rotation in the database, are redacted from then on. Values captured earlier stay known, so older log lines that contain a previous secret are still masked. The redactor is disposed with the host.
+
+## OpenTelemetry for ASP.NET Core
+
+When telemetry is enabled, `AddWorkerKitWebHost` adds ASP.NET Core instrumentation to traces and metrics:
+
+- Trace instrumentation filters out requests to the health base path and its sub-paths (`/health`, `/health/live`, `/health/ready`, `/health/startup`, and any custom `BasePath` passed to `MapWorkerKitHealth`), so probe traffic does not flood traces.
+- The instrumentation keeps its default behavior for request headers, so sensitive headers such as `Authorization` and `Cookie` are not recorded.
+- Export still follows the WorkerKit rule: export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+Modules add their own sources with `builder.AddActivitySource(name)` and `builder.AddMeter(name)`. Use `builder.ConfigureWorkerTracing(tracing => ...)` and `ConfigureWorkerMetrics` to add more instrumentation or processors.
+
+```csharp
+builder.AddCatalogModule(); // calls builder.AddActivitySource(...) and builder.AddMeter(...)
+builder.ConfigureWorkerTracing(static tracing => tracing.AddSource("MyApp.Custom"));
+```
