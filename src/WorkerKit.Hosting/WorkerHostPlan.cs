@@ -9,6 +9,7 @@ namespace WorkerKit.Hosting;
 internal sealed class WorkerHostPlan
 {
     private readonly List<Action<IHostApplicationBuilder>> _configure = [];
+    private Func<bool, bool, IHost>? _customHostFactory;
 
     public WorkerHostPlan(string[] args, WorkerAppIdentity? identity)
     {
@@ -25,6 +26,8 @@ internal sealed class WorkerHostPlan
 
     public bool HasConfiguration => _configure.Count > 0;
 
+    public bool HasCustomHostFactory => _customHostFactory is not null;
+
     public void Add(Action<IHostApplicationBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -38,5 +41,70 @@ internal sealed class WorkerHostPlan
         {
             configure(builder);
         }
+    }
+
+    public void SetHostFactory<TBuilder, THost>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, THost> buildHost,
+        Action<WorkerHostOptions>? configureOptions,
+        Action<THost>? configureRunHost)
+        where TBuilder : IHostApplicationBuilder
+        where THost : IHost
+    {
+        ArgumentNullException.ThrowIfNull(createBuilder);
+        ArgumentNullException.ThrowIfNull(buildHost);
+
+        _customHostFactory = (enableTelemetry, forRun) =>
+        {
+            var options = new WorkerHostOptions
+            {
+                EnableTelemetry = enableTelemetry,
+                Identity = Identity,
+                OperatingSystemIntegration = OperatingSystemIntegration,
+                HttpHealthListener = true,
+            };
+            configureOptions?.Invoke(options);
+
+            var builder = createBuilder(Args)
+                ?? throw new InvalidOperationException("The createBuilder delegate returned null.");
+            WorkerHostSetup.Apply(
+                builder,
+                Args,
+                options,
+                HasConfiguration ? Apply : null,
+                configure: null);
+
+            var host = buildHost(builder)
+                ?? throw new InvalidOperationException("The buildHost delegate returned null.");
+            if (forRun && configureRunHost is not null)
+            {
+                try
+                {
+                    configureRunHost(host);
+                }
+                catch
+                {
+                    host.Dispose();
+                    throw;
+                }
+            }
+
+            return host;
+        };
+    }
+
+    public IHost BuildHost(bool enableTelemetry, bool forRun)
+    {
+        if (_customHostFactory is not null)
+        {
+            return _customHostFactory(enableTelemetry, forRun);
+        }
+
+        return WorkerHostBuilder.Create(
+            Args,
+            enableTelemetry: enableTelemetry,
+            identity: Identity,
+            configureHost: HasConfiguration ? Apply : null,
+            operatingSystemIntegration: OperatingSystemIntegration).Build();
     }
 }

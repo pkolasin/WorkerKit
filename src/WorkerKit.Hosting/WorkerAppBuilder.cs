@@ -51,6 +51,76 @@ public sealed class WorkerAppBuilder
     }
 
     /// <summary>
+    /// Attaches the WorkerKit CLI pipeline to an external <see cref="IHostApplicationBuilder"/> (such as
+    /// <c>Host.CreateApplicationBuilder</c> or ASP.NET Core's <c>WebApplication.CreateBuilder</c>).
+    /// WorkerKit applies its instance, configuration, logging, health, and telemetry setup automatically
+    /// after <paramref name="createBuilder"/> runs and before <paramref name="buildHost"/> builds the host.
+    /// </summary>
+    /// <typeparam name="TBuilder">External host application builder type.</typeparam>
+    /// <typeparam name="THost">External host type returned by <paramref name="buildHost"/>.</typeparam>
+    /// <param name="createBuilder">Creates the external host builder from the application arguments.</param>
+    /// <param name="buildHost">Builds the host from the configured builder.</param>
+    /// <param name="configureOptions">Optional callback that adjusts <see cref="WorkerHostOptions"/> (for example setting <see cref="WorkerHostOptions.HttpHealthListener"/> to <see langword="false"/>).</param>
+    /// <param name="configureRunHost">Optional callback invoked only for the <c>run</c> command after <paramref name="buildHost"/> returns and before the host starts (for example to map ASP.NET Core endpoints).</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="createBuilder"/> or <paramref name="buildHost"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This builder has already been run.</exception>
+    public WorkerAppBuilder UseHostBuilder<TBuilder, THost>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, THost> buildHost,
+        Action<WorkerHostOptions>? configureOptions = null,
+        Action<THost>? configureRunHost = null)
+        where TBuilder : IHostApplicationBuilder
+        where THost : IHost
+    {
+        EnsureOpen();
+        ArgumentNullException.ThrowIfNull(createBuilder);
+        ArgumentNullException.ThrowIfNull(buildHost);
+        _commands.UseHostBuilder(createBuilder, buildHost, configureOptions, configureRunHost);
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches the WorkerKit CLI pipeline to an external <see cref="IHostApplicationBuilder"/>.
+    /// WorkerKit applies its instance, configuration, logging, health, and telemetry setup automatically
+    /// after <paramref name="createBuilder"/> runs and before <paramref name="buildHost"/> builds the host.
+    /// </summary>
+    /// <typeparam name="TBuilder">External host application builder type.</typeparam>
+    /// <param name="createBuilder">Creates the external host builder from the application arguments.</param>
+    /// <param name="buildHost">Builds the host from the configured builder.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="createBuilder"/> or <paramref name="buildHost"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This builder has already been run.</exception>
+    public WorkerAppBuilder UseHostBuilder<TBuilder>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, IHost> buildHost)
+        where TBuilder : IHostApplicationBuilder
+    {
+        return UseHostBuilder<TBuilder, IHost>(createBuilder, buildHost, configureOptions: null, configureRunHost: null);
+    }
+
+    /// <summary>
+    /// Attaches the WorkerKit CLI pipeline to an external <see cref="IHostApplicationBuilder"/>.
+    /// WorkerKit applies its instance, configuration, logging, health, and telemetry setup automatically
+    /// after <paramref name="createBuilder"/> runs and before <paramref name="buildHost"/> builds the host.
+    /// </summary>
+    /// <typeparam name="TBuilder">External host application builder type.</typeparam>
+    /// <param name="createBuilder">Creates the external host builder from the application arguments.</param>
+    /// <param name="buildHost">Builds the host from the configured builder.</param>
+    /// <param name="configureOptions">Optional callback that adjusts <see cref="WorkerHostOptions"/>.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="createBuilder"/> or <paramref name="buildHost"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This builder has already been run.</exception>
+    public WorkerAppBuilder UseHostBuilder<TBuilder>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, IHost> buildHost,
+        Action<WorkerHostOptions>? configureOptions)
+        where TBuilder : IHostApplicationBuilder
+    {
+        return UseHostBuilder<TBuilder, IHost>(createBuilder, buildHost, configureOptions, configureRunHost: null);
+    }
+
+    /// <summary>
     /// Builds a host from the <see cref="ConfigureHost"/> delegates collected so far.
     /// This does not parse a command, so <c>help</c> and <c>version</c> still skip the host.
     /// <paramref name="operatingSystemIntegration"/> defaults to true. Tests pass false.
@@ -73,6 +143,12 @@ public sealed class WorkerAppBuilder
         bool operatingSystemIntegration = true)
     {
         EnsureOpen();
+        if (_commands.HasCustomHostFactory)
+        {
+            throw new InvalidOperationException(
+                "BuildHost cannot be called after UseHostBuilder has been configured. Use RunAsync or build the custom host directly.");
+        }
+
         return WorkerHostBuilder.Create(
             _args,
             contentRoot,

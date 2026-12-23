@@ -261,6 +261,9 @@ WorkerKit.Hosting.WorkerAppBuilder.Commands.get -> WorkerKit.Hosting.WorkerComma
 WorkerKit.Hosting.WorkerAppBuilder.ConfigureHost(System.Action<Microsoft.Extensions.Hosting.IHostApplicationBuilder!>! configure) -> WorkerKit.Hosting.WorkerAppBuilder!
 WorkerKit.Hosting.WorkerAppBuilder.Identity.get -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
 WorkerKit.Hosting.WorkerAppBuilder.RunAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.WorkerAppBuilder.UseHostBuilder<TBuilder>(System.Func<string![]!, TBuilder>! createBuilder, System.Func<TBuilder, Microsoft.Extensions.Hosting.IHost!>! buildHost) -> WorkerKit.Hosting.WorkerAppBuilder!
+WorkerKit.Hosting.WorkerAppBuilder.UseHostBuilder<TBuilder>(System.Func<string![]!, TBuilder>! createBuilder, System.Func<TBuilder, Microsoft.Extensions.Hosting.IHost!>! buildHost, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configureOptions) -> WorkerKit.Hosting.WorkerAppBuilder!
+WorkerKit.Hosting.WorkerAppBuilder.UseHostBuilder<TBuilder, THost>(System.Func<string![]!, TBuilder>! createBuilder, System.Func<TBuilder, THost>! buildHost, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configureOptions = null, System.Action<THost>? configureRunHost = null) -> WorkerKit.Hosting.WorkerAppBuilder!
 WorkerKit.Hosting.WorkerAppBuilder.UseOperatingSystemIntegration(bool enabled) -> WorkerKit.Hosting.WorkerAppBuilder!
 WorkerKit.Hosting.WorkerAppOptions
 WorkerKit.Hosting.WorkerAppOptions.ApplicationAssembly.get -> System.Reflection.Assembly?

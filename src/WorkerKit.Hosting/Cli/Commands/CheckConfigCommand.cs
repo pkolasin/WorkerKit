@@ -17,7 +17,7 @@ internal static class CheckConfigCommand
             json,
             cancellationToken,
             token => CommandHost.InvokeAsync(
-                plan.Args,
+                plan,
                 (services, _) =>
                 {
                     var handler = services.GetRequiredService<CheckConfigHandler>();
@@ -25,10 +25,7 @@ internal static class CheckConfigCommand
                 },
                 token,
                 validate: false,
-                enableTelemetry: false,
-                identity: plan.Identity,
-                configureHost: plan.HasConfiguration ? plan.Apply : null,
-                operatingSystemIntegration: plan.OperatingSystemIntegration)));
+                enableTelemetry: false)));
         return command;
     }
 }

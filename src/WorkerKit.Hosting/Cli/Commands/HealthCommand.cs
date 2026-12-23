@@ -16,7 +16,7 @@ internal static class HealthCommand
             json,
             cancellationToken,
             token => CommandHost.InvokeAsync(
-                plan.Args,
+                plan,
                 (services, _) =>
                 {
                     var handler = services.GetRequiredService<HealthHandler>();
@@ -24,10 +24,7 @@ internal static class HealthCommand
                 },
                 token,
                 validate: false,
-                enableTelemetry: false,
-                identity: plan.Identity,
-                configureHost: plan.HasConfiguration ? plan.Apply : null,
-                operatingSystemIntegration: plan.OperatingSystemIntegration)));
+                enableTelemetry: false)));
         return command;
     }
 }
