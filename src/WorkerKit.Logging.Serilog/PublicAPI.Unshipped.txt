@@ -1,4 +1,8 @@
 #nullable enable
 static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<Serilog.LoggerConfiguration!>? configure) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<System.IServiceProvider!, Serilog.LoggerConfiguration!>? configure) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this WorkerKit.Hosting.WorkerAppBuilder! app) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this WorkerKit.Hosting.WorkerAppBuilder! app, System.Action<Serilog.LoggerConfiguration!>? configure) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions.AddWorkerSerilog(this WorkerKit.Hosting.WorkerAppBuilder! app, System.Action<System.IServiceProvider!, Serilog.LoggerConfiguration!>? configure) -> WorkerKit.Hosting.WorkerAppBuilder!
 WorkerKit.Logging.Serilog.WorkerSerilogBuilderExtensions

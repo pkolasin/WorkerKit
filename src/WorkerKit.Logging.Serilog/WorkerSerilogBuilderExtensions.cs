@@ -21,9 +21,49 @@ public static class WorkerSerilogBuilderExtensions
     /// <returns><paramref name="app"/>, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
     public static WorkerAppBuilder AddWorkerSerilog(this WorkerAppBuilder app)
+        => app.AddWorkerSerilog((Action<IServiceProvider, LoggerConfiguration>?)null);
+
+    /// <summary>
+    /// Registers Serilog on every host this application builds and invokes an optional configuration callback.
+    /// </summary>
+    /// <param name="app">Application builder that receives the host callback.</param>
+    /// <param name="configure">
+    /// Optional callback invoked after WorkerKit's default enrichers, console/file sinks,
+    /// <c>ReadFrom.Configuration</c>, and <c>ReadFrom.Services</c>.
+    /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/> so non-<c>run</c>
+    /// commands keep standard output clean (for example, for <c>--json</c> output).
+    /// </param>
+    /// <returns><paramref name="app"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
+    public static WorkerAppBuilder AddWorkerSerilog(
+        this WorkerAppBuilder app,
+        Action<LoggerConfiguration>? configure)
     {
         ArgumentNullException.ThrowIfNull(app);
-        return app.ConfigureHost(static builder => builder.AddWorkerSerilog());
+        return configure is null
+            ? app.AddWorkerSerilog((Action<IServiceProvider, LoggerConfiguration>?)null)
+            : app.AddWorkerSerilog((_, configuration) => configure(configuration));
+    }
+
+    /// <summary>
+    /// Registers Serilog on every host this application builds and invokes an optional configuration callback
+    /// with access to the built <see cref="IServiceProvider"/>.
+    /// </summary>
+    /// <param name="app">Application builder that receives the host callback.</param>
+    /// <param name="configure">
+    /// Optional callback invoked after WorkerKit's default enrichers, console/file sinks,
+    /// <c>ReadFrom.Configuration</c>, and <c>ReadFrom.Services</c>.
+    /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/> so non-<c>run</c>
+    /// commands keep standard output clean (for example, for <c>--json</c> output).
+    /// </param>
+    /// <returns><paramref name="app"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
+    public static WorkerAppBuilder AddWorkerSerilog(
+        this WorkerAppBuilder app,
+        Action<IServiceProvider, LoggerConfiguration>? configure)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.ConfigureHost(builder => builder.AddWorkerSerilog(configure));
     }
 
     /// <summary>
@@ -44,8 +84,62 @@ public static class WorkerSerilogBuilderExtensions
     /// including a console sink declared in the <c>Serilog</c> section.
     /// </remarks>
     public static IHostApplicationBuilder AddWorkerSerilog(this IHostApplicationBuilder builder)
+        => builder.AddWorkerSerilog((Action<IServiceProvider, LoggerConfiguration>?)null);
+
+    /// <summary>
+    /// Replaces the Microsoft.Extensions.Logging console provider and the built-in file provider with Serilog,
+    /// and invokes an optional configuration callback.
+    /// </summary>
+    /// <param name="builder">Host builder that receives the Serilog writers.</param>
+    /// <param name="configure">
+    /// Optional callback invoked after WorkerKit's default enrichers, console/file sinks,
+    /// <c>ReadFrom.Configuration</c>, and <c>ReadFrom.Services</c>.
+    /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/> so non-<c>run</c>
+    /// commands keep standard output clean (for example, for <c>--json</c> output).
+    /// </param>
+    /// <returns><paramref name="builder"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The builder has no stored instance, or the log directory cannot be created.</exception>
+    public static IHostApplicationBuilder AddWorkerSerilog(
+        this IHostApplicationBuilder builder,
+        Action<LoggerConfiguration>? configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        return configure is null
+            ? builder.AddWorkerSerilog((Action<IServiceProvider, LoggerConfiguration>?)null)
+            : builder.AddWorkerSerilog((_, configuration) => configure(configuration));
+    }
+
+    /// <summary>
+    /// Replaces the Microsoft.Extensions.Logging console provider and the built-in file provider with Serilog,
+    /// and invokes an optional configuration callback with access to the built <see cref="IServiceProvider"/>.
+    /// </summary>
+    /// <param name="builder">Host builder that receives the Serilog writers.</param>
+    /// <param name="configure">
+    /// Optional callback invoked after WorkerKit's default enrichers, console/file sinks,
+    /// <c>ReadFrom.Configuration</c>, and <c>ReadFrom.Services</c>.
+    /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/> so non-<c>run</c>
+    /// commands keep standard output clean (for example, for <c>--json</c> output).
+    /// </param>
+    /// <returns><paramref name="builder"/>, so calls can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The builder has no stored instance, or the log directory cannot be created.</exception>
+    /// <remarks>
+    /// Calling <c>AddWorkerSerilog</c> more than once on the same builder is idempotent: Serilog, the file sink,
+    /// and the default console sink are registered once, while every non-null <paramref name="configure"/> callback
+    /// runs in registration order.
+    /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/>.
+    /// </remarks>
+    public static IHostApplicationBuilder AddWorkerSerilog(
+        this IHostApplicationBuilder builder,
+        Action<IServiceProvider, LoggerConfiguration>? configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        if (configure is not null)
+        {
+            builder.Services.AddSingleton(new SerilogConfigureAction(configure));
+        }
+
         if (builder.Services.Any(static descriptor => descriptor.ServiceType == typeof(SerilogLoggingMarker)))
         {
             return builder;
@@ -135,6 +229,11 @@ public static class WorkerSerilogBuilderExtensions
                 configuration
                     .ReadFrom.Configuration(appConfiguration)
                     .ReadFrom.Services(services);
+
+                foreach (var action in services.GetServices<SerilogConfigureAction>())
+                {
+                    action.Configure(services, configuration);
+                }
             },
             preserveStaticLogger: false,
             writeToProviders: true);
@@ -179,4 +278,9 @@ public static class WorkerSerilogBuilderExtensions
     }
 
     private sealed class SerilogLoggingMarker;
+
+    private sealed class SerilogConfigureAction(Action<IServiceProvider, LoggerConfiguration> configure)
+    {
+        public Action<IServiceProvider, LoggerConfiguration> Configure { get; } = configure;
+    }
 }
