@@ -65,6 +65,24 @@ public sealed class WorkerCommands
     }
 
     /// <summary>
+    /// Attaches this command catalog to an existing <see cref="IHostApplicationBuilder"/>.
+    /// Existing and subsequent command service registrations and <see cref="ConfigureHost"/> callbacks are
+    /// applied immediately to <paramref name="builder"/> so commands can run against the built host via
+    /// <see cref="RunAsync"/>.
+    /// </summary>
+    /// <param name="builder">Host application builder that receives command service registrations.</param>
+    /// <returns>This catalog.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The command tree has already been built.</exception>
+    public WorkerCommands AttachHostBuilder(IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        EnsureOpen();
+        _plan.AttachBuilder(builder);
+        return this;
+    }
+
+    /// <summary>
     /// Records a host callback. It runs only when a command builds the host, after framework services
     /// and in registration order. <see cref="WorkerAppBuilder.ConfigureHost"/> calls this method.
     /// A package that adds a command uses it to register the services that command needs.

@@ -657,3 +657,4 @@ WorkerKit.Hosting.Cli.Handlers.ModulesHandler.ModulesHandler(WorkerKit.Abstracti
 WorkerKit.Hosting.Cli.Handlers.ModulesHandler.Execute() -> int
 WorkerKit.Hosting.WorkerCommands.RunAsync(Microsoft.Extensions.Hosting.IHost! host, string![]! args, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 static WorkerKit.Hosting.WorkerModuleBuilderExtensions.TryRegisterWorkerModule(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, WorkerKit.Hosting.WorkerModuleDescriptor! descriptor) -> bool
+WorkerKit.Hosting.WorkerCommands.AttachHostBuilder(Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> WorkerKit.Hosting.WorkerCommands!

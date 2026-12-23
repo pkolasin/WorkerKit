@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using WorkerKit.Hosting.AspNetCore;
 
 namespace WorkerKit.Hosting.AspNetCore.Tests;
 
+[Collection("Console")]
 public sealed class WorkerWebHostTests
 {
     [Fact]
@@ -15,6 +15,22 @@ public sealed class WorkerWebHostTests
         Assert.Equal(
             Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
             Path.GetFullPath(builder.Environment.ContentRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+    }
+
+    [Fact]
+    public void CreateBuilder_preserves_ASPNETCORE_ENVIRONMENT()
+    {
+        var previous = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Staging");
+        try
+        {
+            var builder = WorkerWebHost.CreateBuilder([]);
+            Assert.Equal("Staging", builder.Environment.EnvironmentName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previous);
+        }
     }
 
     [Fact]
@@ -32,30 +48,5 @@ public sealed class WorkerWebHostTests
             builder.Services,
             descriptor => descriptor.ServiceType == typeof(IHostedService)
                 && string.Equals(descriptor.ImplementationType?.Name, "HealthEndpointWorker", StringComparison.Ordinal));
-    }
-}
-
-internal sealed class TempInstanceDir : IDisposable
-{
-    public TempInstanceDir()
-    {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "wk-" + Guid.NewGuid().ToString("N")[..12]);
-        Directory.CreateDirectory(Path);
-    }
-
-    public string Path { get; }
-
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(Path))
-            {
-                Directory.Delete(Path, recursive: true);
-            }
-        }
-        catch
-        {
-        }
     }
 }

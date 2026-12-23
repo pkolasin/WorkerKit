@@ -12,6 +12,7 @@ internal sealed class WorkerHostPlan
     private Func<bool, bool, IHost>? _customHostFactory;
     private WorkerModuleCatalog? _modules;
     private IHost? _prebuiltHost;
+    private IHostApplicationBuilder? _liveBuilder;
 
     public WorkerHostPlan(string[] args, WorkerAppIdentity? identity)
     {
@@ -42,10 +43,24 @@ internal sealed class WorkerHostPlan
 
     internal void UseModules(WorkerModuleCatalog modules) => _modules = modules;
 
+    internal void AttachBuilder(IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        _liveBuilder = builder;
+        foreach (var configure in _configure)
+        {
+            configure(builder);
+        }
+    }
+
     public void Add(Action<IHostApplicationBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         _configure.Add(configure);
+        if (_liveBuilder is not null)
+        {
+            configure(_liveBuilder);
+        }
     }
 
     public void Apply(IHostApplicationBuilder builder)

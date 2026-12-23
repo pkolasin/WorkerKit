@@ -57,7 +57,7 @@ public static class WorkerWebHostBuilderExtensions
         state.Args = args;
         if (state.Commands is null)
         {
-            var commands = WorkerCommands.Create(args, options.Identity);
+            var commands = WorkerCommands.Create(args, options.Identity).AttachHostBuilder(builder);
             state.Commands = commands;
             builder.Services.TryAddSingleton(commands);
             builder.Services.TryAddSingleton(commands.Catalog);

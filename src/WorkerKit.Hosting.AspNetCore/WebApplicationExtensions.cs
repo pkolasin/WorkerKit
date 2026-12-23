@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace WorkerKit.Hosting.AspNetCore;
@@ -33,6 +34,32 @@ public static class WebApplicationExtensions
 
         await using (app.ConfigureAwait(false))
         {
+            var root = commands.Build();
+            var parse = commands.Parse(state.Args);
+            var selected = parse.CommandResult.Command;
+            if (parse.Errors.Count == 0
+                && !ReferenceEquals(selected, root)
+                && selected.Name is not ("run" or "version" or "help"))
+            {
+                // Attach WebApplication's mapped endpoint data sources to the DI CompositeEndpointDataSource
+                // so CLI commands (such as OpenAPI export) can inspect EndpointDataSource without starting Kestrel.
+                var appDataSources = ((IEndpointRouteBuilder)app).DataSources.ToArray();
+                if (appDataSources.Length > 0)
+                {
+                    app.UseRouting();
+                    app.UseEndpoints(endpoints =>
+                    {
+                        foreach (var dataSource in appDataSources)
+                        {
+                            if (!endpoints.DataSources.Contains(dataSource))
+                            {
+                                endpoints.DataSources.Add(dataSource);
+                            }
+                        }
+                    });
+                }
+            }
+
             return await commands.RunAsync(app, state.Args, cancellationToken).ConfigureAwait(false);
         }
     }
