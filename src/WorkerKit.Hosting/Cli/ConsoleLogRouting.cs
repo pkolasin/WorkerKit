@@ -1,12 +1,13 @@
 namespace WorkerKit.Hosting.Cli;
 
 /// <summary>
-/// Selects the console log stream for the current async flow.
+/// Selects the console log stream and initial suppression state for the current async flow.
 /// <c>run</c> leaves this unset and logs to standard output. Every other command sets it so logs use standard error.
 /// </summary>
 public static class ConsoleLogRouting
 {
     private static readonly AsyncLocal<bool> StandardError = new();
+    private static readonly AsyncLocal<bool> Suppressed = new();
 
     /// <summary>
     /// True when the current command sends console logs to standard error.
@@ -17,22 +18,29 @@ public static class ConsoleLogRouting
     /// </remarks>
     public static bool UseStandardError => StandardError.Value;
 
+    /// <summary>
+    /// True when the current command suppresses console log output from startup.
+    /// Commands opt in by overriding <c>IWorkerCommand.SuppressConsoleLogging</c>.
+    /// </summary>
+    public static bool SuppressConsole => Suppressed.Value;
+
     internal static IDisposable ToStandardError()
     {
         var prior = StandardError.Value;
         StandardError.Value = true;
-        return new Restore(prior);
+        return new RestoreFlag(StandardError, prior);
     }
 
-    private sealed class Restore : IDisposable
+    internal static IDisposable SuppressConsoleScope()
     {
-        private readonly bool _prior;
-        private bool _disposed;
+        var prior = Suppressed.Value;
+        Suppressed.Value = true;
+        return new RestoreFlag(Suppressed, prior);
+    }
 
-        public Restore(bool prior)
-        {
-            _prior = prior;
-        }
+    private sealed class RestoreFlag(AsyncLocal<bool> slot, bool prior) : IDisposable
+    {
+        private bool _disposed;
 
         public void Dispose()
         {
@@ -42,7 +50,7 @@ public static class ConsoleLogRouting
             }
 
             _disposed = true;
-            StandardError.Value = _prior;
+            slot.Value = prior;
         }
     }
 }

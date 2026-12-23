@@ -56,10 +56,10 @@ internal static class WorkerCommandBinding
                 TCommand.EnableTelemetry || parseResult.GetValue(telemetry));
             if (TCommand.OwnsStandardOutput)
             {
-                return CommandPipeline.RunOwningStandardOutput(cancellationToken, invoke);
+                return CommandPipeline.RunOwningStandardOutput(cancellationToken, invoke, TCommand.SuppressConsoleLogging);
             }
 
-            return CommandPipeline.RunAsync(parseResult, json, cancellationToken, invoke);
+            return CommandPipeline.RunAsync(parseResult, json, cancellationToken, invoke, TCommand.SuppressConsoleLogging);
         });
         return defined;
     }

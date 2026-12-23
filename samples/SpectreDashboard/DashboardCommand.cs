@@ -4,6 +4,7 @@ using WorkerKit.Abstractions.Identity;
 using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Options;
 using WorkerKit.Abstractions.Workers;
+using WorkerKit.Hosting.Cli;
 using WorkerKit.Hosting.Health;
 using WorkerKit.Hosting.Telemetry;
 
@@ -22,6 +23,7 @@ public sealed class DashboardCommand(
     TimeProvider time,
     ILogger<DashboardCommand> logger,
     ICommandOutput output,
+    IConsoleLogControl consoleLogControl,
     IDashboardConsoleFactory consoleFactory,
     IHttpClientFactory httpClientFactory,
     IServiceProvider services) : IWorkerCommand
@@ -164,9 +166,8 @@ public sealed class DashboardCommand(
             return snapshot.ExitCode;
         }
 
-        // stdout and stderr share one screen buffer in an interactive terminal; per-tick stderr logs would break Live redraws.
-        ingestWorker.SuppressTickLogs = true;
-        syncWorker.SuppressTickLogs = true;
+        // Suppress console logging while Spectre.Console Live owns the interactive terminal (file and OTLP logs stay active).
+        using var consoleSuppression = consoleLogControl.Suppress();
         await ingestWorker.StartAsync(workerCts.Token);
         await syncWorker.StartAsync(workerCts.Token);
         try
@@ -176,6 +177,7 @@ public sealed class DashboardCommand(
 
             try
             {
+                console.Clear();
                 await console.Live(DashboardRenderer.Render(initial, console.Profile.Width, console.Profile.Height))
                     .AutoClear(false)
                     .Overflow(VerticalOverflow.Ellipsis)
@@ -201,8 +203,6 @@ public sealed class DashboardCommand(
             await workerCts.CancelAsync();
             await ingestWorker.StopAsync(CancellationToken.None);
             await syncWorker.StopAsync(CancellationToken.None);
-            ingestWorker.SuppressTickLogs = false;
-            syncWorker.SuppressTickLogs = false;
         }
     }
 
@@ -223,11 +223,13 @@ public sealed class DashboardCommand(
             return snapshot.ExitCode;
         }
 
+        using var consoleSuppression = consoleLogControl.Suppress();
         using var loopCts = CreateLoopTokenSource(durationSeconds, cancellationToken);
         var lastSnapshot = await CaptureInspectSnapshotAsync(healthFile, inspectUri, refreshMs, started, interactive: true, loopCts.Token);
 
         try
         {
+            console.Clear();
             await console.Live(DashboardRenderer.Render(lastSnapshot, console.Profile.Width, console.Profile.Height))
                 .AutoClear(false)
                 .Overflow(VerticalOverflow.Ellipsis)

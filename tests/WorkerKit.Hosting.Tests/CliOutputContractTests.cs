@@ -381,6 +381,157 @@ public sealed class ConsoleLogRoutingTests
         return (stdout.ToString(), stderr.ToString());
     }
 
+
+    [Fact]
+    public async Task Console_log_control_suppresses_mel_console_across_threads_and_keeps_file_logging_active()
+    {
+        var root = Directory.CreateTempSubdirectory("wk-log-suppress").FullName;
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousErr = Console.Error;
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+        try
+        {
+            using (var host = WorkerHostBuilder.Create(
+                [],
+                contentRoot: root,
+                environmentName: "Production",
+                operatingSystemIntegration: false).Build())
+            {
+                var control = host.Services.GetRequiredService<IConsoleLogControl>();
+                var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("suppress-probe");
+
+                Assert.False(control.IsSuppressed);
+                logger.LogInformation("before-suppress-marker");
+
+                var outer = control.Suppress();
+                var inner = control.Suppress();
+                Assert.True(control.IsSuppressed);
+
+                logger.LogInformation("during-suppress-main-marker");
+                await Task.Run(() => logger.LogInformation("during-suppress-bg-marker"));
+
+                // Double-dispose of inner scope must be idempotent and keep outer suppression active.
+                inner.Dispose();
+                inner.Dispose();
+                Assert.True(control.IsSuppressed);
+                logger.LogInformation("during-suppress-outer-marker");
+
+                // Double-dispose of outer scope must restore console logging without underflow.
+                outer.Dispose();
+                outer.Dispose();
+                Assert.False(control.IsSuppressed);
+
+                // Subsequent Suppress() must still work cleanly after double-dispose.
+                using (control.Suppress())
+                {
+                    Assert.True(control.IsSuppressed);
+                }
+
+                Assert.False(control.IsSuppressed);
+                logger.LogInformation("after-suppress-marker");
+
+                foreach (var flusher in host.Services.GetServices<WorkerKit.Hosting.Logging.ILogFlusher>())
+                {
+                    flusher.Flush();
+                }
+            }
+
+            var consoleAll = stdout.ToString() + stderr.ToString();
+            Assert.Contains("before-suppress-marker", consoleAll, StringComparison.Ordinal);
+            Assert.Contains("after-suppress-marker", consoleAll, StringComparison.Ordinal);
+            Assert.DoesNotContain("during-suppress-main-marker", consoleAll, StringComparison.Ordinal);
+            Assert.DoesNotContain("during-suppress-bg-marker", consoleAll, StringComparison.Ordinal);
+            Assert.DoesNotContain("during-suppress-outer-marker", consoleAll, StringComparison.Ordinal);
+
+            var fileText = ReadLogFiles(root);
+            Assert.Contains("before-suppress-marker", fileText, StringComparison.Ordinal);
+            Assert.Contains("during-suppress-main-marker", fileText, StringComparison.Ordinal);
+            Assert.Contains("during-suppress-bg-marker", fileText, StringComparison.Ordinal);
+            Assert.Contains("during-suppress-outer-marker", fileText, StringComparison.Ordinal);
+            Assert.Contains("after-suppress-marker", fileText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousErr);
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Command_SuppressConsoleLogging_suppresses_console_and_keeps_file_logging_active()
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousErr = Console.Error;
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+        try
+        {
+            await using var tester = WorkerAppTester.Create<ConsoleLogRoutingTests>()
+                .ConfigureApp(app => app.Commands.Add<SilentConsoleCommand>())
+                .Build();
+            var result = await tester.RunCommandAsync("silent-console");
+
+            Assert.Equal(ExitCodes.Success, result.ExitCode);
+            Assert.Contains("silent-command-output", result.StandardOutput, StringComparison.Ordinal);
+            Assert.DoesNotContain("silent-console-log-marker", stdout.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("silent-console-log-marker", stderr.ToString(), StringComparison.Ordinal);
+            Assert.Contains("silent-console-log-marker", ReadLogFiles(tester.InstanceDirectory), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousErr);
+        }
+    }
+
+    private static string ReadLogFiles(string root)
+    {
+        var logsDir = Path.Combine(root, "logs");
+        if (!Directory.Exists(logsDir))
+        {
+            return string.Empty;
+        }
+
+        return string.Join(
+            '\n',
+            Directory.EnumerateFiles(logsDir, "worker-*.json").Select(File.ReadAllText));
+    }
+
+    private sealed class SilentConsoleCommand(
+        ILogger<SilentConsoleCommand> logger,
+        ICommandOutput output,
+        IConsoleLogControl consoleLogControl) : IWorkerCommand
+    {
+        public static CommandSpec Spec { get; } = new("silent-console", "Command with SuppressConsoleLogging enabled.");
+
+        static bool IWorkerCommand.ValidateOptions => false;
+
+        static bool IWorkerCommand.SuppressConsoleLogging => true;
+
+        public Task<int> ExecuteAsync(ICommandArgs args, CancellationToken cancellationToken)
+        {
+            Assert.True(consoleLogControl.IsSuppressed);
+            logger.LogInformation("silent-console-log-marker");
+            output.WriteLine("silent-command-output");
+            return Task.FromResult(ExitCodes.Success);
+        }
+    }
+
     private sealed class MarkerCommand : IWorkerCommand
     {
         private readonly ILogger _logger;
