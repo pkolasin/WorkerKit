@@ -161,10 +161,13 @@ public sealed class SpectreDashboardTests
                 Ansi = AnsiSupport.Yes,
                 ColorSystem = ColorSystemSupport.Standard,
                 Interactive = InteractionSupport.Yes,
+                Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
                 Out = new AnsiConsoleOutput(liveBuffer),
             });
             console.Profile.Width = 100;
+            console.Profile.Height = 40;
             console.Profile.Capabilities.Interactive = true;
+            console.Profile.Capabilities.Ansi = true;
             return console;
         }
 
@@ -196,10 +199,13 @@ public sealed class SpectreDashboardTests
                         Ansi = AnsiSupport.Yes,
                         ColorSystem = ColorSystemSupport.Standard,
                         Interactive = InteractionSupport.Yes,
+                        Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
                         Out = new AnsiConsoleOutput(directBuffer),
                     });
                     console.Profile.Width = 100;
+            console.Profile.Height = 40;
                     console.Profile.Capabilities.Interactive = true;
+            console.Profile.Capabilities.Ansi = true;
                     return console;
                 },
                 isOutputRedirected: false,
@@ -213,6 +219,61 @@ public sealed class SpectreDashboardTests
             .InvokeAsync(cancellationToken: cts.Token);
         Assert.Equal(0, exitCode);
         Assert.Contains("WorkerKit Dashboard", directBuffer.ToString(), StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public async Task Live_mode_suppresses_demo_worker_logs_on_stderr_and_clears_screen()
+    {
+        var liveBuffer = new StringWriter();
+        var capturedErr = new StringWriter();
+        var previousErr = Console.Error;
+        Console.SetError(capturedErr);
+        try
+        {
+            await using var tester = WorkerAppTester.Create<SpectreDashboardTests>()
+                .ConfigureApp(app => app.AddSpectreDashboardSample(
+                    () =>
+                    {
+                        var console = AnsiConsole.Create(new AnsiConsoleSettings
+                        {
+                            Ansi = AnsiSupport.Yes,
+                            ColorSystem = ColorSystemSupport.Standard,
+                            Interactive = InteractionSupport.Yes,
+                            Out = new AnsiConsoleOutput(liveBuffer),
+                        });
+                        console.Profile.Width = 100;
+            console.Profile.Height = 40;
+                        console.Profile.Capabilities.Interactive = true;
+            console.Profile.Capabilities.Ansi = true;
+                        return console;
+                    },
+                    isOutputRedirected: false,
+                    isNoColor: false,
+                    isDumbTerminal: false))
+                .Build();
+
+            // Run long enough for both demo workers (350ms and 500ms) to execute multiple live cycles.
+            var result = await tester.RunCommandAsync(
+                "dashboard", "--mode", "demo", "--refresh-ms", "100", "--duration", "0.9");
+
+            Assert.Equal(0, result.ExitCode);
+
+            var rendered = liveBuffer.ToString();
+            Assert.Contains("WorkerKit Dashboard", rendered, StringComparison.Ordinal);
+            Assert.Contains("\u001b[2J", rendered, StringComparison.Ordinal);
+
+            var errText = capturedErr.ToString();
+            // Pre-live startup and initial RunIterationAsync (cycle 1) still log to stderr.
+            Assert.Contains("Starting dashboard command", errText, StringComparison.Ordinal);
+            // Subsequent background ticks during Live are suppressed by IConsoleLogControl.Suppress().
+            Assert.DoesNotContain("cycle 2", errText, StringComparison.Ordinal);
+            Assert.DoesNotContain("cycle 3", errText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetError(previousErr);
+        }
     }
 
     [Theory]

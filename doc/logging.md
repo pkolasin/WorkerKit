@@ -10,6 +10,15 @@ A `Serilog` configuration section is not read by the built-in pipeline and does 
 
 `check-config` prints the resolved log path and the active writer. The built-in writer is `built-in`. When file logging is off, the writer is `none`.
 
+### Suppressing console logs for interactive commands
+
+In an interactive terminal, `stdout` and `stderr` share the same screen buffer, so console log lines written to `stderr` corrupt live terminal UIs (such as `Spectre.Console` `AnsiConsole.Live(...)`). WorkerKit provides two ways to suppress console log output without affecting file logging (`LogFile`) or OpenTelemetry (`OTLP`) log export:
+
+- **Runtime scope (`IConsoleLogControl.Suppress()`):** inject `IConsoleLogControl` from `WorkerKit.Hosting.Cli` and wrap only the interactive section in `using (consoleLogControl.Suppress())`. Suppression is per-host and reference-counted across threads, so background workers and `HttpClient` logs are silenced while `--once`, `--json`, startup, and shutdown logs still reach `stderr`.
+- **Declarative command shortcut (`IWorkerCommand.SuppressConsoleLogging`):** override `static bool IWorkerCommand.SuppressConsoleLogging => true;` on a command to suppress console logging for the entire invocation (exposed via `ConsoleLogRouting.SuppressConsole`).
+
+Both mechanisms work identically with the built-in Microsoft.Extensions.Logging console provider and with the default console sink in `WorkerKit.Logging.Serilog`.
+
 ### Rolling file
 
 The provider alias is `WorkerKitFile`. It writes compact JSON (CLEF) to a daily file. With the default path `logs/worker-.json`, the current file is `worker-YYYYMMDD.json`. A relative `LogFile:Path` is rooted at the instance directory, not the content root or the process working directory, so a Windows service does not write under System32.

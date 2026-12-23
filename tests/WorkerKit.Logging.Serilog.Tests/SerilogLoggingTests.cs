@@ -407,6 +407,108 @@ public sealed class SerilogLoggingTests
         }
     }
 
+
+    [Fact]
+    public async Task Console_log_control_suppresses_serilog_console_sink_and_keeps_file_sink_writing()
+    {
+        var root = NewRoot();
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousErr = Console.Error;
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+        try
+        {
+            using var host = CreateHost(root);
+            var control = host.Services.GetRequiredService<WorkerKit.Hosting.Cli.IConsoleLogControl>();
+            var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("serilog-suppress");
+
+            logger.LogInformation("serilog-before-suppress");
+            using (control.Suppress())
+            {
+                logger.LogInformation("serilog-during-suppress-main");
+                await Task.Run(() => logger.LogInformation("serilog-during-suppress-bg"));
+            }
+
+            logger.LogInformation("serilog-after-suppress");
+            Flush(host);
+            host.Dispose();
+
+            var consoleAll = stdout.ToString() + stderr.ToString();
+            Assert.Contains("serilog-before-suppress", consoleAll, StringComparison.Ordinal);
+            Assert.Contains("serilog-after-suppress", consoleAll, StringComparison.Ordinal);
+            Assert.DoesNotContain("serilog-during-suppress-main", consoleAll, StringComparison.Ordinal);
+            Assert.DoesNotContain("serilog-during-suppress-bg", consoleAll, StringComparison.Ordinal);
+
+            var fileText = string.Join('\n', ReadOwnLines(root));
+            Assert.Contains("serilog-before-suppress", fileText, StringComparison.Ordinal);
+            Assert.Contains("serilog-during-suppress-main", fileText, StringComparison.Ordinal);
+            Assert.Contains("serilog-during-suppress-bg", fileText, StringComparison.Ordinal);
+            Assert.Contains("serilog-after-suppress", fileText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousErr);
+        }
+    }
+
+    [Fact]
+    public async Task Command_SuppressConsoleLogging_suppresses_serilog_console_sink_and_keeps_file_sink_writing()
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var previousOut = Console.Out;
+        var previousErr = Console.Error;
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+        try
+        {
+            await using var tester = WorkerAppTester.Create<SerilogLoggingTests>()
+                .ConfigureApp(app =>
+                {
+                    app.AddWorkerSerilog();
+                    app.Commands.Add<SilentSerilogCommand>();
+                })
+                .Build();
+
+            var result = await tester.RunCommandAsync("silent-serilog");
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("silent-serilog-output", result.StandardOutput, StringComparison.Ordinal);
+            Assert.DoesNotContain("silent-serilog-log-marker", stdout.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("silent-serilog-log-marker", stderr.ToString(), StringComparison.Ordinal);
+
+            var fileText = string.Join('\n', ReadOwnLines(tester.InstanceDirectory));
+            Assert.Contains("silent-serilog-log-marker", fileText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+            Console.SetError(previousErr);
+        }
+    }
+
+    private sealed class SilentSerilogCommand(
+        ILogger<SilentSerilogCommand> logger,
+        ICommandOutput output,
+        WorkerKit.Hosting.Cli.IConsoleLogControl consoleLogControl) : IWorkerCommand
+    {
+        public static CommandSpec Spec { get; } = new("silent-serilog", "Serilog command with SuppressConsoleLogging.");
+
+        static bool IWorkerCommand.ValidateOptions => false;
+
+        static bool IWorkerCommand.SuppressConsoleLogging => true;
+
+        public Task<int> ExecuteAsync(ICommandArgs args, CancellationToken cancellationToken)
+        {
+            Assert.True(consoleLogControl.IsSuppressed);
+            logger.LogInformation("silent-serilog-log-marker");
+            output.WriteLine("silent-serilog-output");
+            return Task.FromResult(0);
+        }
+    }
+
     private static IHost CreateHost(string root, params (string Key, string Value)[] settings)
     {
         return WorkerHostBuilder.Create(
