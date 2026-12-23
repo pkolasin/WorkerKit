@@ -11,6 +11,8 @@
     <ProjectReference Include="..\..\samples\OpenMeteo\WorkerKit.Samples.OpenMeteo.csproj" />
     <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
     <ProjectReference Include="..\..\samples\SerilogLogging\WorkerKit.Samples.SerilogLogging.csproj" />
+    <ProjectReference Include="..\..\samples\ModularHost\WorkerKit.Samples.ModularHost.csproj" />
+    <ProjectReference Include="..\..\src\WorkerKit.Mcp\WorkerKit.Mcp.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Testing\WorkerKit.Testing.csproj" />
     <ProjectReference Include="..\..\src\WorkerKit.Sql\WorkerKit.Sql.csproj" />
   </ItemGroup>
