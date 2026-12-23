@@ -9,7 +9,7 @@ namespace WorkerKit.Hosting;
 /// <summary>
 /// Command catalog. Built-in commands are <c>run</c> (also the default with no command), <c>check-config</c>,
 /// <c>health</c>, <c>version</c>, and <c>help</c>, plus recursive <c>--instance</c>, <c>--instance-dir</c>, <c>--telemetry</c>, and <c>--json</c>.
-/// Connector commands are added with <see cref="Add{TCommand}"/> and <see cref="AddGroup"/>.
+/// Connector commands are added with <see cref="Add{TCommand}"/> and <see cref="AddGroup(string, string, Action{WorkerCommandGroup})"/>.
 /// <see cref="WorkerAppBuilder"/> exposes this object as <c>Commands</c>.
 /// </summary>
 public sealed class WorkerCommands
@@ -20,6 +20,7 @@ public sealed class WorkerCommands
     private readonly WorkerHostPlan _plan;
     private readonly WorkerCommandCatalog _catalog = new();
     private readonly List<Command> _added = [];
+    private readonly Dictionary<string, WorkerCommandGroup> _rootGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _rootNames = new(BuiltInNames, StringComparer.Ordinal);
     private readonly Option<bool> _telemetry = new("--telemetry")
     {
@@ -116,18 +117,86 @@ public sealed class WorkerCommands
     /// <summary>Adds a root group and runs <paramref name="configure"/> before the group is attached.</summary>
     /// <param name="name">Group name.</param>
     /// <param name="description">Group description.</param>
-    /// <param name="configure">Callback that adds commands to the new group.</param>
+    /// <param name="configure">Callback that adds commands to the group.</param>
     /// <returns>This catalog.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
-    /// <remarks>The group name cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.</remarks>
+    /// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="description"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The command tree has already been built, <paramref name="name"/> is a built-in command,
+    /// or a root command or alias already uses <paramref name="name"/>.
+    /// </exception>
+    /// <remarks>
+    /// The group name cannot be <c>run</c>, <c>check-config</c>, <c>health</c>, <c>version</c>, or <c>help</c>.
+    /// When a root group with the same name was already added, the existing group is reopened and
+    /// <paramref name="configure"/> adds to it. See <see cref="AddGroup(string, Action{WorkerCommandGroup})"/>.
+    /// </remarks>
     public WorkerCommands AddGroup(string name, string description, Action<WorkerCommandGroup> configure)
+    {
+        return AddGroupCore(name, description, configure, requireDescription: true);
+    }
+
+    /// <summary>
+    /// Adds a root group without a description, or reopens the root group with that name, and runs
+    /// <paramref name="configure"/> on it.
+    /// </summary>
+    /// <param name="name">Group name.</param>
+    /// <param name="configure">Callback that adds commands to the group.</param>
+    /// <returns>This catalog.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The command tree has already been built, <paramref name="name"/> is a built-in command,
+    /// or a root command or alias already uses <paramref name="name"/>.
+    /// </exception>
+    /// <remarks>
+    /// Calling <c>AddGroup</c> again with the name of an existing root group merges into that group instead of failing.
+    /// Commands and nested groups from every call end up under the same group, in call order.
+    /// The first non-empty description wins: a later call with a description fills in a group that has none,
+    /// and never replaces a description that is already set.
+    /// A leaf command or alias with the same name as the group still fails, and so does a duplicate leaf command inside the group.
+    /// </remarks>
+    public WorkerCommands AddGroup(string name, Action<WorkerCommandGroup> configure)
+    {
+        return AddGroupCore(name, description: null, configure, requireDescription: false);
+    }
+
+    private WorkerCommands AddGroupCore(
+        string name,
+        string? description,
+        Action<WorkerCommandGroup> configure,
+        bool requireDescription)
     {
         ArgumentNullException.ThrowIfNull(configure);
         EnsureOpen();
-        var group = WorkerCommandNames.CreateGroup(name, description);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (requireDescription)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        }
+
+        if (_rootGroups.TryGetValue(name, out var existing))
+        {
+            if (string.IsNullOrWhiteSpace(existing.Command.Description) && !string.IsNullOrWhiteSpace(description))
+            {
+                existing.Command.Description = description;
+                _catalog.SetGroupDescription([name], description);
+            }
+
+            configure(existing);
+            return this;
+        }
+
+        if (WorkerCommandNames.IsBuiltIn(name))
+        {
+            throw new InvalidOperationException(WorkerCommandNames.BuiltInCollision(name));
+        }
+
+        var group = WorkerCommandNames.CreateGroup(name, description, requireDescription);
         WorkerCommandNames.Reserve(_rootNames, group, builtIn: true);
-        _catalog.AddGroup([], name, description);
-        configure(new WorkerCommandGroup(group, [name], _args, _telemetry, _json, _plan, _catalog));
+        _catalog.AddGroup([], name, description ?? "");
+        var wrapper = new WorkerCommandGroup(group, [name], _args, _telemetry, _json, _plan, _catalog);
+        _rootGroups.Add(name, wrapper);
+        configure(wrapper);
         _added.Add(group);
         return this;
     }

@@ -13,8 +13,12 @@ public sealed class WorkerCommandGroupInfo
     /// <summary>Group name. The last segment of <see cref="Path"/>.</summary>
     public string Name { get; }
 
-    /// <summary>Group description passed to <see cref="WorkerCommands.AddGroup"/> or <see cref="WorkerCommandGroup.AddGroup"/>.</summary>
-    public string Description { get; }
+    /// <summary>
+    /// Group description passed to <see cref="WorkerCommands.AddGroup(string, string, Action{WorkerCommandGroup})"/>
+    /// or <see cref="WorkerCommandGroup.AddGroup(string, string, Action{WorkerCommandGroup})"/>.
+    /// Empty when the group was added without a description and no later call supplied one.
+    /// </summary>
+    public string Description { get; internal set; }
 
     /// <summary>Path from the root through this group. A nested group includes its parents.</summary>
     public IReadOnlyList<string> Path { get; }

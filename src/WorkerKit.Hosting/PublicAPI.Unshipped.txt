@@ -614,3 +614,5 @@ WorkerKit.Hosting.Cli.IConsoleLogControl.Suppress() -> System.IDisposable!
 static WorkerKit.Hosting.Cli.ConsoleLogRouting.SuppressConsole.get -> bool
 WorkerKit.Hosting.Logging.ConsoleLoggingBuilderExtensions
 static WorkerKit.Hosting.Logging.ConsoleLoggingBuilderExtensions.RemoveWorkerConsoleLogging(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+WorkerKit.Hosting.WorkerCommandGroup.AddGroup(string! name, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommandGroup!
+WorkerKit.Hosting.WorkerCommands.AddGroup(string! name, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommands!

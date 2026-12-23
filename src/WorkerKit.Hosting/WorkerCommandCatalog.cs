@@ -74,6 +74,18 @@ public sealed class WorkerCommandCatalog
         return failures;
     }
 
+    internal void SetGroupDescription(IReadOnlyList<string> path, string description)
+    {
+        foreach (var group in _groups)
+        {
+            if (group.Path.Count == path.Count && group.Path.SequenceEqual(path, StringComparer.Ordinal))
+            {
+                group.Description = description;
+                return;
+            }
+        }
+    }
+
     internal void Add(WorkerCommandRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
@@ -84,7 +96,7 @@ public sealed class WorkerCommandCatalog
     {
         ArgumentNullException.ThrowIfNull(parentPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        ArgumentNullException.ThrowIfNull(description);
         var path = new string[parentPath.Count + 1];
         for (var index = 0; index < parentPath.Count; index++)
         {
