@@ -1,0 +1,40 @@
+#nullable enable
+WorkerKit.Hosting.AspNetCore.HealthDetailMode
+WorkerKit.Hosting.AspNetCore.HealthDetailMode.Detailed = 1 -> WorkerKit.Hosting.AspNetCore.HealthDetailMode
+WorkerKit.Hosting.AspNetCore.HealthDetailMode.SummaryOnly = 0 -> WorkerKit.Hosting.AspNetCore.HealthDetailMode
+WorkerKit.Hosting.AspNetCore.WebApplicationExtensions
+static WorkerKit.Hosting.AspNetCore.WebApplicationExtensions.RunWorkerKitAsync(this Microsoft.AspNetCore.Builder.WebApplication! app, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthEndpointRouteBuilderExtensions
+static WorkerKit.Hosting.AspNetCore.WorkerWebHealthEndpointRouteBuilderExtensions.MapWorkerKitHealth(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, System.Action<WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.AllowDetailed.get -> System.Func<Microsoft.AspNetCore.Http.HttpContext!, bool>?
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.AllowDetailed.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.BasePath.get -> string!
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.BasePath.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.DetailMode.get -> WorkerKit.Hosting.AspNetCore.HealthDetailMode
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.DetailMode.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapLiveness.get -> bool
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapLiveness.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapReadiness.get -> bool
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapReadiness.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapStartup.get -> bool
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapStartup.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.RequireHosts.get -> string![]?
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.RequireHosts.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.WorkerWebHealthOptions() -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHost
+static WorkerKit.Hosting.AspNetCore.WorkerWebHost.CreateBuilder(Microsoft.AspNetCore.Builder.WebApplicationOptions! options) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHost.CreateBuilder(string![]! args) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.AddWorkerKitWebHost(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, string![]! args, System.Action<WorkerKit.Hosting.WorkerHostOptions!>? configureOptions = null) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.ConfigureWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, System.Action<WorkerKit.Hosting.WorkerCommands!>! configure) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WorkerWebHostBuilderExtensions.GetWorkerCommands(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder) -> WorkerKit.Hosting.WorkerCommands!
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Configure(Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, WorkerKit.Hosting.WorkerCommands! commands) -> void
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Description.get -> string?
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.MapEndpoints(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> void
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Name.get -> string!
+WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.AddWebModule(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder, WorkerKit.Hosting.AspNetCore.IWebWorkerModule! module) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.AddWebModule<TModule>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder! builder) -> Microsoft.AspNetCore.Builder.WebApplicationBuilder!
+static WorkerKit.Hosting.AspNetCore.WebWorkerModuleExtensions.MapWebModules(this Microsoft.AspNetCore.Builder.WebApplication! app) -> Microsoft.AspNetCore.Builder.WebApplication!

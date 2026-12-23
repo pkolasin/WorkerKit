@@ -14,20 +14,28 @@ internal static class CommandHost
     {
         ArgumentNullException.ThrowIfNull(plan);
         IHost host;
-        try
+        var ownsHost = plan.PrebuiltHost is null;
+        if (plan.PrebuiltHost is { } prebuilt)
         {
-            host = plan.BuildHost(enableTelemetry, forRun: false);
+            host = prebuilt;
         }
-        catch (OptionsValidationException exception)
+        else
         {
-            return WriteConfigurationErrors(exception.Failures);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return WriteException(exception);
+            try
+            {
+                host = plan.BuildHost(enableTelemetry, forRun: false);
+            }
+            catch (OptionsValidationException exception)
+            {
+                return WriteConfigurationErrors(exception.Failures);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return WriteException(exception);
+            }
         }
 
-        using (host)
+        try
         {
             var redactor = host.Services.GetService<IRedactor>();
             CommandOutputScope.Redactor = redactor;
@@ -73,6 +81,13 @@ internal static class CommandHost
                 }
 
                 FlushLogs(host.Services);
+            }
+        }
+        finally
+        {
+            if (ownsHost)
+            {
+                host.Dispose();
             }
         }
     }
