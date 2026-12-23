@@ -617,3 +617,4 @@ static WorkerKit.Hosting.Logging.ConsoleLoggingBuilderExtensions.RemoveWorkerCon
 WorkerKit.Hosting.WorkerCommandGroup.AddGroup(string! name, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommandGroup!
 WorkerKit.Hosting.WorkerCommands.AddGroup(string! name, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommands!
 static WorkerKit.Hosting.Health.HealthResponses.Serialize(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport! report, string! instanceName, string! version, WorkerKit.Abstractions.Security.IRedactor? redactor, bool includeDetails = true) -> string!
+WorkerKit.Hosting.Security.ConfigurationRedactor.Dispose() -> void
