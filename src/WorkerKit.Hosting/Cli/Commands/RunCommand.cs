@@ -23,12 +23,7 @@ internal static class RunCommand
         ArgumentNullException.ThrowIfNull(plan);
         try
         {
-            using var host = WorkerHostBuilder.Create(
-                plan.Args,
-                enableTelemetry: true,
-                identity: plan.Identity,
-                configureHost: plan.HasConfiguration ? plan.Apply : null,
-                operatingSystemIntegration: plan.OperatingSystemIntegration).Build();
+            using var host = plan.BuildHost(enableTelemetry: true, forRun: true);
             var redactor = host.Services.GetService<IRedactor>();
             var agentFailures = AgentCommandValidation.Failures(host.Services);
             if (agentFailures.Count > 0)

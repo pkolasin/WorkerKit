@@ -1,4 +1,3 @@
-using WorkerKit.Abstractions.Identity;
 using WorkerKit.Hosting.Logging;
 using WorkerKit.Hosting.Telemetry;
 
@@ -7,24 +6,17 @@ namespace WorkerKit.Hosting.Cli;
 internal static class CommandHost
 {
     public static async Task<int> InvokeAsync(
-        string[] args,
+        WorkerHostPlan plan,
         Func<IServiceProvider, CancellationToken, Task<int>> action,
         CancellationToken cancellationToken,
         bool validate,
-        bool enableTelemetry = false,
-        WorkerAppIdentity? identity = null,
-        Action<IHostApplicationBuilder>? configureHost = null,
-        bool operatingSystemIntegration = true)
+        bool enableTelemetry = false)
     {
+        ArgumentNullException.ThrowIfNull(plan);
         IHost host;
         try
         {
-            host = WorkerHostBuilder.Create(
-                args,
-                enableTelemetry: enableTelemetry,
-                identity: identity,
-                configureHost: configureHost,
-                operatingSystemIntegration: operatingSystemIntegration).Build();
+            host = plan.BuildHost(enableTelemetry, forRun: false);
         }
         catch (OptionsValidationException exception)
         {

@@ -42,7 +42,7 @@ internal static class WorkerCommandBinding
         defined.SetAction((parseResult, cancellationToken) =>
         {
             Func<CancellationToken, Task<int>> invoke = token => CommandHost.InvokeAsync(
-                args,
+                plan,
                 (services, commandToken) =>
                 {
                     SensitiveValues.MarkParse(CommandOutputScope.Redactor, spec, parseResult, symbols);
@@ -53,10 +53,7 @@ internal static class WorkerCommandBinding
                 },
                 token,
                 TCommand.ValidateOptions,
-                TCommand.EnableTelemetry || parseResult.GetValue(telemetry),
-                plan.Identity,
-                plan.HasConfiguration ? plan.Apply : null,
-                plan.OperatingSystemIntegration);
+                TCommand.EnableTelemetry || parseResult.GetValue(telemetry));
             if (TCommand.OwnsStandardOutput)
             {
                 return CommandPipeline.RunOwningStandardOutput(cancellationToken, invoke);

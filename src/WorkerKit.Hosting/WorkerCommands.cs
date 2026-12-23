@@ -81,6 +81,20 @@ public sealed class WorkerCommands
 
     internal void UseOperatingSystemIntegration(bool enabled) => _plan.OperatingSystemIntegration = enabled;
 
+    internal bool HasCustomHostFactory => _plan.HasCustomHostFactory;
+
+    internal void UseHostBuilder<TBuilder, THost>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, THost> buildHost,
+        Action<WorkerHostOptions>? configureOptions,
+        Action<THost>? configureRunHost)
+        where TBuilder : IHostApplicationBuilder
+        where THost : IHost
+    {
+        EnsureOpen();
+        _plan.SetHostFactory(createBuilder, buildHost, configureOptions, configureRunHost);
+    }
+
     /// <summary>Adds <typeparamref name="TCommand"/> at the root.</summary>
     /// <typeparam name="TCommand">Command type. Its <see cref="IWorkerCommand.Spec"/> supplies the name and symbols.</typeparam>
     /// <returns>This catalog.</returns>
