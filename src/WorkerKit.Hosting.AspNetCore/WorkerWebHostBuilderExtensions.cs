@@ -2,6 +2,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using WorkerKit.Hosting.Telemetry;
 
 namespace WorkerKit.Hosting.AspNetCore;
 
@@ -45,6 +49,10 @@ public static class WorkerWebHostBuilderExtensions
             hostOptions.HttpHealthListener = false;
         });
 
+        builder.Services.AddOptions<WorkerWebHealthOptions>()
+            .BindConfiguration("Health");
+        builder.Services.TryAddSingleton<WorkerWebHealthPathRegistry>();
+
         var state = WorkerWebHostState.GetOrCreate(builder.Services);
         state.Args = args;
         if (state.Commands is null)
@@ -60,6 +68,33 @@ public static class WorkerWebHostBuilderExtensions
             }
 
             state.DeferredCommandConfigurators.Clear();
+        }
+
+        if (options.EnableTelemetry)
+        {
+            builder.ConfigureWorkerTracing(tracing =>
+            {
+                tracing.AddAspNetCoreInstrumentation(asp =>
+                {
+                    asp.Filter = static httpContext =>
+                    {
+                        var healthOptions = httpContext.RequestServices.GetService<IOptions<WorkerWebHealthOptions>>()?.Value;
+                        var configuredBasePath = WorkerWebHealthPathRegistry.NormalizeBasePath(healthOptions?.BasePath);
+                        var registry = httpContext.RequestServices.GetService<WorkerWebHealthPathRegistry>();
+                        if (registry is not null)
+                        {
+                            return !registry.IsHealthPath(httpContext.Request.Path, configuredBasePath);
+                        }
+
+                        return !httpContext.Request.Path.StartsWithSegments(configuredBasePath, StringComparison.OrdinalIgnoreCase);
+                    };
+                });
+            });
+
+            builder.ConfigureWorkerMetrics(metrics =>
+            {
+                metrics.AddAspNetCoreInstrumentation();
+            });
         }
 
         return builder;
