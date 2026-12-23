@@ -118,22 +118,24 @@ public sealed class ScheduledWorkerTests
     public async Task Hosted_loop_waits_for_the_next_occurrence_when_RunOnStartup_is_false()
     {
         var calls = 0;
+        var timers = new TimerProbe();
         await using var tester = CreateTester(
             new DateTimeOffset(2026, 1, 2, 2, 0, 0, TimeSpan.Zero),
             sp => new ProbeWorker(
                 sp.GetRequiredService<WorkerContext>(),
                 CronSchedule.Parse("0 3 * * *"),
-                () => Interlocked.Increment(ref calls)));
+                () => Interlocked.Increment(ref calls)),
+            timers: timers);
 
         await tester.Host.StartAsync();
-        await Task.Delay(150);
+        await timers.WaitForTimerAsync(TimeSpan.FromHours(1));
         Assert.Equal(0, Volatile.Read(ref calls));
         var beat = tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Single(item => item.Name == "probe");
         Assert.Equal(TimeSpan.FromDays(1), beat.Interval);
 
         tester.Time.Advance(TimeSpan.FromHours(1));
         await WaitUntil(() => Volatile.Read(ref calls) >= 1);
-        await Task.Delay(100);
+        await timers.WaitForTimerAsync(ScheduledWorker.MaxWaitSlice);
         Assert.Equal(1, Volatile.Read(ref calls));
 
         tester.Time.Advance(TimeSpan.FromHours(23));
@@ -149,16 +151,22 @@ public sealed class ScheduledWorkerTests
     public async Task Hosted_loop_runs_immediately_when_RunOnStartup_is_true()
     {
         var calls = 0;
+        var timers = new TimerProbe();
         await using var tester = CreateTester(
             new DateTimeOffset(2026, 1, 2, 2, 0, 0, TimeSpan.Zero),
             sp => new ProbeWorker(
                 sp.GetRequiredService<WorkerContext>(),
                 CronSchedule.Parse("0 3 * * *"),
                 () => Interlocked.Increment(ref calls),
-                runOnStartup: true));
+                runOnStartup: true),
+            timers: timers);
 
         await tester.Host.StartAsync();
         await WaitUntil(() => Volatile.Read(ref calls) >= 1);
+
+        // The startup tick increments the counter before the loop schedules its next wait.
+        // Advancing before the timer exists would move the clock past 03:00 and schedule the next day.
+        await timers.WaitForTimerAsync(TimeSpan.FromHours(1));
         Assert.Equal(1, Volatile.Read(ref calls));
 
         tester.Time.Advance(TimeSpan.FromHours(1));
@@ -170,16 +178,18 @@ public sealed class ScheduledWorkerTests
     public async Task Hosted_loop_does_not_fire_twice_at_the_same_instant()
     {
         var calls = 0;
+        var timers = new TimerProbe();
         await using var tester = CreateTester(
             new DateTimeOffset(2026, 1, 2, 3, 0, 0, TimeSpan.Zero),
             sp => new ProbeWorker(
                 sp.GetRequiredService<WorkerContext>(),
                 CronSchedule.Parse("* * * * *"),
-                () => Interlocked.Increment(ref calls)));
+                () => Interlocked.Increment(ref calls)),
+            timers: timers);
 
         await tester.Host.StartAsync();
         await WaitUntil(() => Volatile.Read(ref calls) >= 1);
-        await Task.Delay(150);
+        await timers.WaitForTimerAsync(TimeSpan.FromMinutes(1));
         Assert.Equal(1, Volatile.Read(ref calls));
 
         tester.Time.Advance(TimeSpan.FromMinutes(1));
@@ -219,15 +229,17 @@ public sealed class ScheduledWorkerTests
     public async Task Six_field_schedule_waits_for_the_seconds_occurrence()
     {
         var calls = 0;
+        var timers = new TimerProbe();
         await using var tester = CreateTester(
             new DateTimeOffset(2026, 1, 2, 3, 0, 0, TimeSpan.Zero),
             sp => new ProbeWorker(
                 sp.GetRequiredService<WorkerContext>(),
                 CronSchedule.Parse("15 0 3 * * *", includeSeconds: true),
-                () => Interlocked.Increment(ref calls)));
+                () => Interlocked.Increment(ref calls)),
+            timers: timers);
 
         await tester.Host.StartAsync();
-        await Task.Delay(100);
+        await timers.WaitForTimerAsync(TimeSpan.FromSeconds(15));
         Assert.Equal(0, Volatile.Read(ref calls));
 
         tester.Time.Advance(TimeSpan.FromSeconds(15));
@@ -252,11 +264,19 @@ public sealed class ScheduledWorkerTests
     private static WorkerAppTester CreateTester(
         DateTimeOffset now,
         Func<IServiceProvider, ProbeWorker> create,
-        RecordingObserver? observer = null)
+        RecordingObserver? observer = null,
+        TimerProbe? timers = null)
     {
-        var builder = WorkerAppTester.Create<ScheduledWorkerTests>()
+        WorkerAppTesterBuilder? builder = null;
+        builder = WorkerAppTester.Create<ScheduledWorkerTests>()
             .ConfigureServices(services =>
             {
+                if (timers is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton<TimeProvider>(new TimerProbeTimeProvider(builder!.Time, timers));
+                }
+
                 services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(2));
                 if (observer is not null)
                 {
@@ -275,6 +295,61 @@ public sealed class ScheduledWorkerTests
             });
         builder.Time.SetUtcNow(now);
         return builder.Build();
+    }
+
+    /// <summary>
+    /// Records the due time of every timer created on the fake clock, so a test advances the clock only after the
+    /// worker has registered the wait it expects. Other host services (for example the file log flush) also create
+    /// timers, so the probe matches on the due time rather than on a count.
+    /// </summary>
+    private sealed class TimerProbe
+    {
+        private readonly object _gate = new();
+        private readonly List<TimeSpan> _dueTimes = [];
+
+        public void OnCreated(TimeSpan dueTime)
+        {
+            lock (_gate)
+            {
+                _dueTimes.Add(dueTime);
+            }
+        }
+
+        public Task WaitForTimerAsync(TimeSpan dueTime) => WaitUntil(() =>
+        {
+            lock (_gate)
+            {
+                return _dueTimes.Contains(dueTime);
+            }
+        });
+    }
+
+    /// <summary>Delegates to the tester's FakeTimeProvider and reports every CreateTimer call.</summary>
+    private sealed class TimerProbeTimeProvider : TimeProvider
+    {
+        private readonly TimeProvider _inner;
+        private readonly TimerProbe _probe;
+
+        public TimerProbeTimeProvider(TimeProvider inner, TimerProbe probe)
+        {
+            _inner = inner;
+            _probe = probe;
+        }
+
+        public override TimeZoneInfo LocalTimeZone => _inner.LocalTimeZone;
+
+        public override long TimestampFrequency => _inner.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => _inner.GetUtcNow();
+
+        public override long GetTimestamp() => _inner.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = _inner.CreateTimer(callback, state, dueTime, period);
+            _probe.OnCreated(dueTime);
+            return timer;
+        }
     }
 
     private static async Task WaitUntil(Func<bool> ready)
