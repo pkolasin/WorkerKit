@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>WorkerKit.Samples.SpectreDashboard</RootNamespace>
+    <AssemblyName>WorkerKit.Samples.SpectreDashboard</AssemblyName>
+    <Product>WorkerKitSpectreDashboard</Product>
+    <IsPackable>false</IsPackable>
+    <Description>Standalone Spectre.Console live CLI dashboard sample for WorkerKit. Not a published package.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorkerKit.Hosting\WorkerKit.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+  </ItemGroup>
+</Project>
