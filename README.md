@@ -32,6 +32,7 @@ samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodi
 samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`. Also a runnable host.
 samples/SerilogLogging       Standalone reference host for `WorkerKit.Logging.Serilog` (custom sink + optional Seq). See [samples/SerilogLogging/README.md](samples/SerilogLogging/README.md).
 samples/ModularHost          Modular host sample using `WorkerAppBuilder.UseHostBuilder`, two modules, and an end-to-end MCP server. See [samples/ModularHost/README.md](samples/ModularHost/README.md).
+samples/SpectreDashboard     Spectre.Console live CLI dashboard sample (`demo` and `inspect` modes). See [doc/spectre.md](doc/spectre.md) and [samples/SpectreDashboard/README.md](samples/SpectreDashboard/README.md).
 samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
 tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
