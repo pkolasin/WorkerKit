@@ -86,6 +86,29 @@ The rolling file follows `LogFile:Enabled`, `Path`, `RetainedFileCount`, `FlushI
 
 `LogFile:Redact`, `FileSizeLimitMB`, `DirectorySizeLimitMB`, and `QueueCapacity` apply to the built-in provider. The Serilog file sink uses Serilog's own rolling, retention, and shared-write behavior.
 
+### Adding Serilog sinks in code
+
+Use the callback overloads on `WorkerAppBuilder` or `IHostApplicationBuilder` when you want to attach extra sinks or enrichers directly in code (AOT-friendly, with no reflection-based assembly scanning):
+
+```csharp
+app.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(new MyCustomSink()));
+
+app.AddWorkerSerilog((services, cfg) =>
+{
+    var seq = services.GetRequiredService<IOptions<SeqOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(seq.ServerUrl))
+    {
+        cfg.WriteTo.Seq(seq.ServerUrl, apiKey: string.IsNullOrWhiteSpace(seq.ApiKey) ? null : seq.ApiKey);
+    }
+});
+```
+
+- The callback runs after WorkerKit's default enrichers (`FromLogContext`, `Application`, `Instance`), default console and rolling CLEF file sinks, `ReadFrom.Configuration`, and `ReadFrom.Services`.
+- Calling `AddWorkerSerilog` more than once on the same builder is idempotent: Serilog and the default sinks are registered once, while every non-null callback runs in registration order.
+- If a callback adds its own console sink, check `ConsoleLogRouting.UseStandardError` so non-`run` commands (such as `--json` commands and `mcp serve`) keep `stdout` clean.
+- Use the same callback pattern to wire external or database sinks in your application project (for example `Serilog.Sinks.Seq`, `Serilog.Sinks.PostgreSQL`, `Serilog.Sinks.MSSqlServer`, or `Serilog.Sinks.SQLite`) without adding those dependencies to `WorkerKit.Logging.Serilog`.
+- See [samples/SerilogLogging/README.md](../samples/SerilogLogging/README.md) for a complete standalone reference host demonstrating both a custom `ILogEventSink` and an optional Seq sink.
+
 ## Migration from a `Serilog` section
 
 A connector that still has a `Serilog` section in `appsettings.json` has two paths.
