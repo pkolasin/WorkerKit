@@ -25,7 +25,7 @@ app.AddWorkerSerilog((services, cfg) =>
 
 Matching overloads (`AddWorkerSerilog()`, `AddWorkerSerilog(Action<LoggerConfiguration>?)`, and `AddWorkerSerilog(Action<IServiceProvider, LoggerConfiguration>?)`) are also available on the `IHostApplicationBuilder` passed to `ConfigureHost`. Calling `AddWorkerSerilog` more than once on the same builder is idempotent: Serilog, the file sink, and the default console sink are registered once, and each non-null callback runs in registration order after WorkerKit's default enrichers (`FromLogContext`, `Application`, `Instance`), console/file sinks, `ReadFrom.Configuration`, and `ReadFrom.Services`.
 
-> **Console sink note:** Any user-added console sink inside the callback must respect `ConsoleLogRouting.UseStandardError` so non-`run` commands (such as `--json` CLI commands and `mcp serve`) keep `stdout` clean.
+> **Console sink note:** WorkerKit's default Serilog console sink automatically honors `ConsoleLogRouting.UseStandardError`, `IWorkerCommand.SuppressConsoleLogging`, and `IConsoleLogControl.Suppress()` (while keeping file and OTLP logging active). Any user-added console sink inside the callback must also respect `ConsoleLogRouting.UseStandardError` and `IConsoleLogControl.IsSuppressed` so non-`run` and interactive commands keep `stdout` and terminal redraws clean.
 
 The package replaces only the console writer and the built-in file writer. OpenTelemetry log export stays owned by the host. Each log entry is exported over OTLP once. This package does not reference `Serilog.Sinks.OpenTelemetry`.
 

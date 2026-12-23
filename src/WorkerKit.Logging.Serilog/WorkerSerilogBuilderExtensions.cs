@@ -31,7 +31,8 @@ public static class WorkerSerilogBuilderExtensions
     /// Optional callback invoked after WorkerKit's default enrichers, console/file sinks,
     /// <c>ReadFrom.Configuration</c>, and <c>ReadFrom.Services</c>.
     /// Any user-added console sink must respect <see cref="ConsoleLogRouting.UseStandardError"/> so non-<c>run</c>
-    /// commands keep standard output clean (for example, for <c>--json</c> output).
+    /// commands keep standard output clean (for example, for <c>--json</c> output), and check
+    /// <see cref="IConsoleLogControl.IsSuppressed"/> when console logging is suppressed.
     /// </param>
     /// <returns><paramref name="app"/>, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
@@ -147,7 +148,7 @@ public static class WorkerSerilogBuilderExtensions
 
         var instance = builder.GetInstance();
         builder.Services.AddSingleton<SerilogLoggingMarker>();
-        RemoveConsoleLoggerProvider(builder.Services);
+        builder.RemoveWorkerConsoleLogging();
         builder.RemoveWorkerFileLogging();
         builder.Services.RemoveAll<ILogFileLocation>();
         builder.Services.AddSingleton<ILogFileLocation, SerilogLogFileLocation>();
@@ -205,13 +206,19 @@ public static class WorkerSerilogBuilderExtensions
                 if (!hasSerilogSection)
                 {
                     configuration.MinimumLevel.Information();
-                    if (ConsoleLogRouting.UseStandardError)
+                    var consoleControl = services.GetService<IConsoleLogControl>();
+                    var standardErrorFromLevel = ConsoleLogRouting.UseStandardError
+                        ? LogEventLevel.Verbose
+                        : (LogEventLevel?)null;
+                    if (consoleControl is not null)
                     {
-                        configuration.WriteTo.Console(standardErrorFromLevel: LogEventLevel.Verbose);
+                        configuration.WriteTo.Logger(lc => lc
+                            .Filter.ByExcluding(_ => consoleControl.IsSuppressed)
+                            .WriteTo.Console(standardErrorFromLevel: standardErrorFromLevel));
                     }
                     else
                     {
-                        configuration.WriteTo.Console();
+                        configuration.WriteTo.Console(standardErrorFromLevel: standardErrorFromLevel);
                     }
                 }
 
@@ -242,18 +249,6 @@ public static class WorkerSerilogBuilderExtensions
         return builder;
     }
 
-    private static void RemoveConsoleLoggerProvider(IServiceCollection services)
-    {
-        for (var index = services.Count - 1; index >= 0; index--)
-        {
-            var descriptor = services[index];
-            if (descriptor.ServiceType == typeof(ILoggerProvider)
-                && descriptor.ImplementationType == typeof(ConsoleLoggerProvider))
-            {
-                services.RemoveAt(index);
-            }
-        }
-    }
 
     private static void PreferConsoleStandardError(IConfiguration configuration)
     {
