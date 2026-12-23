@@ -40,3 +40,7 @@ dotnet run --project src/YourHost -- mcp serve
 A client launches that command. Over SSH, the client launches `ssh` and the remote command is the published executable followed by `mcp serve`.
 
 Resources and Streamable HTTP are not in this package. `McpToolCatalog` is the list a later transport can host.
+
+## Sample
+
+For a complete end-to-end MCP host example — including `UseHostBuilder`, modular `ReadOnly` / `Mutating` (`dry_run`) / `Destructive` (`confirm: true`) commands, built-in resources, Cursor / Claude Desktop `mcp.json`, and an LLM agent prompt — see [samples/ModularHost/README.md](../../samples/ModularHost/README.md).
