@@ -19,6 +19,7 @@ public sealed class WorkerCommands
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
     private readonly WorkerCommandCatalog _catalog = new();
+    private readonly WorkerModuleCatalog _modules = new();
     private readonly List<Command> _added = [];
     private readonly Dictionary<string, WorkerCommandGroup> _rootGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _rootNames = new(BuiltInNames, StringComparer.Ordinal);
@@ -38,6 +39,7 @@ public sealed class WorkerCommands
     {
         _args = args;
         _plan = new WorkerHostPlan(args, identity);
+        _plan.UseModules(_modules);
         _catalog.Add(BuiltInCommandRegistrations.Version(_plan));
         _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Health(_plan));
@@ -78,7 +80,13 @@ public sealed class WorkerCommands
         return this;
     }
 
-    internal void ApplyHost(IHostApplicationBuilder builder) => _plan.Apply(builder);
+    internal WorkerModuleCatalog Modules => _modules;
+
+    internal void ApplyHost(IHostApplicationBuilder builder)
+    {
+        WorkerModuleCatalog.Attach(builder.Services, _modules);
+        _plan.Apply(builder);
+    }
 
     internal void UseOperatingSystemIntegration(bool enabled) => _plan.OperatingSystemIntegration = enabled;
 

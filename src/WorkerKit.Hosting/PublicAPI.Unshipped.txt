@@ -618,3 +618,37 @@ WorkerKit.Hosting.WorkerCommandGroup.AddGroup(string! name, System.Action<Worker
 WorkerKit.Hosting.WorkerCommands.AddGroup(string! name, System.Action<WorkerKit.Hosting.WorkerCommandGroup!>! configure) -> WorkerKit.Hosting.WorkerCommands!
 static WorkerKit.Hosting.Health.HealthResponses.Serialize(Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport! report, string! instanceName, string! version, WorkerKit.Abstractions.Security.IRedactor? redactor, bool includeDetails = true) -> string!
 WorkerKit.Hosting.Security.ConfigurationRedactor.Dispose() -> void
+WorkerKit.Hosting.IWorkerModule
+WorkerKit.Hosting.IWorkerModule.Configure(WorkerKit.Hosting.WorkerAppBuilder! app) -> void
+WorkerKit.Hosting.IWorkerModule.Description.get -> string?
+WorkerKit.Hosting.IWorkerModule.Name.get -> string!
+WorkerKit.Hosting.IWorkerModuleCatalog
+WorkerKit.Hosting.IWorkerModuleCatalog.Contains(string! name) -> bool
+WorkerKit.Hosting.IWorkerModuleCatalog.Modules.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.WorkerModuleDescriptor!>!
+WorkerKit.Hosting.WorkerModuleBuilderExtensions
+WorkerKit.Hosting.WorkerModuleDescriptor
+WorkerKit.Hosting.WorkerModuleDescriptor.<Clone>$() -> WorkerKit.Hosting.WorkerModuleDescriptor!
+WorkerKit.Hosting.WorkerModuleDescriptor.CommandGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.WorkerModuleDescriptor.CommandGroups.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Deconstruct(out string! Name, out string? Description, out string? Version, out System.Collections.Generic.IReadOnlyList<string!>? CommandGroups, out System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes) -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Description.get -> string?
+WorkerKit.Hosting.WorkerModuleDescriptor.Description.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Equals(WorkerKit.Hosting.WorkerModuleDescriptor? other) -> bool
+WorkerKit.Hosting.WorkerModuleDescriptor.HealthCheckPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.WorkerModuleDescriptor.HealthCheckPrefixes.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Name.get -> string!
+WorkerKit.Hosting.WorkerModuleDescriptor.Name.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Version.get -> string?
+WorkerKit.Hosting.WorkerModuleDescriptor.Version.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.WorkerModuleDescriptor(string! Name, string? Description = null, string? Version = null, System.Collections.Generic.IReadOnlyList<string!>? CommandGroups = null, System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes = null) -> void
+override WorkerKit.Hosting.WorkerModuleDescriptor.Equals(object? obj) -> bool
+override WorkerKit.Hosting.WorkerModuleDescriptor.GetHashCode() -> int
+override WorkerKit.Hosting.WorkerModuleDescriptor.ToString() -> string!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.AddModule(this WorkerKit.Hosting.WorkerAppBuilder! app, WorkerKit.Hosting.IWorkerModule! module) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.AddModule<TModule>(this WorkerKit.Hosting.WorkerAppBuilder! app) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterModule(this WorkerKit.Hosting.WorkerAppBuilder! app, WorkerKit.Hosting.WorkerModuleDescriptor! descriptor) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterModule(this WorkerKit.Hosting.WorkerAppBuilder! app, string! name, string? description = null) -> WorkerKit.Hosting.WorkerAppBuilder!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterWorkerModule(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, WorkerKit.Hosting.WorkerModuleDescriptor! descriptor) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.WorkerModuleBuilderExtensions.RegisterWorkerModule(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! name, string? description = null) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.WorkerModuleDescriptor.operator !=(WorkerKit.Hosting.WorkerModuleDescriptor? left, WorkerKit.Hosting.WorkerModuleDescriptor? right) -> bool
+static WorkerKit.Hosting.WorkerModuleDescriptor.operator ==(WorkerKit.Hosting.WorkerModuleDescriptor? left, WorkerKit.Hosting.WorkerModuleDescriptor? right) -> bool
