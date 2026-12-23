@@ -128,6 +128,7 @@ public sealed class SpectreDashboardTests
             Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors,
             Interactive = InteractionSupport.No,
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
             Out = new AnsiConsoleOutput(narrowBuffer),
         });
         narrowConsole.Profile.Width = 60;
@@ -141,6 +142,7 @@ public sealed class SpectreDashboardTests
             Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors,
             Interactive = InteractionSupport.No,
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
             Out = new AnsiConsoleOutput(wideBuffer),
         });
         wideConsole.Profile.Width = 100;

@@ -38,6 +38,7 @@ public sealed class DefaultDashboardConsoleFactory : IDashboardConsoleFactory
             Ansi = plain ? AnsiSupport.No : AnsiSupport.Detect,
             ColorSystem = plain ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect,
             Interactive = plain ? InteractionSupport.No : InteractionSupport.Detect,
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = !plain },
             Out = new AnsiConsoleOutput(Console.Out),
         });
     }
