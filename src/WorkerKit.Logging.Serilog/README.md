@@ -1,6 +1,6 @@
 # WorkerKit.Logging.Serilog
 
-Optional Serilog console and rolling-file logging for a WorkerKit host. The package references WorkerKit.Hosting. WorkerKit.Hosting does not reference Serilog.
+Optional Serilog console and rolling-file logging for a WorkerKit host. The package references `WorkerKit.Hosting`. `WorkerKit.Hosting` does not reference Serilog.
 
 ## Registration
 
@@ -8,7 +8,24 @@ Optional Serilog console and rolling-file logging for a WorkerKit host. The pack
 app.AddWorkerSerilog();
 ```
 
-`AddWorkerSerilog` can also be called on the `IHostApplicationBuilder` passed to `ConfigureHost`. That callback runs before the built-in file provider, so registering Serilog there keeps `WorkerKitFile` out.
+To register additional Serilog sinks or enrichers in code (without reflection-based configuration scanning), pass a configuration callback:
+
+```csharp
+app.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(new MyCustomSink()));
+
+app.AddWorkerSerilog((services, cfg) =>
+{
+    var options = services.GetRequiredService<IOptions<MySinkOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(options.Endpoint))
+    {
+        cfg.WriteTo.Sink(services.GetRequiredService<MyCustomSink>());
+    }
+});
+```
+
+Matching overloads (`AddWorkerSerilog()`, `AddWorkerSerilog(Action<LoggerConfiguration>?)`, and `AddWorkerSerilog(Action<IServiceProvider, LoggerConfiguration>?)`) are also available on the `IHostApplicationBuilder` passed to `ConfigureHost`. Calling `AddWorkerSerilog` more than once on the same builder is idempotent: Serilog, the file sink, and the default console sink are registered once, and each non-null callback runs in registration order after WorkerKit's default enrichers (`FromLogContext`, `Application`, `Instance`), console/file sinks, `ReadFrom.Configuration`, and `ReadFrom.Services`.
+
+> **Console sink note:** Any user-added console sink inside the callback must respect `ConsoleLogRouting.UseStandardError` so non-`run` commands (such as `--json` CLI commands and `mcp serve`) keep `stdout` clean.
 
 The package replaces only the console writer and the built-in file writer. OpenTelemetry log export stays owned by the host. Each log entry is exported over OTLP once. This package does not reference `Serilog.Sinks.OpenTelemetry`.
 
@@ -20,6 +37,9 @@ The rolling file follows `LogFile`. A relative `Path` is rooted at the instance 
 
 `ILogFileLocation` points `workerkit://logs/tail` at the Serilog files. `ILogFlusher` flushes Serilog before a short command returns.
 
-The built-in pipeline, `LogFile` keys, and the migration from a `Serilog` section are in [doc/logging.md](../../doc/logging.md).
+## Sample and further documentation
+
+- Standalone reference sample (custom `ILogEventSink` + optional `Serilog.Sinks.Seq`): [samples/SerilogLogging/README.md](../../samples/SerilogLogging/README.md)
+- Built-in pipeline, `LogFile` keys, additional sinks, and migration from a `Serilog` section: [doc/logging.md](../../doc/logging.md)
 
 Repository: https://github.com/pkolasin/WorkerKit
