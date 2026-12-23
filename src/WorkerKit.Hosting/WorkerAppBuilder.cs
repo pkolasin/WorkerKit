@@ -50,7 +50,6 @@ public sealed class WorkerAppBuilder
         return this;
     }
 
-#pragma warning disable RS0026 // Distinct generic arities (<TBuilder, THost> and <TBuilder>) provide ergonomic inference for both WebApplication and generic IHost builders.
     /// <summary>
     /// Attaches the WorkerKit CLI pipeline to an external <see cref="IHostApplicationBuilder"/> (such as
     /// <c>Host.CreateApplicationBuilder</c> or ASP.NET Core's <c>WebApplication.CreateBuilder</c>).
@@ -89,6 +88,25 @@ public sealed class WorkerAppBuilder
     /// <typeparam name="TBuilder">External host application builder type.</typeparam>
     /// <param name="createBuilder">Creates the external host builder from the application arguments.</param>
     /// <param name="buildHost">Builds the host from the configured builder.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="createBuilder"/> or <paramref name="buildHost"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">This builder has already been run.</exception>
+    public WorkerAppBuilder UseHostBuilder<TBuilder>(
+        Func<string[], TBuilder> createBuilder,
+        Func<TBuilder, IHost> buildHost)
+        where TBuilder : IHostApplicationBuilder
+    {
+        return UseHostBuilder<TBuilder, IHost>(createBuilder, buildHost, configureOptions: null, configureRunHost: null);
+    }
+
+    /// <summary>
+    /// Attaches the WorkerKit CLI pipeline to an external <see cref="IHostApplicationBuilder"/>.
+    /// WorkerKit applies its instance, configuration, logging, health, and telemetry setup automatically
+    /// after <paramref name="createBuilder"/> runs and before <paramref name="buildHost"/> builds the host.
+    /// </summary>
+    /// <typeparam name="TBuilder">External host application builder type.</typeparam>
+    /// <param name="createBuilder">Creates the external host builder from the application arguments.</param>
+    /// <param name="buildHost">Builds the host from the configured builder.</param>
     /// <param name="configureOptions">Optional callback that adjusts <see cref="WorkerHostOptions"/>.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="createBuilder"/> or <paramref name="buildHost"/> is <see langword="null"/>.</exception>
@@ -96,12 +114,11 @@ public sealed class WorkerAppBuilder
     public WorkerAppBuilder UseHostBuilder<TBuilder>(
         Func<string[], TBuilder> createBuilder,
         Func<TBuilder, IHost> buildHost,
-        Action<WorkerHostOptions>? configureOptions = null)
+        Action<WorkerHostOptions>? configureOptions)
         where TBuilder : IHostApplicationBuilder
     {
         return UseHostBuilder<TBuilder, IHost>(createBuilder, buildHost, configureOptions, configureRunHost: null);
     }
-#pragma warning restore RS0026
 
     /// <summary>
     /// Builds a host from the <see cref="ConfigureHost"/> delegates collected so far.
