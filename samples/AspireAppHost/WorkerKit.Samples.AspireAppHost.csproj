@@ -19,6 +19,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Override transitive YamlDotNet 18.1.0 from Aspire.Hosting 13.6.5 (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ExampleHost\ExampleHost.csproj" />
     <ProjectReference Include="..\..\samples\Outbound\WorkerKit.Samples.Outbound.csproj" />
   </ItemGroup>
