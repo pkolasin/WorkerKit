@@ -37,7 +37,16 @@ internal static class RunCommand
             failures.AddRange(StartupValidation.GetFailures(host.Services));
             if (failures.Count > 0)
             {
-                WriteError(new OptionsValidationException("Configuration", typeof(WorkerCommandCatalog), failures), redactor);
+                var validationException = new OptionsValidationException("Configuration", typeof(WorkerCommandCatalog), failures);
+                if (testServer)
+                {
+                    // WebApplicationFactory<TEntryPoint> expects a startup validation failure to escape the entry point.
+                    // The outer catch below records it again; MarkFailed keeps the first exception, so this is harmless.
+                    HostAbortSignal.MarkFailed(validationException);
+                    throw validationException;
+                }
+
+                WriteError(validationException, redactor);
                 return ExitCodes.Error;
             }
 
@@ -46,7 +55,7 @@ internal static class RunCommand
             // Disposed before the host (reverse order of the using declarations). Connector commands and check-config do not lock.
             // ASP.NET Core TestServer hosts (WebApplicationFactory) run in parallel inside one process and never
             // own the instance, so they do not take the instance lock.
-            using var instanceLock = requireLock && !IsAspNetCoreTestServer(host.Services) ? InstanceLock.Acquire(instance) : null;
+            using var instanceLock = requireLock && !testServer ? InstanceLock.Acquire(instance) : null;
             var application = host.Services.GetRequiredService<WorkerAppIdentity>();
             var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(application.Name);
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
