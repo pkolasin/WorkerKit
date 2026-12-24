@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using WorkerKit.AspNetCoreFactoryHost;
 
 namespace WorkerKit.Hosting.AspNetCore.Tests;
@@ -135,6 +136,31 @@ public sealed class WebApplicationFactoryEdgeCaseTests
         Assert.Equal(FailingStartupService.Message, exception.Message);
     }
 
+    [Fact]
+    public async Task ValidateOnStart_failure_propagates_from_WebApplicationFactory()
+    {
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddOptions<FactoryProbeOptions>()
+                    .Validate(_ => false, FactoryProbeOptions.FailureMessage)
+                    .ValidateOnStart()));
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+        {
+            using var client = factory.CreateClient();
+            await client.GetAsync("/ping");
+        });
+
+        Assert.Contains(FactoryProbeOptions.FailureMessage, exception.Message, StringComparison.Ordinal);
+        Assert.Contains(exception.Failures, failure => failure.Contains(FactoryProbeOptions.FailureMessage, StringComparison.Ordinal));
+    }
+
     private static string Normalize(string path) =>
         Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+}
+
+/// <summary>Options whose <c>ValidateOnStart()</c> registration always fails.</summary>
+public sealed class FactoryProbeOptions
+{
+    public const string FailureMessage = "Custom startup validation failure";
 }
