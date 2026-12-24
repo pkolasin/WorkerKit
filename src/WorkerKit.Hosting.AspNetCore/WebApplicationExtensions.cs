@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace WorkerKit.Hosting.AspNetCore;
 
@@ -22,6 +23,18 @@ public static class WebApplicationExtensions
     /// <exception cref="InvalidOperationException">
     /// <see cref="WorkerWebHostBuilderExtensions.AddWorkerKitWebHost"/> was not called before building <paramref name="app"/>.
     /// </exception>
+    /// <remarks>
+    /// <para>
+    /// <paramref name="app"/> is disposed before this method returns, except when <see cref="HostAbortedException"/> is thrown.
+    /// <c>WebApplicationFactory&lt;TEntryPoint&gt;</c> throws that exception from the entry point after it captures the started host,
+    /// and the captured host still needs the application's services. The exception propagates to the factory.
+    /// </para>
+    /// <para>
+    /// When <c>run</c> executes on <c>Microsoft.AspNetCore.TestHost.TestServer</c>, the instance lock is not acquired,
+    /// so parallel test factories in one process do not fail on the lock. Kestrel hosts still acquire it unless
+    /// <c>Instance:RequireLock</c> is <see langword="false"/>.
+    /// </para>
+    /// </remarks>
     public static async Task<int> RunWorkerKitAsync(
         this WebApplication app,
         CancellationToken cancellationToken = default)
@@ -32,7 +45,11 @@ public static class WebApplicationExtensions
                 "WorkerKit web host services are not registered. Call builder.AddWorkerKitWebHost(args) before building the WebApplication.");
         var commands = app.Services.GetRequiredService<WorkerCommands>();
 
-        await using (app.ConfigureAwait(false))
+        // WebApplicationFactory<TEntryPoint> lets the entry point build and start the host, captures it, and then
+        // aborts the entry point with HostAbortedException. The captured host keeps using the service provider,
+        // so the application must not be disposed when that exception propagates.
+        var aborted = false;
+        try
         {
             var root = commands.Build();
             var parse = commands.Parse(state.Args);
@@ -59,8 +76,19 @@ public static class WebApplicationExtensions
                     });
                 }
             }
-
             return await commands.RunAsync(app, state.Args, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HostAbortedException)
+        {
+            aborted = true;
+            throw;
+        }
+        finally
+        {
+            if (!aborted)
+            {
+                await app.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 }
