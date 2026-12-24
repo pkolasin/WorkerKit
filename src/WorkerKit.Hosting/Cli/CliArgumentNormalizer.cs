@@ -208,8 +208,10 @@ internal static class CliArgumentNormalizer
                     return false;
                 }
 
-                if (!token.Contains('=', StringComparison.Ordinal) && HostSwitchesWithValues.Contains(token))
+                if (!token.Contains('=', StringComparison.Ordinal)
+                    && (HostSwitchesWithValues.Contains(token) || token.Contains(':', StringComparison.Ordinal)))
                 {
+                    // "--instance name" or "--Section:Key Value": the next token is the option value, not a command.
                     i++;
                 }
 
