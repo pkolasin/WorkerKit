@@ -15,6 +15,15 @@ public interface IWebWorkerModule
     /// <summary>Optional short description shown in <see cref="IWorkerModuleCatalog"/> and the <c>modules</c> CLI command.</summary>
     string? Description => null;
 
+    /// <summary>Module version shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
+    string? Version => null;
+
+    /// <summary>Root command groups the module adds, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
+    IReadOnlyList<string>? CommandGroups => null;
+
+    /// <summary>Health check name prefixes the module uses, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
+    IReadOnlyList<string>? HealthCheckPrefixes => null;
+
     /// <summary>Registers services, configuration, health checks, and CLI commands for this module.</summary>
     /// <param name="builder">The ASP.NET Core application builder.</param>
     /// <param name="commands">The WorkerKit command catalog for this host.</param>

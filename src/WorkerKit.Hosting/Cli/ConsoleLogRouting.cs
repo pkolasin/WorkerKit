@@ -24,6 +24,22 @@ public static class ConsoleLogRouting
     /// </summary>
     public static bool SuppressConsole => Suppressed.Value;
 
+    /// <summary>
+    /// Sends console logs to standard error on the current async flow until the returned scope is disposed.
+    /// Hosts that build the generic host before they know which command runs, such as an ASP.NET Core host,
+    /// call this before building the host when the arguments select a CLI command instead of <c>run</c>.
+    /// File logging with <c>LogFile:Scope</c> <c>Run</c> does not write while this is active.
+    /// </summary>
+    /// <returns>A scope that restores the previous routing.</returns>
+    public static IDisposable RouteToStandardError() => ToStandardError();
+
+    /// <summary>
+    /// Suppresses console log output from startup on the current async flow until the returned scope is disposed.
+    /// File logging and OpenTelemetry log export stay active.
+    /// </summary>
+    /// <returns>A scope that restores the previous suppression state.</returns>
+    public static IDisposable SuppressConsoleLogging() => SuppressConsoleScope();
+
     internal static IDisposable ToStandardError()
     {
         var prior = StandardError.Value;

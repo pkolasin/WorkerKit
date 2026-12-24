@@ -209,4 +209,28 @@ public sealed class WorkerAppIdentityTests
 
         public string ResolvePath(string path) => path;
     }
+
+    [Theory]
+    [InlineData("KWAGENT_IDP", "KWAGENT_IDP")]
+    [InlineData("kwagent_idp", "KWAGENT_IDP")]
+    [InlineData("A_B_C", "A_B_C")]
+    [InlineData(" KWAGENT_IDP ", "KWAGENT_IDP")]
+    public void NormalizeEnvPrefix_allows_single_internal_underscores(string prefix, string expected)
+    {
+        Assert.Equal(expected, WorkerAppIdentity.NormalizeEnvPrefix(prefix));
+        var identity = WorkerAppIdentity.Create(typeof(WorkerHostBuilder).Assembly, envPrefix: prefix);
+        Assert.Equal(expected, identity.EnvPrefix);
+        Assert.Equal(expected + "_INSTANCE", identity.InstanceVariable);
+    }
+
+    [Theory]
+    [InlineData("_FOO")]
+    [InlineData("FOO_")]
+    [InlineData("FOO__BAR")]
+    [InlineData("CC-OR")]
+    [InlineData("_")]
+    public void NormalizeEnvPrefix_rejects_invalid_underscores_and_other_characters(string prefix)
+    {
+        Assert.Throws<ArgumentException>(() => WorkerAppIdentity.NormalizeEnvPrefix(prefix));
+    }
 }

@@ -53,15 +53,42 @@ Other helpers on `WebApplicationBuilder`:
 
 `await app.RunWorkerKitAsync()` parses the arguments and dispatches the selected command:
 
-| Invocation | Behavior |
+The application builds the `WebApplication` with `builder.Build()` before it calls `RunWorkerKitAsync()`. Every command that goes through `RunWorkerKitAsync()` therefore runs after `builder.Build()`, including `version` and `help`. If application code in `Program.cs` fails before that point, for example while loading certificates, those commands fail too. `WorkerWebHost.TryRunEarlyCommandAsync` avoids this for `version` and `health`; see below.
+
+| Invocation | Behavior in `RunWorkerKitAsync()` |
 |---|---|
-| `run`, or no command | Acquires `InstanceLock`, starts Kestrel, and runs the web host until shutdown. |
-| `check-config`, `health`, `modules`, application commands, `mcp serve` | Builds the host and runs the command. Kestrel does not start and `InstanceLock` is not acquired. |
-| `version`, `help` | Do not build the host. |
+| `run`, or no command | Validates startup options, acquires `InstanceLock` (unless `Instance:RequireLock` is `false`), starts Kestrel, and runs the web host until shutdown. On `Microsoft.AspNetCore.TestHost.TestServer` (`WebApplicationFactory<TEntryPoint>`), the instance lock is not acquired. |
+| `check-config`, `health`, `modules`, application commands, `mcp serve` | Runs the command against the built host. Kestrel does not start and `InstanceLock` is not acquired. |
+| `version`, `help` | Runs the command against the built host without starting Kestrel or acquiring `InstanceLock`. Unlike `WorkerApp`, the host has already been built by `builder.Build()`. |
+
+### Early `version` and `health` before `builder.Build()`
+
+```csharp
+if (await WorkerWebHost.TryRunEarlyCommandAsync(args, identity) is { } earlyExit)
+{
+    return earlyExit;
+}
+
+var builder = WorkerWebHost.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args, options => options.Identity = identity);
+// ...
+```
+
+`TryRunEarlyCommandAsync(args, identity, cancellationToken)` returns the exit code when the arguments select `version`, `--version`, or `health`, and `null` otherwise. It never creates a `WebApplicationBuilder`, builds a host, starts Kestrel, acquires the instance lock, or creates instance directories. `health` resolves the instance directory from `--instance-dir`, `--instance`, and the identity environment variables, reads `health.json`, and returns the usual `health` exit codes. This suits a container `HEALTHCHECK CMD dotnet <app>.dll health` even when certificates or a database are not configured. Pass the same identity that `AddWorkerKitWebHost` uses, so instance environment variables resolve the same way.
+
+`help`, `--help`, `modules`, `check-config`, and application commands return `null`, because listing or running them needs the application command tree. They keep running through `app.RunWorkerKitAsync()` after `builder.Build()`.
+
+### Console logs and `LogFile:Scope` for CLI commands
+
+`AddWorkerKitWebHost` classifies the arguments before the host is built. For every command other than `run`, console logs go to standard error, the same as `WorkerApp`. When `--json` is present, console log output is suppressed, so standard output contains only the JSON document. File logging and OTLP log export are not affected. With `LogFile:Scope=Run`, CLI commands do not write `logs/worker-*.json` or create `logs/worker-.lock`.
+
+### `WebApplicationFactory<TEntryPoint>`
+
+Integration tests that use `WebApplicationFactory<TEntryPoint>` work with an entry point that ends with `app.RunWorkerKitAsync()`. The factory passes `--environment`, `--contentRoot`, and `--applicationName` to the entry point; the CLI parser accepts these ASP.NET Core host settings. The `HostAbortedException` that the factory uses to capture the started host propagates out of `RunWorkerKitAsync()`, and the application is not disposed in that case. Hosts on `TestServer` do not take the instance lock, so parallel test factories in one process do not fail on it.
 
 For CLI commands other than `run`, `version`, and `help`, `RunWorkerKitAsync` attaches the endpoints mapped on the `WebApplication` to the DI `EndpointDataSource`. A command can inject `EndpointDataSource` and inspect the mapped routes, for example to export an OpenAPI document or list routes, without binding a port. `samples/AspNetCoreHost` shows this with `catalog routes`.
 
-`RunWorkerKitAsync` disposes the `WebApplication` before it returns and returns the command exit code. Return it from `Main`.
+`RunWorkerKitAsync` disposes the `WebApplication` before it returns and returns the command exit code. Return it from `Main`. The only exception is `HostAbortedException` from `WebApplicationFactory<TEntryPoint>`, which propagates without disposing the application.
 
 Exit codes follow the WorkerKit CLI: `0` on success and `1` on error, including invalid configuration or arguments. The `health` command, which reads `health.json`, uses `0` for Healthy or Degraded, `1` for Unhealthy, `2` when the file is missing, `3` when it is stale, and `4` when it cannot be read.
 
@@ -129,7 +156,7 @@ Two registration styles write into the same catalog:
 | Class-based | `IWorkerModule` with `app.AddModule<T>()` / `app.AddModule(module)` | `WorkerKit.Hosting`, on `WorkerAppBuilder` |
 | Class-based web module | `IWebWorkerModule` with `builder.AddWebModule<T>()` / `builder.AddWebModule(module)`, mapped by `app.MapWebModules()` | `WorkerKit.Hosting.AspNetCore` |
 
-`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
+`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. Both interfaces also have optional `Version`, `CommandGroups`, and `HealthCheckPrefixes` (default `null`); `AddModule` and `AddWebModule` copy them into the `WorkerModuleDescriptor`, so `modules --json` lists them for class-based modules. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
 
 All `AddModule` and `AddWebModule` calls are idempotent by module name: when a module with the same name is already registered, the second call is skipped and `Configure` is not called again. `RegisterWorkerModule` can be called before or after WorkerKit is added to the builder; modules registered earlier are kept.
 
@@ -172,7 +199,7 @@ builder.AddWorkerKitWebHost(args);
 
 ## OpenTelemetry for ASP.NET Core
 
-When telemetry is enabled, `AddWorkerKitWebHost` adds ASP.NET Core instrumentation to traces and metrics:
+`AddWorkerKitWebHost` enables telemetry by default (`WorkerHostOptions.EnableTelemetry = true`, unlike `WorkerApp` and `AddWorkerKit`, where the default is `false`) and adds ASP.NET Core instrumentation to traces and metrics. Opt out with `options.EnableTelemetry = false`.
 
 - Trace instrumentation filters out requests to the health base path and its sub-paths (`/health`, `/health/live`, `/health/ready`, `/health/startup`, and any custom `BasePath` passed to `MapWorkerKitHealth`), so probe traffic does not flood traces.
 - The instrumentation keeps its default behavior for request headers, so sensitive headers such as `Authorization` and `Cookie` are not recorded.

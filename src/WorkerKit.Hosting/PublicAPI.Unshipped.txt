@@ -658,3 +658,10 @@ WorkerKit.Hosting.Cli.Handlers.ModulesHandler.Execute() -> int
 WorkerKit.Hosting.WorkerCommands.RunAsync(Microsoft.Extensions.Hosting.IHost! host, string![]! args, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 static WorkerKit.Hosting.WorkerModuleBuilderExtensions.TryRegisterWorkerModule(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, WorkerKit.Hosting.WorkerModuleDescriptor! descriptor) -> bool
 WorkerKit.Hosting.WorkerCommands.AttachHostBuilder(Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> WorkerKit.Hosting.WorkerCommands!
+static WorkerKit.Hosting.Cli.ConsoleLogRouting.RouteToStandardError() -> System.IDisposable!
+static WorkerKit.Hosting.Cli.ConsoleLogRouting.SuppressConsoleLogging() -> System.IDisposable!
+WorkerKit.Hosting.Cli.WorkerEarlyCommands
+static WorkerKit.Hosting.Cli.WorkerEarlyCommands.TryRunAsync(string![]! args, WorkerKit.Abstractions.Identity.WorkerAppIdentity? identity = null, string? contentRoot = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int?>!
+WorkerKit.Hosting.IWorkerModule.Version.get -> string?
+WorkerKit.Hosting.IWorkerModule.CommandGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.IWorkerModule.HealthCheckPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?

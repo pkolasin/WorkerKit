@@ -23,6 +23,7 @@ internal static class RunCommand
         ArgumentNullException.ThrowIfNull(plan);
         var ownsHost = plan.PrebuiltHost is null;
         IHost? host = null;
+        var aborted = false;
         try
         {
             host = plan.PrebuiltHost ?? plan.BuildHost(enableTelemetry: true, forRun: true);
@@ -39,7 +40,9 @@ internal static class RunCommand
             var instance = host.Services.GetRequiredService<IInstanceContext>();
             var requireLock = host.Services.GetRequiredService<IOptions<InstanceOptions>>().Value.RequireLock;
             // Disposed before the host (reverse order of the using declarations). Connector commands and check-config do not lock.
-            using var instanceLock = requireLock ? InstanceLock.Acquire(instance) : null;
+            // ASP.NET Core TestServer hosts (WebApplicationFactory) run in parallel inside one process and never
+            // own the instance, so they do not take the instance lock.
+            using var instanceLock = requireLock && !IsAspNetCoreTestServer(host.Services) ? InstanceLock.Acquire(instance) : null;
             var application = host.Services.GetRequiredService<WorkerAppIdentity>();
             var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(application.Name);
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
@@ -57,12 +60,25 @@ internal static class RunCommand
             {
                 return ExitCodes.Success;
             }
+            catch (HostAbortedException)
+            {
+                // Thrown by the ASP.NET Core HostFactoryResolver (WebApplicationFactory) after it captured the started host.
+                aborted = true;
+                HostAbortSignal.MarkAborted();
+                throw;
+            }
             catch (Exception exception)
             {
                 logger.LogCritical(exception, "Worker host terminated");
                 WriteError(exception, redactor);
                 return ExitCodes.Error;
             }
+        }
+        catch (HostAbortedException)
+        {
+            aborted = true;
+            HostAbortSignal.MarkAborted();
+            throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -71,11 +87,35 @@ internal static class RunCommand
         }
         finally
         {
-            if (ownsHost)
+            // The test host captured by WebApplicationFactory keeps using the service provider after the abort.
+            if (ownsHost && !aborted)
             {
                 host?.Dispose();
             }
         }
+    }
+
+    private const string ServerServiceTypeName = "Microsoft.AspNetCore.Hosting.Server.IServer";
+    private const string TestServerTypeName = "Microsoft.AspNetCore.TestHost.TestServer";
+
+    /// <summary>
+    /// True when <paramref name="services"/> hosts ASP.NET Core on <c>Microsoft.AspNetCore.TestHost.TestServer</c>.
+    /// Resolved by type name so WorkerKit.Hosting needs no reference to ASP.NET Core.
+    /// </summary>
+    internal static bool IsAspNetCoreTestServer(IServiceProvider services)
+    {
+        // Type.GetType does not load assemblies; Microsoft.AspNetCore.TestHost.TestServer implements IServer,
+        // so the interface assembly is loaded whenever a TestServer can be registered.
+        var serverType = Type.GetType(ServerServiceTypeName + ", Microsoft.AspNetCore.Hosting.Server.Abstractions", throwOnError: false);
+
+        if (serverType is null)
+        {
+            return false;
+        }
+
+        var server = services.GetService(serverType);
+        return server is not null
+            && string.Equals(server.GetType().FullName, TestServerTypeName, StringComparison.Ordinal);
     }
 
     private static void WriteError(Exception exception, IRedactor? redactor)

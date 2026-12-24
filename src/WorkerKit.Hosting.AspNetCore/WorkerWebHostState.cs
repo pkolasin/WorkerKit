@@ -6,6 +6,8 @@ internal sealed class WorkerWebHostState
 {
     public string[] Args { get; set; } = [];
 
+    public bool ConsoleRoutingApplied { get; set; }
+
     public WorkerCommands? Commands { get; set; }
 
     public List<Action<WorkerCommands>> DeferredCommandConfigurators { get; } = [];

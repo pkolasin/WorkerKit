@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+    <RootNamespace>WorkerKit.AspNetCoreFactoryHost</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Description>Test entry point that ends with RunWorkerKitAsync, used by WebApplicationFactory integration tests. Not a published package.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorkerKit.Hosting.AspNetCore\WorkerKit.Hosting.AspNetCore.csproj" />
+  </ItemGroup>
+</Project>

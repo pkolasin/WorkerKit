@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using WorkerKit.Hosting.Cli;
 using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -18,6 +19,10 @@ public static class WorkerWebHostBuilderExtensions
     /// Applies WorkerKit host setup to <paramref name="builder"/> for an ASP.NET Core web application.
     /// <see cref="WorkerHostOptions.HttpHealthListener"/> is always set to <see langword="false"/> so Kestrel
     /// owns HTTP health endpoints and <c>HealthEndpointWorker</c> is never registered.
+    /// <see cref="WorkerHostOptions.EnableTelemetry"/> defaults to <see langword="true"/> here, so ASP.NET Core
+    /// instrumentation and the <c>AddActivitySource</c>, <c>AddMeter</c>, <c>ConfigureWorkerTracing</c>, and
+    /// <c>ConfigureWorkerMetrics</c> hooks are active unless the callback sets it to <see langword="false"/>.
+    /// OTLP export still happens only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> or the equivalent configuration is set.
     /// </summary>
     /// <param name="builder">The ASP.NET Core application builder.</param>
     /// <param name="args">Command-line arguments used for instance resolution and CLI dispatch.</param>
@@ -35,9 +40,12 @@ public static class WorkerWebHostBuilderExtensions
         var options = new WorkerHostOptions
         {
             HttpHealthListener = false,
+            EnableTelemetry = true,
         };
         configureOptions?.Invoke(options);
         options.HttpHealthListener = false;
+
+        ApplyCliConsoleRouting(builder.Services, args);
 
         ((IHostApplicationBuilder)builder).AddWorkerKit(args, hostOptions =>
         {
@@ -98,6 +106,33 @@ public static class WorkerWebHostBuilderExtensions
         }
 
         return builder;
+    }
+
+    /// <summary>
+    /// The web host is built before the selected command is known, so console routing for CLI commands is decided
+    /// from <paramref name="args"/> here. CLI commands send console logs to standard error, and <c>--json</c> also
+    /// suppresses console log output so standard output carries only the JSON document. The routing stays active for
+    /// the rest of the async flow, because the host is built and the command runs after this method returns.
+    /// </summary>
+    private static void ApplyCliConsoleRouting(IServiceCollection services, string[] args)
+    {
+        if (WebCommandLine.IsRun(args))
+        {
+            return;
+        }
+
+        var state = WorkerWebHostState.GetOrCreate(services);
+        if (state.ConsoleRoutingApplied)
+        {
+            return;
+        }
+
+        state.ConsoleRoutingApplied = true;
+        _ = ConsoleLogRouting.RouteToStandardError();
+        if (WebCommandLine.HasJson(args))
+        {
+            _ = ConsoleLogRouting.SuppressConsoleLogging();
+        }
     }
 
     /// <summary>

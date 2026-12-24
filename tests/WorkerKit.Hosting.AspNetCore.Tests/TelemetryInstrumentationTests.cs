@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
@@ -23,7 +24,6 @@ public sealed class TelemetryInstrumentationTests
         builder.AddWorkerKitWebHost(args, options =>
         {
             options.OperatingSystemIntegration = false;
-            options.EnableTelemetry = true;
         });
         builder.ConfigureWorkerTracing(tracing => tracing.AddProcessor(new CollectingProcessor(captured)));
 
@@ -60,6 +60,58 @@ public sealed class TelemetryInstrumentationTests
         finally
         {
             await TestServerHelper.StopAsync(cts, runTask);
+        }
+    }
+
+    [Fact]
+    public async Task Telemetry_can_be_disabled_explicitly()
+    {
+        using var dir = new TempInstanceDir();
+        string[] args = ["run", "--instance-dir", dir.Path];
+        var captured = new ConcurrentBag<Activity>();
+
+        var builder = WorkerWebHost.CreateBuilder(args);
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.AddWorkerKitWebHost(args, options =>
+        {
+            options.OperatingSystemIntegration = false;
+            options.EnableTelemetry = false;
+        });
+        builder.ConfigureWorkerTracing(tracing => tracing.AddProcessor(new CollectingProcessor(captured)));
+
+        var app = builder.Build();
+        Assert.Null(app.Services.GetService<WorkerKit.Hosting.Telemetry.TelemetryPipeline>());
+        app.MapGet("/ping", () => "pong");
+
+        var (baseAddress, cts, runTask) = await TestServerHelper.StartEphemeralAsync(app);
+        try
+        {
+            using var client = new HttpClient { BaseAddress = baseAddress };
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/ping")).StatusCode);
+            await Task.Delay(300);
+            Assert.Empty(captured);
+        }
+        finally
+        {
+            await TestServerHelper.StopAsync(cts, runTask);
+        }
+    }
+
+    [Fact]
+    public async Task Telemetry_pipeline_is_registered_by_default()
+    {
+        using var dir = new TempInstanceDir();
+        string[] args = ["modules", "--instance-dir", dir.Path];
+        var builder = WorkerWebHost.CreateBuilder(args);
+        builder.AddWorkerKitWebHost(args, options => options.OperatingSystemIntegration = false);
+        var app = builder.Build();
+        try
+        {
+            Assert.NotNull(app.Services.GetService<WorkerKit.Hosting.Telemetry.TelemetryPipeline>());
+        }
+        finally
+        {
+            await app.DisposeAsync();
         }
     }
 

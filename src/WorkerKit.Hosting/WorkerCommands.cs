@@ -14,6 +14,8 @@ namespace WorkerKit.Hosting;
 /// </summary>
 public sealed class WorkerCommands
 {
+    private static readonly string[] AspNetCoreHostSettings = ["--environment", "--contentRoot", "--applicationName"];
+
     internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "modules", "version", "help"];
 
     private readonly string[] _args;
@@ -262,6 +264,16 @@ public sealed class WorkerCommands
         });
         root.Add(_telemetry);
         root.Add(_json);
+        // ASP.NET Core host settings. WebApplicationFactory<TEntryPoint> passes them to the entry point,
+        // and WebApplication.CreateBuilder has already consumed them before CLI dispatch.
+        foreach (var hostSetting in AspNetCoreHostSettings)
+        {
+            root.Add(new Option<string>(hostSetting)
+            {
+                Hidden = true,
+                Recursive = true,
+            });
+        }
         root.Add(RunCommand.Create(_plan));
         root.Add(CheckConfigCommand.Create(_plan, _json));
         root.Add(HealthCommand.Create(_plan, _json));
@@ -295,12 +307,21 @@ public sealed class WorkerCommands
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(args);
         _plan.SetPrebuiltHost(host);
+        HostAbortSignal.Begin();
         try
         {
-            return await Parse(args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            var exitCode = await Parse(args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (HostAbortSignal.IsAborted)
+            {
+                // WebApplicationFactory<TEntryPoint> expects HostAbortedException to escape the entry point.
+                throw new HostAbortedException();
+            }
+
+            return exitCode;
         }
         finally
         {
+            HostAbortSignal.End();
             _plan.ClearPrebuiltHost();
         }
     }

@@ -47,7 +47,12 @@ public static class WebWorkerModuleExtensions
 
         var commands = builder.GetWorkerCommands();
         var state = WorkerWebHostState.GetOrCreate(builder.Services);
-        var descriptor = new WorkerModuleDescriptor(module.Name, module.Description);
+        var descriptor = new WorkerModuleDescriptor(
+            module.Name,
+            module.Description,
+            module.Version,
+            module.CommandGroups,
+            module.HealthCheckPrefixes);
         if (!((IHostApplicationBuilder)builder).TryRegisterWorkerModule(descriptor))
         {
             return builder;
