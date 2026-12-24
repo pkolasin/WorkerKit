@@ -24,9 +24,13 @@ internal static class RunCommand
         var ownsHost = plan.PrebuiltHost is null;
         IHost? host = null;
         var aborted = false;
+        var testServer = false;
         try
         {
             host = plan.PrebuiltHost ?? plan.BuildHost(enableTelemetry: true, forRun: true);
+            // Captured before the host starts: when startup fails, the host disposes its service provider,
+            // and asking it for IServer afterwards throws ObjectDisposedException.
+            testServer = IsAspNetCoreTestServer(host.Services);
             var redactor = host.Services.GetService<IRedactor>();
             var failures = new List<string>();
             failures.AddRange(AgentCommandValidation.Failures(host.Services));
@@ -67,6 +71,15 @@ internal static class RunCommand
                 HostAbortSignal.MarkAborted();
                 throw;
             }
+            catch (Exception exception) when (testServer)
+            {
+                // WebApplicationFactory<TEntryPoint> expects a startup failure to escape the entry point.
+                // Returning an exit code would make RunWorkerKitAsync dispose the application, and the test would
+                // see ObjectDisposedException instead of the original exception.
+                logger.LogCritical(exception, "Worker host terminated");
+                HostAbortSignal.MarkFailed(exception);
+                throw;
+            }
             catch (Exception exception)
             {
                 logger.LogCritical(exception, "Worker host terminated");
@@ -78,6 +91,12 @@ internal static class RunCommand
         {
             aborted = true;
             HostAbortSignal.MarkAborted();
+            throw;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && testServer)
+        {
+            // Failure before the host started (for example resolving services or acquiring the instance lock) on TestServer.
+            HostAbortSignal.MarkFailed(exception);
             throw;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

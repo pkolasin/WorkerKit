@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Diagnostics.CodeAnalysis;
 using WorkerKit.Abstractions.Commands;
 using WorkerKit.Abstractions.Identity;
@@ -317,6 +318,12 @@ public sealed class WorkerCommands
                 throw new HostAbortedException();
             }
 
+            if (HostAbortSignal.Failure is { } failure)
+            {
+                // WebApplicationFactory<TEntryPoint> surfaces the startup exception to the test.
+                ExceptionDispatchInfo.Throw(failure);
+            }
+
             return exitCode;
         }
         finally
@@ -333,8 +340,12 @@ public sealed class WorkerCommands
     public ParseResult Parse(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        return Build().Parse(args);
+        var root = Build();
+        return root.Parse(CliArgumentNormalizer.Normalize(root, args, IsPrebuiltTestServer()));
     }
+
+    private bool IsPrebuiltTestServer() =>
+        _plan.PrebuiltHost is { } host && RunCommand.IsAspNetCoreTestServer(host.Services);
 
     private void EnsureOpen()
     {
