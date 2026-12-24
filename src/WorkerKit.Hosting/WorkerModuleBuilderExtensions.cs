@@ -132,7 +132,12 @@ public static class WorkerModuleBuilderExtensions
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(module);
         app.EnsureNotStarted();
-        var descriptor = new WorkerModuleDescriptor(module.Name, module.Description);
+        var descriptor = new WorkerModuleDescriptor(
+            module.Name,
+            module.Description,
+            module.Version,
+            module.CommandGroups,
+            module.HealthCheckPrefixes);
         if (app.Commands.Modules.TryAdd(descriptor))
         {
             module.Configure(app);

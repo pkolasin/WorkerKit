@@ -155,4 +155,41 @@ public sealed class WorkerModuleRegistryTests
 
         public void Configure(WorkerAppBuilder app) => Configured++;
     }
+
+    [Fact]
+    public void AddModule_copies_optional_module_metadata_to_the_descriptor()
+    {
+        var app = WorkerApp.CreateBuilder<WorkerModuleRegistryTests>([]);
+        app.AddModule(new MetadataModule());
+        app.AddModule(new OtherModule());
+
+        var builder = app.BuildHost(environmentName: "Production", operatingSystemIntegration: false);
+        using var host = builder.Build();
+        var catalog = host.Services.GetRequiredService<IWorkerModuleCatalog>();
+
+        var metadata = catalog.Modules.Single(module => module.Name == "metadata");
+        Assert.Equal("2.1.0", metadata.Version);
+        Assert.Equal(["idp", "idp-admin"], metadata.CommandGroups);
+        Assert.Equal(["idp-"], metadata.HealthCheckPrefixes);
+
+        var plain = catalog.Modules.Single(module => module.Name == "other");
+        Assert.Null(plain.Version);
+        Assert.Null(plain.CommandGroups);
+        Assert.Null(plain.HealthCheckPrefixes);
+    }
+
+    private sealed class MetadataModule : IWorkerModule
+    {
+        public string Name => "metadata";
+
+        public string? Version => "2.1.0";
+
+        public IReadOnlyList<string>? CommandGroups => ["idp", "idp-admin"];
+
+        public IReadOnlyList<string>? HealthCheckPrefixes => ["idp-"];
+
+        public void Configure(WorkerAppBuilder app)
+        {
+        }
+    }
 }

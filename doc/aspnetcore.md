@@ -156,7 +156,7 @@ Two registration styles write into the same catalog:
 | Class-based | `IWorkerModule` with `app.AddModule<T>()` / `app.AddModule(module)` | `WorkerKit.Hosting`, on `WorkerAppBuilder` |
 | Class-based web module | `IWebWorkerModule` with `builder.AddWebModule<T>()` / `builder.AddWebModule(module)`, mapped by `app.MapWebModules()` | `WorkerKit.Hosting.AspNetCore` |
 
-`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
+`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. Both interfaces also have optional `Version`, `CommandGroups`, and `HealthCheckPrefixes` (default `null`); `AddModule` and `AddWebModule` copy them into the `WorkerModuleDescriptor`, so `modules --json` lists them for class-based modules. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
 
 All `AddModule` and `AddWebModule` calls are idempotent by module name: when a module with the same name is already registered, the second call is skipped and `Configure` is not called again. `RegisterWorkerModule` can be called before or after WorkerKit is added to the builder; modules registered earlier are kept.
 

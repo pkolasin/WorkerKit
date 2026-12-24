@@ -171,18 +171,30 @@ public sealed record WorkerAppIdentity
     /// <returns><paramref name="prefix"/> trimmed and converted with <see cref="string.ToUpperInvariant"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="prefix"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="prefix"/> is empty or white space, or a character that remains after trimming is not an ASCII letter or digit.
+    /// <paramref name="prefix"/> is empty or white space, or a character that remains after trimming is not an ASCII letter,
+    /// digit, or single underscore between letters or digits. Leading, trailing, and consecutive underscores are rejected.
     /// </exception>
     public static string NormalizeEnvPrefix(string prefix)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
         var trimmed = prefix.Trim();
-        foreach (var character in trimmed)
+        for (var index = 0; index < trimmed.Length; index++)
         {
-            if (!char.IsAsciiLetterOrDigit(character))
+            var character = trimmed[index];
+            if (char.IsAsciiLetterOrDigit(character))
+            {
+                continue;
+            }
+
+            // A single internal underscore, as in KWAGENT_IDP, is valid in shells, systemd, and PowerShell.
+            var singleInternalUnderscore = character == '_'
+                && index > 0
+                && index < trimmed.Length - 1
+                && trimmed[index - 1] != '_';
+            if (!singleInternalUnderscore)
             {
                 throw new ArgumentException(
-                    "Environment variable prefix must contain only letters and digits.",
+                    "Environment variable prefix must contain only letters and digits, with optional single underscores between them.",
                     nameof(prefix));
             }
         }

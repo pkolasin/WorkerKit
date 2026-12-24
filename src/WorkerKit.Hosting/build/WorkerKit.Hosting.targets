@@ -330,11 +330,22 @@ public class GenerateWorkerKitDeploy : Task
             throw new InvalidOperationException("Environment variable prefix must contain only letters and digits.");
         }
 
-        foreach (var character in trimmed)
+        for (var index = 0; index < trimmed.Length; index++)
         {
-            if (!IsAsciiLetterOrDigit(character))
+            var character = trimmed[index];
+            if (IsAsciiLetterOrDigit(character))
             {
-                throw new InvalidOperationException("Environment variable prefix must contain only letters and digits.");
+                continue;
+            }
+
+            // A single internal underscore, as in KWAGENT_IDP, is valid in shells, systemd, and PowerShell.
+            var singleInternalUnderscore = character == '_'
+                && index > 0
+                && index < trimmed.Length - 1
+                && trimmed[index - 1] != '_';
+            if (!singleInternalUnderscore)
+            {
+                throw new InvalidOperationException("Environment variable prefix must contain only letters and digits, with optional single underscores between them.");
             }
         }
 

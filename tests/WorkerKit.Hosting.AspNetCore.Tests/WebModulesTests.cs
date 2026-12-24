@@ -76,6 +76,39 @@ public sealed class WebModulesTests
         }
     }
 
+    [Fact]
+    public async Task AddWebModule_copies_optional_module_metadata_to_modules_json()
+    {
+        using var dir = new TempInstanceDir();
+        string[] args = ["modules", "--json", "--instance-dir", dir.Path];
+
+        var builder = WorkerWebHost.CreateBuilder(args);
+        builder.AddWorkerKitWebHost(args, options => options.OperatingSystemIntegration = false);
+        builder.AddWebModule<MetadataWebModule>();
+        builder.AddWebModule<PingModule>();
+
+        var app = builder.Build();
+        var (exitCode, stdout, _) = await TestServerHelper.CaptureConsoleAsync(() => app.RunWorkerKitAsync());
+
+        Assert.Equal(0, exitCode);
+        using var doc = JsonDocument.Parse(stdout);
+        var modules = doc.RootElement.GetProperty("data").GetProperty("modules").EnumerateArray().ToArray();
+        var metadata = modules.Single(m => m.GetProperty("name").GetString() == "metadata");
+        Assert.Equal("3.0.1", metadata.GetProperty("version").GetString());
+        Assert.Equal(["bff"], metadata.GetProperty("commandGroups").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        Assert.Equal(["bff-"], metadata.GetProperty("healthCheckPrefixes").EnumerateArray().Select(e => e.GetString()!).ToArray());
+    }
+
+    private sealed class MetadataWebModule : IWebWorkerModule
+    {
+        public string Name => "metadata";
+        public string? Version => "3.0.1";
+        public IReadOnlyList<string>? CommandGroups => ["bff"];
+        public IReadOnlyList<string>? HealthCheckPrefixes => ["bff-"];
+        public void Configure(WebApplicationBuilder builder, WorkerCommands commands) { }
+        public void MapEndpoints(IEndpointRouteBuilder endpoints) { }
+    }
+
     private sealed class TrackingWebModule(string name, string? description) : IWebWorkerModule
     {
         public string Name => name;

@@ -662,3 +662,6 @@ static WorkerKit.Hosting.Cli.ConsoleLogRouting.RouteToStandardError() -> System.
 static WorkerKit.Hosting.Cli.ConsoleLogRouting.SuppressConsoleLogging() -> System.IDisposable!
 WorkerKit.Hosting.Cli.WorkerEarlyCommands
 static WorkerKit.Hosting.Cli.WorkerEarlyCommands.TryRunAsync(string![]! args, WorkerKit.Abstractions.Identity.WorkerAppIdentity? identity = null, string? contentRoot = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int?>!
+WorkerKit.Hosting.IWorkerModule.Version.get -> string?
+WorkerKit.Hosting.IWorkerModule.CommandGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.IWorkerModule.HealthCheckPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
