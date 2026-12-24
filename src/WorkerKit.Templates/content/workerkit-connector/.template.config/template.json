@@ -22,7 +22,7 @@
       "type": "parameter",
       "datatype": "string",
       "defaultValue": "",
-      "description": "Environment variable prefix. Letters and digits. Empty derives it from the name."
+      "description": "Environment variable prefix. Letters, digits, and single underscores between them (no leading, trailing, or consecutive underscores). Empty derives it from the name."
     },
     "framework": {
       "type": "parameter",
