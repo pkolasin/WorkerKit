@@ -12,6 +12,7 @@
     <PackageId>$(AssemblyName)</PackageId>
     <Authors>WorkerKit</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 Petr Kolasin</Copyright>
     <!-- SourceLink still records the commit from this git checkout. -->
     <RepositoryUrl>https://github.com/pkolasin/WorkerKit</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -31,6 +32,7 @@
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" Condition="'$(WorkerKitPublicApiAnalyzers)' != 'false'" />
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <!-- ProjectReference does not import a package's build/ targets. Exe projects in this repo import the same file a PackageReference would. -->
