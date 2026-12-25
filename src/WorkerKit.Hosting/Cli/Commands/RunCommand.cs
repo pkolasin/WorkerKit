@@ -85,13 +85,15 @@ internal static class RunCommand
                 // WebApplicationFactory<TEntryPoint> expects a startup failure to escape the entry point.
                 // Returning an exit code would make RunWorkerKitAsync dispose the application, and the test would
                 // see ObjectDisposedException instead of the original exception.
-                logger.LogCritical(exception, "Worker host terminated");
+                // Record the failure before logging: on Windows the host has already disposed its logger providers
+                // (including the EventLog provider), so logging can fail and must not replace the startup exception.
                 HostAbortSignal.MarkFailed(exception);
+                TryLogCritical(logger, exception);
                 throw;
             }
             catch (Exception exception)
             {
-                logger.LogCritical(exception, "Worker host terminated");
+                TryLogCritical(logger, exception);
                 WriteError(exception, redactor);
                 return ExitCodes.Error;
             }
@@ -121,6 +123,33 @@ internal static class RunCommand
                 host?.Dispose();
             }
         }
+    }
+
+    /// <summary>
+    /// Logs the host failure at critical level. When <c>host.RunAsync</c> fails during startup, the generic host
+    /// disposes its service provider, and with it the logger providers, before rethrowing. A disposed provider
+    /// (for example the Windows EventLog provider) then throws <see cref="ObjectDisposedException"/>, which
+    /// <see cref="ILogger"/> reports as an <see cref="AggregateException"/>. That logging failure is ignored so the
+    /// original host exception is preserved. Any other logging failure still propagates.
+    /// </summary>
+    private static void TryLogCritical(ILogger logger, Exception exception)
+    {
+        try
+        {
+            logger.LogCritical(exception, "Worker host terminated");
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (AggregateException aggregate) when (IsDisposedLoggerFailure(aggregate))
+        {
+        }
+    }
+
+    private static bool IsDisposedLoggerFailure(AggregateException exception)
+    {
+        var inner = exception.Flatten().InnerExceptions;
+        return inner.Count > 0 && inner.All(static item => item is ObjectDisposedException);
     }
 
     private const string ServerServiceTypeName = "Microsoft.AspNetCore.Hosting.Server.IServer";
