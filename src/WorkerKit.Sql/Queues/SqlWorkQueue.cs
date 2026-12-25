@@ -266,11 +266,13 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         ArgumentNullException.ThrowIfNull(item);
         await ReadyAsync(cancellationToken).ConfigureAwait(false);
         var wait = delay is { } value && value > TimeSpan.Zero ? value : TimeSpan.Zero;
+        // Without a delay the item is available now on the database clock; see InsertOneAsync.
+        var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = @AvailableAt,
+                {Col("available_at")} = {availableAt},
                 {Col("lease_until")} = NULL,
                 {Col("leased_by")} = NULL
             WHERE {Col("id")} = @Id
@@ -481,7 +483,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = @Now,
+                {Col("available_at")} = {_dialect.UtcNowExpression},
                 {Col("attempt")} = 0,
                 {Col("failed_at")} = NULL,
                 {Col("failure_reason")} = NULL,
@@ -494,7 +496,6 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var changed = await ExecuteAsync(
                 sql,
                 [
-                    new KeyValuePair<string, object?>("Now", SqlQueueTime.Bind(_dialect, _time.GetUtcNow())),
                     new KeyValuePair<string, object?>("Id", id),
                     new KeyValuePair<string, object?>("QueueName", _options.QueueName),
                 ],
@@ -517,7 +518,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = @Now,
+                {Col("available_at")} = {_dialect.UtcNowExpression},
                 {Col("attempt")} = 0,
                 {Col("failed_at")} = NULL,
                 {Col("failure_reason")} = NULL,
@@ -529,7 +530,6 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var changed = await ExecuteAsync(
                 sql,
                 [
-                    new KeyValuePair<string, object?>("Now", SqlQueueTime.Bind(_dialect, _time.GetUtcNow())),
                     new KeyValuePair<string, object?>("QueueName", _options.QueueName),
                 ],
                 cancellationToken)
@@ -635,6 +635,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var id = NewId();
         var now = _time.GetUtcNow();
         var delay = options?.Delay is { } wait && wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+        // An item without a delay is available now according to the database clock, which ClaimAsync compares against.
+        // Writing the process clock instead can put available_at slightly ahead of the database clock (on Windows,
+        // SQLite 'now' advances in ~15.6 ms steps while DateTimeOffset.UtcNow is precise), so an immediate claim
+        // could miss the item. Delayed items stay relative to the injected TimeProvider.
+        var availableAt = delay == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var headers = MergeHeaders(options?.Headers);
         var sql = $"""
             INSERT INTO {_table} (
@@ -643,7 +648,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                 {Col("lease_until")}, {Col("leased_by")}, {Col("created_at")})
             VALUES (
                 @Id, @QueueName, 'pending', @Payload, @Headers,
-                @PartitionKey, @DeduplicationKey, 0, @AvailableAt,
+                @PartitionKey, @DeduplicationKey, 0, {availableAt},
                 NULL, NULL, @CreatedAt);
             """;
         try

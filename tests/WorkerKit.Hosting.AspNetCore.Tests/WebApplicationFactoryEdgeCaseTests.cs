@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WorkerKit.AspNetCoreFactoryHost;
 
@@ -137,6 +138,27 @@ public sealed class WebApplicationFactoryEdgeCaseTests
     }
 
     [Fact]
+    public async Task Startup_exception_propagates_when_the_critical_log_hits_a_disposed_logger_provider()
+    {
+        // Simulates the Windows EventLog provider, which can throw ObjectDisposedException ('EventLogInternal')
+        // when RunCommand logs the startup failure after the host disposed its logger providers.
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.AddHostedService<FailingStartupService>();
+                services.AddSingleton<ILoggerProvider, DisposedLoggerProvider>();
+            }));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            using var client = factory.CreateClient();
+            await client.GetAsync("/ping");
+        });
+
+        Assert.Equal(FailingStartupService.Message, exception.Message);
+    }
+
+    [Fact]
     public async Task ValidateOnStart_failure_propagates_from_WebApplicationFactory()
     {
         await using var factory = new WebApplicationFactory<Program>()
@@ -163,4 +185,30 @@ public sealed class WebApplicationFactoryEdgeCaseTests
 public sealed class FactoryProbeOptions
 {
     public const string FailureMessage = "Custom startup validation failure";
+}
+
+/// <summary>Throws <see cref="ObjectDisposedException"/> from every critical write, like a disposed Windows EventLog provider.</summary>
+public sealed class DisposedLoggerProvider : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => new DisposedLogger();
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class DisposedLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Critical)
+            {
+                throw new ObjectDisposedException("EventLogInternal");
+            }
+        }
+    }
 }
