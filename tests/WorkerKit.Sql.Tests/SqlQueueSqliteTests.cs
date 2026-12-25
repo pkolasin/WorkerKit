@@ -40,6 +40,60 @@ public sealed class SqlQueueSqliteTests
     }
 
     [Fact]
+    public async Task Items_available_now_use_the_database_clock_even_when_the_process_clock_is_ahead()
+    {
+        await using var harness = await Harness.CreateAsync();
+        // A process clock one hour ahead of the database clock stands in for the Windows SQLite skew, where
+        // DateTimeOffset.UtcNow can be up to ~15.6 ms ahead of SQLite 'now'.
+        var queue = harness.CreateQueue(new AheadTimeProvider(TimeSpan.FromHours(1)));
+
+        for (var iteration = 0; iteration < 20; iteration++)
+        {
+            var id = await queue.EnqueueAsync("now-" + iteration);
+            var claimed = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+            Assert.Equal(id, claimed.Id);
+
+            await queue.ReleaseAsync(claimed, TimeSpan.Zero, CancellationToken.None);
+            claimed = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+            Assert.Equal(id, claimed.Id);
+            Assert.Equal(2, claimed.Attempt);
+
+            await queue.ReleaseAsync(claimed, null, CancellationToken.None);
+            claimed = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+            Assert.Equal(3, claimed.Attempt);
+
+            await queue.FailAsync(claimed, "poison", CancellationToken.None);
+            Assert.True(await queue.RequeueDeadLetterAsync(id));
+            claimed = Assert.Single(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+            Assert.Equal(id, claimed.Id);
+            await queue.CompleteAsync(claimed, CancellationToken.None);
+        }
+
+        var batch = await queue.EnqueueBatchAsync([("b1", null), ("b2", new WorkItemEnqueueOptions(Delay: TimeSpan.Zero))]);
+        Assert.Equal(2, batch.Count);
+        Assert.Equal(2, (await queue.ClaimAsync(10, TimeSpan.FromMinutes(1), CancellationToken.None)).Count);
+    }
+
+    [Fact]
+    public async Task Delayed_items_stay_relative_to_the_injected_clock()
+    {
+        await using var harness = await Harness.CreateAsync();
+        var queue = harness.CreateQueue(new AheadTimeProvider(TimeSpan.FromHours(1)));
+
+        await queue.EnqueueAsync("later", new WorkItemEnqueueOptions(Delay: TimeSpan.FromMinutes(30)));
+        Assert.Empty(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+
+        var id = await queue.EnqueueAsync("soon", new WorkItemEnqueueOptions(Delay: TimeSpan.FromMinutes(90)));
+        Assert.Empty(await queue.ClaimAsync(1, TimeSpan.FromMinutes(1), CancellationToken.None));
+        _ = id;
+    }
+
+    private sealed class AheadTimeProvider(TimeSpan offset) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => TimeProvider.System.GetUtcNow() + offset;
+    }
+
+    [Fact]
     public async Task Expired_lease_is_reclaimed_and_the_stale_worker_cannot_complete()
     {
         await using var harness = await Harness.CreateAsync();
@@ -216,6 +270,9 @@ public sealed class SqlQueueSqliteTests
             TryDelete(_path + "-shm");
             return ValueTask.CompletedTask;
         }
+
+        public SqlWorkQueue<string> CreateQueue(TimeProvider time) =>
+            new(new SqliteDialect(), new JsonWorkItemSerializer<string>(SqlQueueTestJsonContext.Default.String), Options, time: time);
 
         private static SqlWorkQueue<string> Create(SqlQueueOptions options) =>
             new(new SqliteDialect(), new JsonWorkItemSerializer<string>(SqlQueueTestJsonContext.Default.String), options);
