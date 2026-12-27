@@ -1125,3 +1125,15 @@ override WorkerKit.Hosting.Workers.QueueWorker<T>.StopAsync(System.Threading.Can
 static WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions.AddWorkerPipelineShutdown(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
 virtual WorkerKit.Hosting.Workers.QueueWorker<T>.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+WorkerKit.Hosting.Workers.ContinuousWorker.WaitIfPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Workers.WorkerController
+WorkerKit.Hosting.Workers.WorkerController.ControllableWorkers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+WorkerKit.Hosting.Workers.WorkerController.PauseAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.RestartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.ResumeAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.StartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.StopAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.WorkerController(WorkerKit.Abstractions.Workers.IWorkerStatusRegistry! statusRegistry) -> void
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.PauseTimeout.get -> System.TimeSpan

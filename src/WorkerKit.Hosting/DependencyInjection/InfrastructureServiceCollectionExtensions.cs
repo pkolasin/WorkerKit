@@ -67,6 +67,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<WorkerStatusRegistry>();
         services.AddSingleton<IWorkerStatusRegistry>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
         services.AddSingleton<IWorkerStatusReporter>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
+        services.AddSingleton<WorkerController>();
+        services.AddSingleton<IWorkerController>(static sp => sp.GetRequiredService<WorkerController>());
         // run and a connector command that enables telemetry replace this with the OpenTelemetry observer.
         services.AddSingleton<IWorkerIterationObserver, NoOpWorkerIterationObserver>();
         services.AddSingleton<WorkerContext>(static serviceProvider => new WorkerContext(
