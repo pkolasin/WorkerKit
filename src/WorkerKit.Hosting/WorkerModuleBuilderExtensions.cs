@@ -137,7 +137,8 @@ public static class WorkerModuleBuilderExtensions
             module.Description,
             module.Version,
             module.CommandGroups,
-            module.HealthCheckPrefixes);
+            module.HealthCheckPrefixes,
+            module.WorkerTypes);
         if (app.Commands.Modules.TryAdd(descriptor))
         {
             module.Configure(app);

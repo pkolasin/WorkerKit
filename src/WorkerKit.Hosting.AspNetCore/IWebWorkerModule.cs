@@ -24,6 +24,9 @@ public interface IWebWorkerModule
     /// <summary>Health check name prefixes the module uses, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
     IReadOnlyList<string>? HealthCheckPrefixes => null;
 
+    /// <summary>Configured worker type names the module registers with <c>AddConfiguredWorkers</c>, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
+    IReadOnlyList<string>? WorkerTypes => null;
+
     /// <summary>Registers services, configuration, health checks, and CLI commands for this module.</summary>
     /// <param name="builder">The ASP.NET Core application builder.</param>
     /// <param name="commands">The WorkerKit command catalog for this host.</param>

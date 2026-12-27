@@ -84,6 +84,8 @@ Configure any number of named instances under `Workers:Instances`:
 }
 ```
 
+A module can list the configured worker type names it registers by implementing `IWorkerModule.WorkerTypes` or `IWebWorkerModule.WorkerTypes`. `AddModule` and `AddWebModule` copy that list into `WorkerModuleDescriptor.WorkerTypes`, and the `modules` command prints it as `Worker types:` and includes `workerTypes` in `--json` output. The line is omitted from text output when the list is null or empty.
+
 `check-config` validates missing or unknown `Type` values, duplicate instance names (case-insensitive), collisions with statically registered continuous workers, invalid `Restart`/`Watchdog` values or unknown keys, and type-specific validator errors.
 
 ## State Observers

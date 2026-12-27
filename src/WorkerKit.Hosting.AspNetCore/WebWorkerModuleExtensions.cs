@@ -52,7 +52,8 @@ public static class WebWorkerModuleExtensions
             module.Description,
             module.Version,
             module.CommandGroups,
-            module.HealthCheckPrefixes);
+            module.HealthCheckPrefixes,
+            module.WorkerTypes);
         if (!((IHostApplicationBuilder)builder).TryRegisterWorkerModule(descriptor))
         {
             return builder;

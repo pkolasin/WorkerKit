@@ -640,7 +640,7 @@ WorkerKit.Hosting.WorkerModuleDescriptor.Name.get -> string!
 WorkerKit.Hosting.WorkerModuleDescriptor.Name.init -> void
 WorkerKit.Hosting.WorkerModuleDescriptor.Version.get -> string?
 WorkerKit.Hosting.WorkerModuleDescriptor.Version.init -> void
-WorkerKit.Hosting.WorkerModuleDescriptor.WorkerModuleDescriptor(string! Name, string? Description = null, string? Version = null, System.Collections.Generic.IReadOnlyList<string!>? CommandGroups = null, System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes = null) -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.WorkerModuleDescriptor(string! Name, string? Description = null, string? Version = null, System.Collections.Generic.IReadOnlyList<string!>? CommandGroups = null, System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes = null, System.Collections.Generic.IReadOnlyList<string!>? WorkerTypes = null) -> void
 override WorkerKit.Hosting.WorkerModuleDescriptor.Equals(object? obj) -> bool
 override WorkerKit.Hosting.WorkerModuleDescriptor.GetHashCode() -> int
 override WorkerKit.Hosting.WorkerModuleDescriptor.ToString() -> string!
@@ -971,3 +971,7 @@ static WorkerKit.Hosting.Health.WorkerStatusFile.Serialize(WorkerKit.Abstraction
 static WorkerKit.Hosting.Health.WorkerStatusFile.WriteAsync(string! path, WorkerKit.Abstractions.Workers.WorkerStatusDocument! document, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 static WorkerKit.Hosting.Health.WorkerStatusRules.Aggregate(System.Collections.Generic.IEnumerable<WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!>! snapshots) -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus
 static WorkerKit.Hosting.Health.WorkerStatusRules.Evaluate(WorkerKit.Abstractions.Workers.WorkerState state) -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus
+WorkerKit.Hosting.IWorkerModule.WorkerTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.WorkerModuleDescriptor.WorkerTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.WorkerModuleDescriptor.WorkerTypes.init -> void
+WorkerKit.Hosting.WorkerModuleDescriptor.Deconstruct(out string! Name, out string? Description, out string? Version, out System.Collections.Generic.IReadOnlyList<string!>? CommandGroups, out System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes, out System.Collections.Generic.IReadOnlyList<string!>? WorkerTypes) -> void
