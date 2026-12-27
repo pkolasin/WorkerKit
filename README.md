@@ -35,6 +35,7 @@ samples/SerilogLogging       Standalone reference host for `WorkerKit.Logging.Se
 samples/ModularHost          Modular host sample using `WorkerAppBuilder.UseHostBuilder`, two `IWorkerModule` modules, and an end-to-end MCP server. See [samples/ModularHost/README.md](samples/ModularHost/README.md).
 samples/AspNetCoreHost       ASP.NET Core host sample using `WorkerKit.Hosting.AspNetCore`, both module styles, `catalog routes`, and Kestrel `/health*`. See [samples/AspNetCoreHost/README.md](samples/AspNetCoreHost/README.md).
 samples/SpectreDashboard     Spectre.Console live CLI dashboard sample (`demo` and `inspect` modes). See [doc/spectre.md](doc/spectre.md) and [samples/SpectreDashboard/README.md](samples/SpectreDashboard/README.md).
+samples/IngestGateway        End-to-end configured TCP listeners, bounded fan-out pipeline, batch ack/dead-letter, two-phase shutdown, and local IPC control. See [samples/IngestGateway/README.md](samples/IngestGateway/README.md).
 samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
 tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
 tests/WorkerKit.Hosting.AspNetCore.Tests   ASP.NET Core web host, CLI before Kestrel, health endpoint, and web module tests, net8.0 and net10.0
@@ -53,6 +54,7 @@ doc/spectre.md               interactive Spectre.Console dashboards, console log
 doc/aspnetcore.md            ASP.NET Core web host, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, and ASP.NET Core telemetry
 doc/http-client.md           AOT REST client (WorkerRestClient), JsonSerializerContext, Auth, TLS/mTLS, and check-config validation
 doc/continuous-workers.md    ContinuousWorker supervision, status registry, configured multi-instance workers, /status, CLI workers, and MCP resource
+doc/pipeline-and-control.md  Unified bounded & SQL pipeline, MessageRouter, two-phase shutdown drain, IWorkerController, and local IPC
 ```
 
 `WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
