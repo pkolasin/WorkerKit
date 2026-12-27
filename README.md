@@ -51,6 +51,7 @@ doc/logging.md               built-in MEL logging, the rolling file, OpenTelemet
 doc/aspire.md                Aspire AppHost, OTLP environment variables, and ServiceDefaults coexistence
 doc/spectre.md               interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
 doc/aspnetcore.md            ASP.NET Core web host, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, and ASP.NET Core telemetry
+doc/http-client.md           AOT REST client (WorkerRestClient), JsonSerializerContext, Auth, TLS/mTLS, and check-config validation
 ```
 
 `WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.

@@ -51,7 +51,7 @@ public sealed class OpenMeteoWorkerTests
             .ConfigureApp(app => app.AddOpenMeteo())
             .ConfigureServices(services =>
             {
-                services.AddHttpClient<IOpenMeteoClient, OpenMeteoClient>()
+                services.AddHttpClient(nameof(IOpenMeteoClient))
                     .ConfigurePrimaryHttpMessageHandler(() => stub);
             });
         if (latitude is not null)

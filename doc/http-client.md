@@ -1,0 +1,215 @@
+# HTTP and AOT REST Clients
+
+`WorkerKit.Hosting.Http` provides an AOT-compatible REST client (`WorkerRestClient`) alongside declarative authentication (`Auth`), TLS/mTLS (`Tls`), and resilience (`Resilience`) configuration on `HttpClientEndpointOptions`.
+
+## Native AOT registration (`AddRestClient`)
+
+`AddRestClient` binds `HttpClientEndpointOptions` without reflection, validates it on startup and in `check-config`, configures `SocketsHttpHandler` (TLS, mTLS, automatic decompression, pooled connection lifetime), attaches an `IOptionsMonitor`-backed auth handler, and adds `Microsoft.Extensions.Http.Resilience`.
+
+### 1. Define a source-generated `JsonSerializerContext`
+
+```csharp
+using System.Text.Json.Serialization;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(WeatherRequest))]
+[JsonSerializable(typeof(WeatherResponse))]
+[JsonSerializable(typeof(ApiProblem))]
+internal sealed partial class WeatherJsonContext : JsonSerializerContext;
+```
+
+### 2. Register a typed or named client
+
+```csharp
+// Typed client (injects WorkerRestClient)
+builder.Services.AddRestClient<IWeatherClient, WeatherClient>(
+    builder.Configuration.GetSection("WeatherApi"),
+    WeatherJsonContext.Default);
+
+// Named client (resolve via IWorkerRestClientFactory or [FromKeyedServices("weather")])
+builder.Services.AddRestClient(
+    "weather",
+    builder.Configuration.GetSection("WeatherApi"),
+    WeatherJsonContext.Default);
+```
+
+## Calling endpoints with `WorkerRestClient`
+
+`WorkerRestClient` supports both **explicit `JsonTypeInfo<T>`** overloads (compile-time verified for AOT) and **context-backed** convenience overloads (when registered with a `JsonSerializerContext`):
+
+```csharp
+// Explicit JsonTypeInfo<T> with structured query parameters
+KeyValuePair<string, string?>[] query =
+[
+    new("latitude", "50.08"),
+    new("longitude", "14.43"),
+    new("optional", null), // omitted automatically
+];
+
+var forecast = await restClient.GetAsync(
+    "forecast",
+    WeatherJsonContext.Default.WeatherResponse,
+    query,
+    cancellationToken);
+
+// Context-backed convenience overload
+var created = await restClient.PostAsync<WeatherRequest, WeatherResponse>(
+    "alerts",
+    request,
+    cancellationToken);
+
+// application/x-www-form-urlencoded POST (e.g. OAuth token endpoints, Twilio SMS)
+await restClient.PostFormAsync(
+    "messages",
+    [
+        new KeyValuePair<string, string>("To", "+420123456789"),
+        new KeyValuePair<string, string>("Body", "Hello"),
+    ],
+    cancellationToken);
+```
+
+Use `RestUri.AppendQuery(path, query)` whenever you need the same escaping and null-filtering rules manually. For custom per-request headers (such as idempotency keys or webhook/CloudEvents headers), construct an `HttpRequestMessage` and call `SendAsync`.
+
+## PATCH: JSON Merge Patch, JSON Patch, and `If-Match`
+
+`WorkerRestClient` supports three PATCH styles. Every PATCH method accepts an optional `If-Match` value for optimistic concurrency; pass it after the `CancellationToken`. The header is sent only when the value is not null or white space, and the value is sent exactly as supplied (include quotes for a strong ETag, for example `"\"v1\""`).
+
+| Method | Body | `Content-Type` |
+| --- | --- | --- |
+| `PatchAsync` | JSON DTO serialized with `JsonTypeInfo<TRequest>` or the registered context | `application/json` |
+| `PatchMergeAsync` | `JsonMergePatch` | `application/merge-patch+json` |
+| `PatchJsonAsync` | `JsonPatch` | `application/json-patch+json` |
+
+Each style has a no-body overload, a `<TResponse>` overload, and a `<TResponse, TError>` overload that returns `RestResult<TResponse, TError>`. Response and error types can be passed as explicit `JsonTypeInfo<T>` arguments or resolved from the registered `JsonSerializerContext`.
+
+### JSON Merge Patch (RFC 7396)
+
+`JsonMergePatch` is a reflection-free builder. A property that is not mentioned stays unchanged, `Clear` writes JSON `null` so the server removes the property, and `Set` writes a new value. Setting the same property twice keeps the last value.
+
+```csharp
+var patch = JsonMergePatch.Create()
+    .Set("name", "Renamed")
+    .Set("retries", 3)
+    .Clear("description")                                   // "description": null
+    .Set("address", JsonMergePatch.Create().Set("city", "Praha"))
+    .Set("tags", new[] { "a", "b" }, AppJsonContext.Default.StringArray);
+
+await restClient.PatchMergeAsync("items/42", patch, cancellationToken, "\"v7\"");
+```
+
+### JSON Patch (RFC 6902)
+
+`JsonPatch` builds an ordered array of operations: `Add`, `Remove`, `Replace`, `Move`, `Copy`, and `Test`. Use `AddNull`, `ReplaceNull`, and `TestNull` to use JSON `null` as the value. Paths and `from` values are JSON Pointers (RFC 6901): the empty string addresses the whole document, and any other pointer must start with `/`. Invalid pointers throw `ArgumentException` when the operation is added.
+
+```csharp
+var patch = JsonPatch.Create()
+    .Test("/version", 7)
+    .Replace("/name", "Renamed")
+    .Add("/tags/-", "new")
+    .Remove("/obsolete")
+    .Move("/draft", "/published")
+    .Copy("/published", "/backup");
+
+var result = await restClient.PatchJsonAsync<Item, ApiProblem>(
+    "items/42",
+    patch,
+    cancellationToken,
+    "\"v7\"");
+```
+
+## Error handling: `RestClientException` and `RestResult<TValue, TError>`
+
+- **Default overloads** throw `RestClientException : HttpRequestException` on non-2xx responses. `RestClientException` carries:
+  - `StatusCode`
+  - `RequestUri` (sanitized: query string, fragment, and user info removed)
+  - `ResponseBodySnippet` (truncated to 500 characters and redacted via `IRedactor` when available)
+- **Typed error overloads** return `RestResult<TValue, TError>`:
+  - `2xx` -> `IsSuccess == true`, `Value` populated.
+  - Non-`2xx` with a JSON `Content-Type` (`application/json`, `text/json`, or `*+json` such as `application/problem+json`) that deserializes into `TError` -> `IsSuccess == false`, `StatusCode`, `Error` populated without throwing.
+  - Non-`2xx` with a non-JSON body (such as an HTML `502 Bad Gateway` from a reverse proxy) or invalid JSON -> throws `RestClientException` with the redacted snippet.
+
+```csharp
+var result = await restClient.PostAsync<OrderRequest, OrderResponse, ApiProblem>(
+    "orders",
+    order,
+    cancellationToken);
+
+if (!result.IsSuccess)
+{
+    logger.LogWarning("Order rejected ({Status}): {Code}", result.StatusCode, result.Error.Code);
+    return;
+}
+
+var created = result.Value;
+```
+
+## Declarative authentication (`Auth`)
+
+Configure `Auth` under the endpoint section. The auth `DelegatingHandler` reads `IOptionsMonitor<HttpClientEndpointOptions>` on every request, so secret rotation via configuration reload takes effect without restarting the process. Per-request headers set explicitly on `HttpRequestMessage` take precedence.
+
+```json
+{
+  "PartnerApi": {
+    "BaseAddress": "https://api.partner.example/v1/",
+    "Auth": {
+      "Scheme": "Bearer",
+      "Token": "set-via-env-or-secret-store",
+      "DefaultHeaders": {
+        "X-Tenant-Id": "acme"
+      }
+    }
+  }
+}
+```
+
+Supported `Auth:Scheme` values:
+
+| Scheme | Required properties | Outgoing header |
+| --- | --- | --- |
+| `None` (default) | — | None |
+| `Bearer` | `Token` | `Authorization: Bearer <Token>` |
+| `Basic` | `Username`, `Password` | `Authorization: Basic <base64(Username:Password)>` |
+| `ApiKey` | `HeaderName`, `ApiKey` | `<HeaderName>: <ApiKey>` |
+
+Secret fields (`Auth:Token`, `Auth:Password`, `Auth:ApiKey`, `Tls:ClientCertificatePassword`) match WorkerKit's secret key rules and are masked by `check-config` and redacted by `IRedactor`.
+
+## TLS, custom CA, pinning, and mTLS (`Tls`)
+
+Configure `Tls` under the same endpoint section:
+
+```json
+{
+  "PartnerApi": {
+    "BaseAddress": "https://edge.internal.example/",
+    "Tls": {
+      "CaCertificatePath": "/etc/workerkit/certs/corp-ca.pem",
+      "ClientCertificatePath": "/etc/workerkit/certs/client.pem",
+      "ClientCertificateKeyPath": "/etc/workerkit/certs/client.key",
+      "ClientCertificatePassword": "",
+      "PinnedServerThumbprints": [
+        "AA:BB:CC:..."
+      ],
+      "AllowUntrustedServerCertificate": false
+    }
+  }
+}
+```
+
+- **Custom CA (`CaCertificatePath`):** Validates the server chain against the PEM CA bundle using `X509ChainTrustMode.CustomRootTrust`. Hostname mismatches (`RemoteCertificateNameMismatch`) are still rejected unless `AllowUntrustedServerCertificate` is `true`.
+- **Mutual TLS (`ClientCertificatePath`):** Supports PEM certificates (combined or with `ClientCertificateKeyPath`, optionally encrypted with `ClientCertificatePassword`) and PKCS#12 (`.pfx`/`.p12`).
+- **SHA-256 pinning (`PinnedServerThumbprints`):** Case-insensitive 64-character hex SHA-256 thumbprints (colons, hyphens, and spaces ignored). Works standalone or combined with a custom CA.
+- **`AllowUntrustedServerCertificate`:** Defaults to `false`. When `true`, logs a warning and skips server trust validation (for local development or controlled appliances only).
+
+## Validation (`check-config`) and resilience
+
+`HttpClientEndpointOptionsValidator` runs both on startup and during `check-config`:
+
+- Verifies `BaseAddress` (required for `AddRestClient` and `AddResilientJsonClient`, optional for `AddStreamingClient`).
+- Verifies required `Auth` credential pairs for the selected scheme and rejects empty `DefaultHeaders` names.
+- Verifies that configured `CaCertificatePath` and `ClientCertificatePath` files exist and load cleanly (including private key presence for mTLS), and that every entry in `PinnedServerThumbprints` is a valid 64-character SHA-256 hex string.
+- Verifies `Resilience` bounds (`MaxRetryAttempts`, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings).
+
+## Samples
+
+- `samples/OpenMeteo`: typed AOT REST client (`OpenMeteoClient`) using `OpenMeteoJsonContext`, `AddRestClient`, and structured query parameters.
+- `samples/Outbound`: `TwilioSmsSender` using `AddRestClient`, `Auth` (`Basic`), and `WorkerRestClient.PostFormAsync`, with `Sms:Http` `Auth` and `Tls` configuration in `appsettings.json`.

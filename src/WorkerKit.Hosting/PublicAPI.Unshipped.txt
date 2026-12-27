@@ -665,3 +665,148 @@ static WorkerKit.Hosting.Cli.WorkerEarlyCommands.TryRunAsync(string![]! args, Wo
 WorkerKit.Hosting.IWorkerModule.Version.get -> string?
 WorkerKit.Hosting.IWorkerModule.CommandGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Hosting.IWorkerModule.HealthCheckPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.Http.IWorkerRestClientFactory
+WorkerKit.Hosting.Http.IWorkerRestClientFactory.CreateClient(string! name) -> WorkerKit.Hosting.Http.WorkerRestClient!
+WorkerKit.Hosting.Http.RestClientException
+WorkerKit.Hosting.Http.RestClientException.RequestUri.get -> System.Uri?
+WorkerKit.Hosting.Http.RestClientException.ResponseBodySnippet.get -> string?
+WorkerKit.Hosting.Http.RestClientException.RestClientException(string! message, System.Net.HttpStatusCode statusCode, System.Uri? requestUri = null, string? responseBodySnippet = null, System.Exception? innerException = null) -> void
+WorkerKit.Hosting.Http.RestResult<TValue, TError>
+WorkerKit.Hosting.Http.RestResult<TValue, TError>.Error.get -> TError?
+WorkerKit.Hosting.Http.RestResult<TValue, TError>.IsSuccess.get -> bool
+WorkerKit.Hosting.Http.RestResult<TValue, TError>.StatusCode.get -> System.Net.HttpStatusCode
+WorkerKit.Hosting.Http.RestResult<TValue, TError>.Value.get -> TValue?
+WorkerKit.Hosting.Http.RestUri
+WorkerKit.Hosting.Http.WorkerRestClient
+WorkerKit.Hosting.Http.WorkerRestClient.DeleteAsync(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse, TError>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse, TError>(string! path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse, TError>(string! path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse, TError>(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse>(string! path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse>(string! path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.GetAsync<TResponse>(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.HttpClient.get -> System.Net.Http.HttpClient!
+WorkerKit.Hosting.Http.WorkerRestClient.JsonContext.get -> System.Text.Json.Serialization.JsonSerializerContext?
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest, TResponse>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest, TResponse>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PostAsync<TRequest>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PostFormAsync(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! formFields, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PostFormAsync<TResponse, TError>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! formFields, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostFormAsync<TResponse, TError>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! formFields, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostFormAsync<TResponse>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! formFields, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PostFormAsync<TResponse>(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! formFields, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest, TResponse>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest, TResponse>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PutAsync<TRequest>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.SendAsync(System.Net.Http.HttpRequestMessage! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.SendAsync<TResponse, TError>(System.Net.Http.HttpRequestMessage! request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.SendAsync<TResponse, TError>(System.Net.Http.HttpRequestMessage! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.SendAsync<TResponse>(System.Net.Http.HttpRequestMessage! request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.SendAsync<TResponse>(System.Net.Http.HttpRequestMessage! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.WorkerRestClient(System.Net.Http.HttpClient! httpClient, System.Text.Json.Serialization.JsonSerializerContext? jsonContext = null, WorkerKit.Abstractions.Security.IRedactor? redactor = null, Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+static WorkerKit.Hosting.Http.HttpClientRegistration.AddRestClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+static WorkerKit.Hosting.Http.HttpClientRegistration.AddRestClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Microsoft.Extensions.Configuration.IConfiguration! section, System.Text.Json.Serialization.JsonSerializerContext? jsonContext) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+static WorkerKit.Hosting.Http.HttpClientRegistration.AddRestClient<TClient, TImplementation>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+static WorkerKit.Hosting.Http.HttpClientRegistration.AddRestClient<TClient, TImplementation>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! section, System.Text.Json.Serialization.JsonSerializerContext? jsonContext) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+static WorkerKit.Hosting.Http.RestResult<TValue, TError>.Failure(System.Net.HttpStatusCode statusCode, TError error) -> WorkerKit.Hosting.Http.RestResult<TValue, TError>!
+static WorkerKit.Hosting.Http.RestResult<TValue, TError>.Success(System.Net.HttpStatusCode statusCode, TValue value) -> WorkerKit.Hosting.Http.RestResult<TValue, TError>!
+static WorkerKit.Hosting.Http.RestUri.AppendQuery(string! path, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string?>>? queryParameters) -> string!
+WorkerKit.Hosting.Http.JsonMergePatch
+WorkerKit.Hosting.Http.JsonMergePatch.Clear(string! propertyName) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Count.get -> int
+WorkerKit.Hosting.Http.JsonMergePatch.IsEmpty.get -> bool
+WorkerKit.Hosting.Http.JsonMergePatch.JsonMergePatch() -> void
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, System.DateTimeOffset value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, System.Guid value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, WorkerKit.Hosting.Http.JsonMergePatch! value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, bool value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, decimal value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, double value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, int value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, long value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set(string! propertyName, string? value) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.Set<T>(string! propertyName, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> WorkerKit.Hosting.Http.JsonMergePatch!
+WorkerKit.Hosting.Http.JsonMergePatch.ToJsonString() -> string!
+WorkerKit.Hosting.Http.JsonMergePatch.ToUtf8Bytes() -> byte[]!
+WorkerKit.Hosting.Http.JsonPatch
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, System.DateTimeOffset value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, System.Guid value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, bool value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, decimal value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, double value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, int value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, long value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add(string! path, string? value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Add<T>(string! path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.AddNull(string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Copy(string! from, string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Count.get -> int
+WorkerKit.Hosting.Http.JsonPatch.IsEmpty.get -> bool
+WorkerKit.Hosting.Http.JsonPatch.JsonPatch() -> void
+WorkerKit.Hosting.Http.JsonPatch.Move(string! from, string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Remove(string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, System.DateTimeOffset value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, System.Guid value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, bool value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, decimal value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, double value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, int value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, long value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace(string! path, string? value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Replace<T>(string! path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.ReplaceNull(string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, System.DateTimeOffset value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, System.Guid value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, bool value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, decimal value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, double value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, int value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, long value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test(string! path, string? value) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.Test<T>(string! path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.TestNull(string! path) -> WorkerKit.Hosting.Http.JsonPatch!
+WorkerKit.Hosting.Http.JsonPatch.ToJsonString() -> string!
+WorkerKit.Hosting.Http.JsonPatch.ToUtf8Bytes() -> byte[]!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse, TError>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest, TResponse>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest>(string! path, TRequest body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TRequest>! requestTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchAsync<TRequest>(string! path, TRequest body, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchJsonAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonPatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TError>! errorTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse, TError>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Http.RestResult<TResponse, TError>!>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResponse>! responseTypeInfo, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResponse>!
+WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse>(string! path, WorkerKit.Hosting.Http.JsonMergePatch! patch, System.Threading.CancellationToken cancellationToken, string? ifMatch) -> System.Threading.Tasks.Task<TResponse>!
+static WorkerKit.Hosting.Http.JsonMergePatch.Create() -> WorkerKit.Hosting.Http.JsonMergePatch!
+static WorkerKit.Hosting.Http.JsonPatch.Create() -> WorkerKit.Hosting.Http.JsonPatch!
+static WorkerKit.Hosting.Http.JsonPatch.IsValidPointer(string? pointer) -> bool

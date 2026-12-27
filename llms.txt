@@ -24,6 +24,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [Aspire](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md): AppHost sample, OTLP environment variables, and ServiceDefaults coexistence
 - [Spectre.Console](https://github.com/pkolasin/WorkerKit/blob/main/doc/spectre.md): interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
 - [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md): web host wiring, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, late configuration sources, and ASP.NET Core telemetry
+- [HTTP & AOT REST](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md): AOT-compatible WorkerRestClient, JsonSerializerContext, query parameters, PostFormAsync, RestResult<T, TError>, Auth, TLS/mTLS, and check-config validation
 - [Contributing](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md): build and test command
 - [Security](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md): how to report a vulnerability
 
