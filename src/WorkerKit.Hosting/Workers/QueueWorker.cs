@@ -2,7 +2,9 @@ using System.Diagnostics;
 using WorkerKit.Hosting.Telemetry;
 
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Abstractions.Pipeline;
 using WorkerKit.Abstractions.Queues;
+using WorkerKit.Hosting.Pipeline;
 namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
@@ -44,6 +46,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     private readonly IWorkQueue<T> _queue;
     private readonly WorkerTelemetry? _telemetry;
     private TimeSpan? _idle;
+    private WorkerShutdownCoordinator? _shutdownCoordinator;
 
     /// <summary>Stores the queue and the named options monitor, then passes <paramref name="context"/> to <see cref="PeriodicWorker"/>.</summary>
     /// <param name="context">Scopes, heartbeat, observer, logger factory, telemetry, and clock.</param>
@@ -88,6 +91,32 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     /// <see cref="RunBatchAsync"/> and <see cref="PeriodicWorker.RunIterationAsync"/> ignore it.
     /// </remarks>
     protected override bool IsEnabled => Options.Get(WorkerName).Enabled;
+
+    /// <summary>Declares this queue worker's role in two-phase ordered pipeline shutdown. Default is <see cref="WorkerPipelinePhase.None"/>.</summary>
+    protected virtual WorkerPipelinePhase ShutdownPhase => WorkerPipelinePhase.None;
+
+    /// <inheritdoc />
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (ShutdownPhase != WorkerPipelinePhase.None)
+        {
+            using var scope = Context.Scopes.CreateScope();
+            _shutdownCoordinator = scope.ServiceProvider.GetService<WorkerShutdownCoordinator>();
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        if (ShutdownPhase == WorkerPipelinePhase.Output && _shutdownCoordinator is not null)
+        {
+            await _shutdownCoordinator.WaitForOutputsAllowedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await base.StopAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// When <see cref="IsEnabled"/> is false, logs that this queue worker is disabled and returns.

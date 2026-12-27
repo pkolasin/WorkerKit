@@ -147,6 +147,11 @@ public static class McpToolCatalog
                 continue;
             }
 
+            if (IsWorkerControlCommand(registration.Path) && !(options?.ExposeWorkerControlTools ?? false))
+            {
+                continue;
+            }
+
             var name = McpToolNames.FromPath(registration.Path);
             if (!names.TryAdd(name, registration.PathText))
             {
@@ -236,4 +241,7 @@ public static class McpToolCatalog
 
         return null;
     }
+
+    private static bool IsWorkerControlCommand(IReadOnlyList<string> path) =>
+        path.Count == 2 && string.Equals(path[0], "workers", StringComparison.Ordinal);
 }

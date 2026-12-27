@@ -975,3 +975,193 @@ WorkerKit.Hosting.IWorkerModule.WorkerTypes.get -> System.Collections.Generic.IR
 WorkerKit.Hosting.WorkerModuleDescriptor.WorkerTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Hosting.WorkerModuleDescriptor.WorkerTypes.init -> void
 WorkerKit.Hosting.WorkerModuleDescriptor.Deconstruct(out string! Name, out string? Description, out string? Version, out System.Collections.Generic.IReadOnlyList<string!>? CommandGroups, out System.Collections.Generic.IReadOnlyList<string!>? HealthCheckPrefixes, out System.Collections.Generic.IReadOnlyList<string!>? WorkerTypes) -> void
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.AcknowledgeAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.BoundedMemoryQueue(string! name, WorkerKit.Hosting.Pipeline.BoundedQueueOptions? options = null, WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>? deadLetterSink = null, System.TimeProvider? timeProvider = null) -> void
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.Capacity.get -> int
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.Complete() -> void
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.CompletedCount.get -> long
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.Count.get -> int
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.DeadLetterAsync(int count, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.DeadLetterSink.get -> WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>!
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.DeadLetteredCount.get -> long
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.DequeueAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.DroppedCount.get -> long
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.EnqueueAsync(T item, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Abstractions.Pipeline.MessageEnqueueResult>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.EnqueuedCount.get -> long
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.IsCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.Name.get -> string!
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.ReadAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.ReleaseBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.TryDequeue(out T item) -> bool
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.TryEnqueue(T item) -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.BoundedQueueOptions() -> void
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.Capacity.get -> int
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.Capacity.set -> void
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.DeadLetterCapacity.get -> int
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.DeadLetterCapacity.set -> void
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.EnqueueTimeout.get -> System.TimeSpan?
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.EnqueueTimeout.set -> void
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.FullMode.get -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Hosting.Pipeline.BoundedQueueOptions.FullMode.set -> void
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.AcknowledgeAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.DeadLetterAsync(int count, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.ReleaseBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.Capacity.get -> int
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.Complete() -> void
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.CompletedCount.get -> long
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.Count.get -> int
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.DeadLetteredCount.get -> long
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.DequeueAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.DroppedCount.get -> long
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.EnqueueAsync(T item, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Abstractions.Pipeline.MessageEnqueueResult>
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.EnqueuedCount.get -> long
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.IsCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.Name.get -> string!
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.ReadAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.TryDequeue(out T item) -> bool
+WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.TryEnqueue(T item) -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Hosting.Pipeline.IMessageRouter<T>
+WorkerKit.Hosting.Pipeline.IMessageRouter<T>.RouteAsync(T message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.Pipeline.MessageRouteResult!>!>
+WorkerKit.Hosting.Pipeline.IMessageRouter<T>.Routes.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.Pipeline.MessageRoute<T>!>!
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>.Capacity.get -> int
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>.Count.get -> int
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>.DeadLetterAsync(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>.InMemoryDeadLetterSink(int capacity = 100) -> void
+WorkerKit.Hosting.Pipeline.InMemoryDeadLetterSink<T>.Snapshot() -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>!>!
+WorkerKit.Hosting.Pipeline.MessageBatch<T>
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.<Clone>$() -> WorkerKit.Hosting.Pipeline.MessageBatch<T>!
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.BatchId.get -> long
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.BatchId.init -> void
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.Deconstruct(out System.Collections.Generic.IReadOnlyList<T>! Items, out long BatchId, out bool IsCompleted) -> void
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.Equals(WorkerKit.Hosting.Pipeline.MessageBatch<T>? other) -> bool
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.IsCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.IsCompleted.init -> void
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.Items.init -> void
+WorkerKit.Hosting.Pipeline.MessageBatch<T>.MessageBatch(System.Collections.Generic.IReadOnlyList<T>! Items, long BatchId, bool IsCompleted) -> void
+WorkerKit.Hosting.Pipeline.MessageRoute<T>
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.Clone.get -> System.Func<T, T>?
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.DeliveryMode.get -> WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.MessageRoute(string! name, WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>! target, System.Func<T, bool>? predicate = null, WorkerKit.Abstractions.Pipeline.MessageDeliveryMode deliveryMode = WorkerKit.Abstractions.Pipeline.MessageDeliveryMode.Required, System.Func<T, T>? clone = null) -> void
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.Name.get -> string!
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.Predicate.get -> System.Func<T, bool>?
+WorkerKit.Hosting.Pipeline.MessageRoute<T>.Target.get -> WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>!
+WorkerKit.Hosting.Pipeline.MessageRouteResult
+WorkerKit.Hosting.Pipeline.MessageRouteResult.<Clone>$() -> WorkerKit.Hosting.Pipeline.MessageRouteResult!
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Deconstruct(out string! Route, out WorkerKit.Abstractions.Pipeline.MessageEnqueueResult Result, out bool Delivered) -> void
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Delivered.get -> bool
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Delivered.init -> void
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Equals(WorkerKit.Hosting.Pipeline.MessageRouteResult? other) -> bool
+WorkerKit.Hosting.Pipeline.MessageRouteResult.MessageRouteResult(string! Route, WorkerKit.Abstractions.Pipeline.MessageEnqueueResult Result, bool Delivered) -> void
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Result.get -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Result.init -> void
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Route.get -> string!
+WorkerKit.Hosting.Pipeline.MessageRouteResult.Route.init -> void
+WorkerKit.Hosting.Pipeline.MessageRouter<T>
+WorkerKit.Hosting.Pipeline.MessageRouter<T>.MessageRouter(System.Collections.Generic.IEnumerable<WorkerKit.Hosting.Pipeline.MessageRoute<T>!>! routes) -> void
+WorkerKit.Hosting.Pipeline.MessageRouter<T>.RouteAsync(T message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.Pipeline.MessageRouteResult!>!>
+WorkerKit.Hosting.Pipeline.MessageRouter<T>.Routes.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Hosting.Pipeline.MessageRoute<T>!>!
+WorkerKit.Hosting.Pipeline.WorkQueueBatch
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.AcknowledgeAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.FailItemAsync(int index, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.Items.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>!
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.ReleaseRemainingAsync(System.TimeSpan? delay = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.RemainingCount.get -> int
+WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>.WorkQueueBatch(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items) -> void
+override WorkerKit.Hosting.Pipeline.MessageBatch<T>.Equals(object? obj) -> bool
+override WorkerKit.Hosting.Pipeline.MessageBatch<T>.GetHashCode() -> int
+override WorkerKit.Hosting.Pipeline.MessageBatch<T>.ToString() -> string!
+override WorkerKit.Hosting.Pipeline.MessageRouteResult.Equals(object? obj) -> bool
+override WorkerKit.Hosting.Pipeline.MessageRouteResult.GetHashCode() -> int
+override WorkerKit.Hosting.Pipeline.MessageRouteResult.ToString() -> string!
+static WorkerKit.Hosting.Pipeline.MessageBatch<T>.operator !=(WorkerKit.Hosting.Pipeline.MessageBatch<T>? left, WorkerKit.Hosting.Pipeline.MessageBatch<T>? right) -> bool
+static WorkerKit.Hosting.Pipeline.MessageBatch<T>.operator ==(WorkerKit.Hosting.Pipeline.MessageBatch<T>? left, WorkerKit.Hosting.Pipeline.MessageBatch<T>? right) -> bool
+static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator !=(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
+static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator ==(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
+static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.DrainCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.InputsStopped.get -> bool
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.Stage.get -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.Dispose() -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.DrainCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.InputsStopped.get -> bool
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.Stage.get -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.WorkerShutdownCoordinator(Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>! options, Microsoft.Extensions.Hosting.IHostApplicationLifetime! lifetime, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator!>! logger) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.InputStopTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.InputStopTimeout.set -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.ShutdownDrainTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.ShutdownDrainTimeout.set -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.WorkerShutdownOptions() -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Draining = 2 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Running = 0 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Stopped = 4 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingInputs = 1 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingOutputs = 3 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+const WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.SectionName = "Workers:Shutdown" -> string!
+override WorkerKit.Hosting.Workers.ContinuousWorker.Dispose() -> void
+override WorkerKit.Hosting.Workers.ContinuousWorker.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.ContinuousWorker.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.QueueWorker<T>.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.QueueWorker<T>.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions.AddWorkerPipelineShutdown(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+virtual WorkerKit.Hosting.Workers.QueueWorker<T>.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+WorkerKit.Hosting.Workers.ContinuousWorker.WaitIfPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Workers.WorkerController
+WorkerKit.Hosting.Workers.WorkerController.ControllableWorkers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+WorkerKit.Hosting.Workers.WorkerController.PauseAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.RestartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.ResumeAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.StartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.StopAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Workers.WorkerController.WorkerController(WorkerKit.Abstractions.Workers.IWorkerStatusRegistry! statusRegistry) -> void
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.PauseTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Cli.Handlers.WorkersHandler.ExecuteControlAsync(string! workerName, WorkerKit.Abstractions.Workers.WorkerControlAction action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.Cli.Handlers.WorkersHandler.WorkersHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Workers.IWorkerStatusReader! reader, WorkerKit.Hosting.Ipc.IpcClient? ipcClient) -> void
+WorkerKit.Hosting.Ipc.IpcClient
+WorkerKit.Hosting.Ipc.IpcClient.ControlAsync(string! workerName, WorkerKit.Abstractions.Workers.WorkerControlAction action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Ipc.IpcClient.IpcClient(WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Ipc.IpcOptions!>! options) -> void
+WorkerKit.Hosting.Ipc.IpcClient.TryGetStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusDocument?>!
+WorkerKit.Hosting.Ipc.IpcEndpoint
+WorkerKit.Hosting.Ipc.IpcOptions
+WorkerKit.Hosting.Ipc.IpcOptions.ConnectTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Ipc.IpcOptions.ConnectTimeout.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.Enabled.get -> bool
+WorkerKit.Hosting.Ipc.IpcOptions.Enabled.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.ExposeControlToAgents.get -> bool
+WorkerKit.Hosting.Ipc.IpcOptions.ExposeControlToAgents.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.IpcOptions() -> void
+WorkerKit.Hosting.Ipc.IpcOptions.RequestTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Ipc.IpcOptions.RequestTimeout.set -> void
+WorkerKit.Hosting.Ipc.IpcServer
+WorkerKit.Hosting.Ipc.IpcServer.IpcServer(WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Ipc.IpcOptions!>! options, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.HealthOptions!>! healthOptions, WorkerKit.Abstractions.Workers.IWorkerStatusRegistry! statusRegistry, WorkerKit.Abstractions.Workers.IWorkerController! controller, WorkerKit.Abstractions.Security.IRedactor! redactor, System.TimeProvider! time, WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Ipc.IpcServer!>! logger) -> void
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader.IpcWorkerStatusReader(WorkerKit.Hosting.Ipc.IpcClient! ipcClient, WorkerKit.Hosting.Health.FileWorkerStatusReader! fileFallback) -> void
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusReadResult!>!
+const WorkerKit.Hosting.Ipc.IpcEndpoint.MaxUnixSocketPathBytes = 104 -> int
+const WorkerKit.Hosting.Ipc.IpcEndpoint.UnixSocketFileName = "control.sock" -> string!
+const WorkerKit.Hosting.Ipc.IpcOptions.SectionName = "Ipc" -> string!
+override WorkerKit.Hosting.Ipc.IpcServer.Dispose() -> void
+static WorkerKit.Hosting.Ipc.IpcEndpoint.GetUnixSocketPath(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
+static WorkerKit.Hosting.Ipc.IpcEndpoint.GetWindowsPipeName(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!

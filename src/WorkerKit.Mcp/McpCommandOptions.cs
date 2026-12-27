@@ -28,6 +28,13 @@ public sealed class McpCommandOptions
     public McpResourceList Resources { get; } = new();
 
     /// <summary>
+    /// When <see langword="true"/> (and <see cref="AllowedRisk"/> is <see cref="CommandRisk.Destructive"/>),
+    /// exposes destructive worker control tools (<c>workers_restart</c>, <c>workers_pause</c>, <c>workers_resume</c>,
+    /// <c>workers_stop</c>, <c>workers_start</c>). Bound from <c>Ipc:ExposeControlToAgents</c>. Default is <see langword="false"/>.
+    /// </summary>
+    public bool ExposeWorkerControlTools { get; set; }
+
+    /// <summary>
     /// Number of log lines <see cref="McpResourceList.LogTailUri"/> returns.
     /// Values below 1 are read as 1. Values above <see cref="MaxLogTailLines"/> are read as that cap.
     /// <c>Mcp:LogTailLines</c> replaces the callback value when that key is present.

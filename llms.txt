@@ -26,6 +26,7 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md): web host wiring, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, late configuration sources, and ASP.NET Core telemetry
 - [HTTP & AOT REST](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md): AOT-compatible WorkerRestClient, JsonSerializerContext, query parameters, PostFormAsync, RestResult<T, TError>, Auth, TLS/mTLS, and check-config validation
 - [Continuous workers](https://github.com/pkolasin/WorkerKit/blob/main/doc/continuous-workers.md): `ContinuousWorker`, `WorkerRestartPolicy`, `ActivityWatchdogOptions`, `IWorkerStatusRegistry`, `IWorkerStateObserver`, AOT-safe `AddConfiguredWorkers`, `workers.json`, `/status`, CLI `workers`, and MCP `workerkit://workers`
+- [Pipeline & IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, `SqlQueueOptions.MaxPendingItems`, `IWorkerShutdownCoordinator`, `IWorkerController`, local IPC (Named Pipe / Unix socket), CLI `workers restart|pause|resume|stop|start`, and opt-in MCP control tools
 - [Contributing](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md): build and test command
 - [Security](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md): how to report a vulnerability
 
@@ -60,4 +61,5 @@ XML documentation for the library assemblies ships in each nupkg. The compiler X
 - [ModularHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/ModularHost): modular host using `WorkerAppBuilder.UseHostBuilder`, two `IWorkerModule` modules listed by `modules`, and an end-to-end MCP server
 - [AspNetCoreHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspNetCoreHost): ASP.NET Core host using `WorkerKit.Hosting.AspNetCore`, extension-method and `IWebWorkerModule` modules, `catalog routes` over `EndpointDataSource`, and Kestrel `/health`, `/health/live`, and `/health/ready`
 - [SpectreDashboard](https://github.com/pkolasin/WorkerKit/tree/main/samples/SpectreDashboard): `Spectre.Console` live CLI dashboard (`demo` and `inspect` modes) using `IConsoleLogControl.Suppress()`
+- [IngestGateway](https://github.com/pkolasin/WorkerKit/tree/main/samples/IngestGateway): end-to-end configured TCP listeners, bounded fan-out pipeline with batch partial ack and dead-lettering, two-phase shutdown drain, and local IPC control
 - [Aspire AppHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspireAppHost): orchestrates ExampleHost and the outbound host. No Aspire dependency in the published packages.

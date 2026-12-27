@@ -84,4 +84,10 @@ public sealed class SqlQueueOptions
 
     /// <summary>Optional dead-letter threshold that marks <see cref="SqlQueueHealthCheck{T}"/> Degraded.</summary>
     public long? DegradedDeadLetterCount { get; set; }
+
+    /// <summary>
+    /// Optional maximum number of active (pending, delayed, and processing) items allowed in this queue.
+    /// Null means unlimited with zero additional query overhead. When exceeded, enqueue throws <see cref="WorkerKit.Abstractions.Queues.WorkQueueFullException"/>.
+    /// </summary>
+    public long? MaxPendingItems { get; set; }
 }

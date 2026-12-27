@@ -145,6 +145,28 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
             .ConfigureAwait(false);
         try
         {
+            if (_options.MaxPendingItems is { } maxPending)
+            {
+                var activeSql = $"""
+                    SELECT COUNT(*)
+                    FROM {_table}
+                    WHERE {Col("queue_name")} = @QueueName
+                      AND {Col("status")} IN ('pending', 'processing');
+                    """;
+                var activeObj = await SqlCommands.ExecuteScalarAsync(
+                        connection,
+                        _dialect.BindTransaction(transaction),
+                        activeSql,
+                        [new KeyValuePair<string, object?>("QueueName", _options.QueueName)],
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                var active = activeObj is null or DBNull ? 0L : Convert.ToInt64(activeObj, CultureInfo.InvariantCulture);
+                if (active + items.Count > maxPending)
+                {
+                    throw new WorkQueueFullException(_options.QueueName, maxPending);
+                }
+            }
+
             for (var index = 0; index < items.Count; index++)
             {
                 ids[index] = await InsertOneAsync(connection, transaction, items[index].Payload, items[index].Options, cancellationToken)
@@ -289,6 +311,159 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         if (changed == 0)
         {
             throw Stale(item.Id);
+        }
+
+        InvalidatePending();
+    }
+
+    /// <inheritdoc />
+    public async Task CompleteBatchAsync(IReadOnlyList<WorkItem<T>> items, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        var now = SqlQueueTime.Bind(_dialect, _time.GetUtcNow());
+        var sql = _options.DeleteOnComplete
+            ? $"""
+                DELETE FROM {_table}
+                WHERE {Col("id")} = @Id
+                  AND {Col("queue_name")} = @QueueName
+                  AND {Col("leased_by")} = @Worker
+                  AND {Col("attempt")} = @Attempt;
+                """
+            : $"""
+                UPDATE {_table}
+                SET {Col("status")} = 'completed',
+                    {Col("completed_at")} = @Now,
+                    {Col("lease_until")} = NULL,
+                    {Col("leased_by")} = NULL
+                WHERE {Col("id")} = @Id
+                  AND {Col("queue_name")} = @QueueName
+                  AND {Col("leased_by")} = @Worker
+                  AND {Col("attempt")} = @Attempt;
+                """;
+        var existsSql = $"""
+            SELECT 1
+            FROM {_table}
+            WHERE {Col("id")} = @Id
+              AND {Col("queue_name")} = @QueueName;
+            """;
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            var tx = _dialect.BindTransaction(transaction);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
+                var changed = await SqlCommands.ExecuteAsync(
+                        connection,
+                        tx,
+                        sql,
+                        [
+                            new KeyValuePair<string, object?>("Id", item.Id),
+                            new KeyValuePair<string, object?>("QueueName", _options.QueueName),
+                            new KeyValuePair<string, object?>("Worker", _workerId),
+                            new KeyValuePair<string, object?>("Attempt", item.Attempt),
+                            new KeyValuePair<string, object?>("Now", now),
+                        ],
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (changed == 0)
+                {
+                    var exists = await SqlCommands.ExecuteScalarAsync(
+                            connection,
+                            tx,
+                            existsSql,
+                            [
+                                new KeyValuePair<string, object?>("Id", item.Id),
+                                new KeyValuePair<string, object?>("QueueName", _options.QueueName),
+                            ],
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    if (exists is not null)
+                    {
+                        throw Stale(item.Id);
+                    }
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+
+        InvalidatePending();
+    }
+
+    /// <inheritdoc />
+    public async Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        var wait = delay is { } value && value > TimeSpan.Zero ? value : TimeSpan.Zero;
+        var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
+        var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
+        var sql = $"""
+            UPDATE {_table}
+            SET {Col("status")} = 'pending',
+                {Col("available_at")} = {availableAt},
+                {Col("lease_until")} = NULL,
+                {Col("leased_by")} = NULL
+            WHERE {Col("id")} = @Id
+              AND {Col("queue_name")} = @QueueName
+              AND {Col("leased_by")} = @Worker
+              AND {Col("attempt")} = @Attempt;
+            """;
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            var tx = _dialect.BindTransaction(transaction);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
+                var changed = await SqlCommands.ExecuteAsync(
+                        connection,
+                        tx,
+                        sql,
+                        [
+                            new KeyValuePair<string, object?>("Id", item.Id),
+                            new KeyValuePair<string, object?>("QueueName", _options.QueueName),
+                            new KeyValuePair<string, object?>("Worker", _workerId),
+                            new KeyValuePair<string, object?>("Attempt", item.Attempt),
+                            new KeyValuePair<string, object?>("AvailableAt", available),
+                        ],
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (changed == 0)
+                {
+                    throw Stale(item.Id);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            throw;
         }
 
         InvalidatePending();
@@ -895,6 +1070,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         {
             throw new ArgumentException("PendingCountCacheDuration must not be negative.", nameof(options));
         }
+
+        if (options.MaxPendingItems is { } maxPending && maxPending <= 0)
+        {
+            throw new ArgumentException("MaxPendingItems must be greater than zero.", nameof(options));
+        }
     }
 
     private static SqlQueueOptions Clone(SqlQueueOptions options) => new()
@@ -915,6 +1095,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         SqliteDatabasePath = options.SqliteDatabasePath,
         DegradedPendingCount = options.DegradedPendingCount,
         DegradedDeadLetterCount = options.DegradedDeadLetterCount,
+        MaxPendingItems = options.MaxPendingItems,
     };
 
     private static string ResolveConnectionString(

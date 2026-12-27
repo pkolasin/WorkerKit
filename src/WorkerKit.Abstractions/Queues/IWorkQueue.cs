@@ -54,6 +54,35 @@ public interface IWorkQueue<T>
     /// <remarks>The in-memory queue keeps quarantined items in a dead-letter list.</remarks>
     Task FailAsync(WorkItem<T> item, string reason, CancellationToken cancellationToken);
 
+    /// <summary>Finishes every item in <paramref name="items"/>.</summary>
+    /// <param name="items">Items to complete.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel completion.</param>
+    /// <returns>A task that completes when all items have been finished.</returns>
+    /// <remarks>The default implementation calls <see cref="CompleteAsync"/> for each item in order.</remarks>
+    async Task CompleteBatchAsync(IReadOnlyList<WorkItem<T>> items, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        for (var i = 0; i < items.Count; i++)
+        {
+            await CompleteAsync(items[i], cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Returns every item in <paramref name="items"/> to the queue, optionally delaying the next claim.</summary>
+    /// <param name="items">Items to release.</param>
+    /// <param name="delay">Optional delay before the items can be claimed again.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the release.</param>
+    /// <returns>A task that completes when all items have been returned to the queue.</returns>
+    /// <remarks>The default implementation calls <see cref="ReleaseAsync"/> for each item in order.</remarks>
+    async Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        for (var i = 0; i < items.Count; i++)
+        {
+            await ReleaseAsync(items[i], delay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Items that are not completed and not quarantined, including leased and delayed ones when the implementation counts them as waiting.
     /// Null means this queue does not report a depth. The default is null.

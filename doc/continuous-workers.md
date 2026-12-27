@@ -103,3 +103,7 @@ Observers receive `WorkerStateChangedEvent` (`StateChanged`, `RestartScheduled`,
 - **ASP.NET Core**: call `app.MapWorkerKitStatus()` (or set `options.MapStatus = true` in `MapWorkerKitHealth`). Defaults to `HealthDetailMode.SummaryOnly`.
 - **CLI**: run `workers` or `workers --json` (exit codes: 0 Healthy/Degraded, 1 Unhealthy, 2 missing, 3 stale, 4 unreadable).
 - **MCP**: opt in with `mcp.Resources.AddWorkers()` to expose `workerkit://workers`.
+
+## Related
+
+- [Unified Pipeline, Ordered Shutdown, and Local IPC Control](pipeline-and-control.md)

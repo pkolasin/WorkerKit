@@ -58,7 +58,72 @@ Read health.json from the instance directory and print the status. Exit 0 when H
 
 ## `ExampleHost workers`
 
-Read workers.json from the instance directory and print worker status. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when the file is missing, 3 when it is stale, and 4 when it cannot be read.
+Read live worker status over IPC (falling back to workers.json) or control a running worker. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when missing/unreachable, 3 when stale, and 4 when unreadable.
+
+## `ExampleHost workers restart`
+
+Restart a running, paused, or faulted worker over local IPC.
+
+### Arguments
+
+#### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+## `ExampleHost workers pause`
+
+Request a cooperative pause for a running worker over local IPC.
+
+### Arguments
+
+#### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+## `ExampleHost workers resume`
+
+Resume a paused worker over local IPC.
+
+### Arguments
+
+#### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+## `ExampleHost workers stop`
+
+Stop a worker while keeping it registered so it can be started again.
+
+### Arguments
+
+#### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+## `ExampleHost workers start`
+
+Start a stopped or faulted worker over local IPC.
+
+### Arguments
+
+#### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
 
 ## `ExampleHost modules`
 
