@@ -338,3 +338,42 @@ WorkerKit.Abstractions.Security.SecretKeyRules
 static WorkerKit.Abstractions.Security.SecretKeyRules.IsSecret(string! key) -> bool
 WorkerKit.Abstractions.Security.SecretMask
 static WorkerKit.Abstractions.Security.SecretMask.Mask(string? value) -> string!
+WorkerKit.Abstractions.Options.HttpClientAuthOptions
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.get -> System.Collections.Generic.Dictionary<string!, string!>!
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HttpClientAuthOptions() -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.get -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.ApiKey = 3 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.Basic = 2 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.Bearer = 1 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.None = 0 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.get -> WorkerKit.Abstractions.Options.HttpClientAuthOptions!
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.set -> void
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.get -> WorkerKit.Abstractions.Options.HttpClientTlsOptions!
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.get -> bool
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.HttpClientTlsOptions() -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.get -> System.Collections.Generic.List<string!>!
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.set -> void
