@@ -143,6 +143,8 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
             var items = await RunOnceAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
             _observer.IterationSucceeded(WorkerName, Stopwatch.GetElapsedTime(started), items);
             _heartbeat.Success(WorkerName);
+            Context.Status.ReportSuccess(WorkerName);
+            Context.Status.SetState(WorkerName, WorkerState.Running);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Succeeded, items, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -154,6 +156,8 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
         {
             _observer.IterationFailed(WorkerName, Stopwatch.GetElapsedTime(started), exception);
             _heartbeat.Failure(WorkerName, exception);
+            Context.Status.ReportFailure(WorkerName, exception);
+            Context.Status.SetState(WorkerName, WorkerState.Degraded, exception.Message);
             Logger.LogError(exception, "Worker {Worker} iteration failed and will be retried", WorkerName);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Failed, 0, exception);
         }

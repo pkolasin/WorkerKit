@@ -336,7 +336,7 @@ WorkerKit.Hosting.Workers.WorkerContext.Observer.get -> WorkerKit.Abstractions.W
 WorkerKit.Hosting.Workers.WorkerContext.Scopes.get -> Microsoft.Extensions.DependencyInjection.IServiceScopeFactory!
 WorkerKit.Hosting.Workers.WorkerContext.Telemetry.get -> WorkerKit.Hosting.Telemetry.WorkerTelemetry?
 WorkerKit.Hosting.Workers.WorkerContext.Time.get -> System.TimeProvider!
-WorkerKit.Hosting.Workers.WorkerContext.WorkerContext(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, WorkerKit.Abstractions.Workers.IWorkerHeartbeat! heartbeat, WorkerKit.Abstractions.Workers.IWorkerIterationObserver! observer, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory, WorkerKit.Hosting.Telemetry.WorkerTelemetry? telemetry = null, System.TimeProvider? time = null) -> void
+WorkerKit.Hosting.Workers.WorkerContext.WorkerContext(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, WorkerKit.Abstractions.Workers.IWorkerHeartbeat! heartbeat, WorkerKit.Abstractions.Workers.IWorkerIterationObserver! observer, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory, WorkerKit.Hosting.Telemetry.WorkerTelemetry? telemetry, System.TimeProvider? time) -> void
 WorkerKit.Hosting.Workers.WorkerIterationResult
 WorkerKit.Hosting.Workers.WorkerIterationResult.Error.get -> System.Exception?
 WorkerKit.Hosting.Workers.WorkerIterationResult.ItemCount.get -> int
@@ -810,3 +810,22 @@ WorkerKit.Hosting.Http.WorkerRestClient.PatchMergeAsync<TResponse>(string! path,
 static WorkerKit.Hosting.Http.JsonMergePatch.Create() -> WorkerKit.Hosting.Http.JsonMergePatch!
 static WorkerKit.Hosting.Http.JsonPatch.Create() -> WorkerKit.Hosting.Http.JsonPatch!
 static WorkerKit.Hosting.Http.JsonPatch.IsValidPointer(string? pointer) -> bool
+WorkerKit.Hosting.DependencyInjection.WorkerStateObserverServiceCollectionExtensions
+WorkerKit.Hosting.Health.WorkerStatusRegistry
+WorkerKit.Hosting.Health.WorkerStatusRegistry.Dispose() -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.DisposeAsync() -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Health.WorkerStatusRegistry.IncrementRestart(string! workerName) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.Register(string! workerName, WorkerKit.Abstractions.Workers.WorkerKind kind, string? type = null) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.ReportActivity(string! workerName) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.ReportFailure(string! workerName, System.Exception! exception) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.ReportSuccess(string! workerName) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.SetDetail(string! workerName, string! key, string? value) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.SetState(string! workerName, WorkerKit.Abstractions.Workers.WorkerState state, string? reason = null) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.Snapshot() -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!>!
+WorkerKit.Hosting.Health.WorkerStatusRegistry.TryGet(string! workerName, out WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? snapshot) -> bool
+WorkerKit.Hosting.Health.WorkerStatusRegistry.Unregister(string! workerName) -> void
+WorkerKit.Hosting.Health.WorkerStatusRegistry.WorkerStatusRegistry(System.TimeProvider! time, WorkerKit.Abstractions.Security.IRedactor? redactor = null, System.Collections.Generic.IEnumerable<WorkerKit.Abstractions.Workers.IWorkerStateObserver!>? observers = null, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Health.WorkerStatusRegistry!>? logger = null) -> void
+WorkerKit.Hosting.Workers.WorkerContext.Status.get -> WorkerKit.Abstractions.Workers.IWorkerStatusReporter!
+WorkerKit.Hosting.Workers.WorkerContext.WorkerContext(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, WorkerKit.Abstractions.Workers.IWorkerHeartbeat! heartbeat, WorkerKit.Abstractions.Workers.IWorkerIterationObserver! observer, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory, WorkerKit.Hosting.Telemetry.WorkerTelemetry? telemetry = null, System.TimeProvider? time = null, WorkerKit.Abstractions.Workers.IWorkerStatusReporter? status = null) -> void
+static WorkerKit.Hosting.DependencyInjection.WorkerStateObserverServiceCollectionExtensions.AddWorkerStateObserver<TObserver>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.WorkerStateObserverServiceCollectionExtensions.AddWorkerStateObserver<TObserver>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!

@@ -63,6 +63,9 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWorkerHeartbeat, WorkerHeartbeatRegistry>();
+        services.AddSingleton<WorkerStatusRegistry>();
+        services.AddSingleton<IWorkerStatusRegistry>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
+        services.AddSingleton<IWorkerStatusReporter>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
         // run and a connector command that enables telemetry replace this with the OpenTelemetry observer.
         services.AddSingleton<IWorkerIterationObserver, NoOpWorkerIterationObserver>();
         services.AddSingleton<WorkerContext>(static serviceProvider => new WorkerContext(
@@ -71,7 +74,8 @@ public static class InfrastructureServiceCollectionExtensions
             serviceProvider.GetRequiredService<IWorkerIterationObserver>(),
             serviceProvider.GetRequiredService<ILoggerFactory>(),
             serviceProvider.GetService<WorkerTelemetry>(),
-            serviceProvider.GetRequiredService<TimeProvider>()));
+            serviceProvider.GetRequiredService<TimeProvider>(),
+            serviceProvider.GetRequiredService<IWorkerStatusReporter>()));
         if (httpHealthListener)
         {
             services.AddHostedService<HealthEndpointWorker>();

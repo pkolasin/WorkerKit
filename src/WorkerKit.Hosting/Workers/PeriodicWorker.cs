@@ -63,6 +63,8 @@ public abstract class PeriodicWorker : BackgroundService, IWorkerIterations
     /// <summary>Stable name used in health output, for example <c>open-meteo</c>.</summary>
     protected abstract string WorkerName { get; }
 
+    internal virtual WorkerKind StatusKind => WorkerKind.Periodic;
+
     /// <summary>Delay after each iteration when <see cref="Window"/> is null. Must be positive. Read on every iteration.</summary>
     protected abstract TimeSpan Interval { get; }
 
@@ -141,6 +143,8 @@ public abstract class PeriodicWorker : BackgroundService, IWorkerIterations
             var items = await RunOnceAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
             _observer.IterationSucceeded(WorkerName, Stopwatch.GetElapsedTime(started), items);
             _heartbeat.Success(WorkerName);
+            Context.Status.ReportSuccess(WorkerName);
+            Context.Status.SetState(WorkerName, WorkerState.Running);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Succeeded, items, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -152,6 +156,8 @@ public abstract class PeriodicWorker : BackgroundService, IWorkerIterations
         {
             _observer.IterationFailed(WorkerName, Stopwatch.GetElapsedTime(started), exception);
             _heartbeat.Failure(WorkerName, exception);
+            Context.Status.ReportFailure(WorkerName, exception);
+            Context.Status.SetState(WorkerName, WorkerState.Degraded, exception.Message);
             Logger.LogError(exception, "Worker {Worker} iteration failed and will be retried", WorkerName);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Failed, 0, exception);
         }
@@ -172,13 +178,25 @@ public abstract class PeriodicWorker : BackgroundService, IWorkerIterations
     /// </remarks>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        Context.Status.Register(WorkerName, StatusKind);
         if (!IsEnabled)
         {
+            Context.Status.SetState(WorkerName, WorkerState.Disabled);
             LogDisabled();
             return;
         }
 
-        await RunLoopAsync(stoppingToken).ConfigureAwait(false);
+        Context.Status.SetState(WorkerName, WorkerState.Starting);
+        try
+        {
+            Context.Status.SetState(WorkerName, WorkerState.Running);
+            await RunLoopAsync(stoppingToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Context.Status.SetState(WorkerName, WorkerState.Stopping);
+            Context.Status.SetState(WorkerName, WorkerState.Stopped);
+        }
     }
 
     private async Task RunLoopAsync(CancellationToken stoppingToken)
@@ -275,6 +293,7 @@ public abstract class PeriodicWorker : BackgroundService, IWorkerIterations
         }
 
         _heartbeat.Register(WorkerName, interval);
+        Context.Status.Register(WorkerName, StatusKind);
     }
 
     private TimeSpan RegistrationInterval()
