@@ -897,3 +897,53 @@ virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStoppingAsync(System.Thread
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.RestartPolicy.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.WatchdogOptions.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions?
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.WorkerName.get -> string!
+WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions
+WorkerKit.Hosting.Validation.ConfiguredWorkersValidator
+WorkerKit.Hosting.Validation.ConfiguredWorkersValidator.ConfiguredWorkersValidator(Microsoft.Extensions.Configuration.IConfiguration! configuration, WorkerKit.Hosting.Workers.WorkerTypeRegistry! registry) -> void
+WorkerKit.Hosting.Validation.ConfiguredWorkersValidator.Validate(string? name, WorkerKit.Hosting.Workers.ConfiguredWorkersOptions! options) -> Microsoft.Extensions.Options.ValidateOptionsResult!
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.Configuration.get -> Microsoft.Extensions.Configuration.IConfigurationSection!
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.ConfiguredWorkerContext(string! name, string! type, Microsoft.Extensions.Configuration.IConfigurationSection! configuration, System.IServiceProvider! services, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory) -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.LoggerFactory.get -> Microsoft.Extensions.Logging.ILoggerFactory!
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.Name.get -> string!
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.Services.get -> System.IServiceProvider!
+WorkerKit.Hosting.Workers.ConfiguredWorkerContext.Type.get -> string!
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost.ConfiguredWorkerHost(Microsoft.Extensions.Options.IOptions<WorkerKit.Hosting.Workers.ConfiguredWorkersOptions!>! options, WorkerKit.Hosting.Workers.WorkerTypeRegistry! registry, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.IServiceProvider! services, WorkerKit.Abstractions.Workers.IWorkerStatusReporter! status, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory) -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost.Dispose() -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost.DisposeAsync() -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Workers.ConfiguredWorkerHost.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.ConfiguredWorkerInstanceOptions() -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Enabled.get -> bool
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Enabled.set -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Name.get -> string!
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Name.set -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Restart.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Restart.set -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Type.get -> string!
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Type.set -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Watchdog.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions!
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.Watchdog.set -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkersOptions
+WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.ConfiguredWorkersOptions() -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.Instances.get -> System.Collections.Generic.Dictionary<string!, WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions!>!
+WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.RejectUnknownKeys.get -> bool
+WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.RejectUnknownKeys.set -> void
+WorkerKit.Hosting.Workers.IWorkerInstanceFactory
+WorkerKit.Hosting.Workers.IWorkerInstanceFactory.Create(WorkerKit.Hosting.Workers.ConfiguredWorkerContext! context) -> WorkerKit.Hosting.Workers.ContinuousWorker!
+WorkerKit.Hosting.Workers.IWorkerInstanceFactory.TypeName.get -> string!
+WorkerKit.Hosting.Workers.IWorkerInstanceFactory.Validate(Microsoft.Extensions.Configuration.IConfigurationSection! configuration) -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Hosting.Workers.WorkerTypeRegistry
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.Add(WorkerKit.Hosting.Workers.IWorkerInstanceFactory! factory) -> WorkerKit.Hosting.Workers.WorkerTypeRegistry!
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.Add<TWorker>(string! typeName, System.Func<WorkerKit.Hosting.Workers.ConfiguredWorkerContext!, TWorker!>! factory, System.Func<Microsoft.Extensions.Configuration.IConfigurationSection!, System.Collections.Generic.IReadOnlyList<string!>!>? validate = null) -> WorkerKit.Hosting.Workers.WorkerTypeRegistry!
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.Contains(string! typeName) -> bool
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.TryGet(string! typeName, out WorkerKit.Hosting.Workers.IWorkerInstanceFactory? factory) -> bool
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.TypeNames.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+WorkerKit.Hosting.Workers.WorkerTypeRegistry.WorkerTypeRegistry() -> void
+const WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.SectionName = "Workers:Instances" -> string!
+static WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions.AddConfiguredWorkers(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Workers.WorkerTypeRegistry!>! configureTypes) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions.AddConfiguredWorkers(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Workers.WorkerTypeRegistry!>! configureTypes, string! sectionName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions.AddConfiguredWorkers(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<WorkerKit.Hosting.Workers.WorkerTypeRegistry!>! configureTypes) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions.AddConfiguredWorkers(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, System.Action<WorkerKit.Hosting.Workers.WorkerTypeRegistry!>! configureTypes, string! sectionName) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
