@@ -1,3 +1,5 @@
+using WorkerKit.Abstractions.Pipeline;
+
 namespace WorkerKit.Hosting.Workers;
 
 internal static class ConfiguredWorkersOptionsBinding
@@ -36,6 +38,15 @@ internal static class ConfiguredWorkersOptionsBinding
             if (ContinuousWorkerOptionsBinding.TryGetBool(child, "Enabled", out var enabled))
             {
                 instance.Enabled = enabled;
+            }
+
+            var rawShutdownPhase = child["ShutdownPhase"]?.Trim();
+            if (!string.IsNullOrWhiteSpace(rawShutdownPhase)
+                && !int.TryParse(rawShutdownPhase, out _)
+                && Enum.TryParse<WorkerPipelinePhase>(rawShutdownPhase, ignoreCase: true, out var phase)
+                && Enum.IsDefined(phase))
+            {
+                instance.ShutdownPhase = phase;
             }
 
             var restartSection = child.GetSection("Restart");

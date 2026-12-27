@@ -11,7 +11,7 @@ internal interface IControllableWorker
 }
 
 /// <summary>
-/// Default runtime controller for supervised <see cref="ContinuousWorker"/> instances (static and configured).
+/// Default runtime controller for <see cref="WorkerBase"/> instances (static and configured).
 /// </summary>
 public sealed class WorkerController : IWorkerController
 {

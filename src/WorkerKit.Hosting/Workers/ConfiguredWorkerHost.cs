@@ -5,7 +5,7 @@ using WorkerKit.Hosting.Pipeline;
 namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
-/// Hosted service that instantiates, starts, and gracefully stops all configured <see cref="ContinuousWorker"/> instances
+/// Hosted service that instantiates, starts, and gracefully stops all configured <see cref="WorkerBase"/> instances
 /// bound from <see cref="ConfiguredWorkersOptions"/> using <see cref="WorkerTypeRegistry"/>.
 /// </summary>
 public sealed class ConfiguredWorkerHost : IHostedService, IAsyncDisposable, IDisposable
@@ -17,7 +17,7 @@ public sealed class ConfiguredWorkerHost : IHostedService, IAsyncDisposable, IDi
     private readonly IWorkerStatusReporter _status;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ConfiguredWorkerHost> _logger;
-    private readonly List<ContinuousWorker> _workers = [];
+    private readonly List<WorkerBase> _workers = [];
 
     /// <summary>Creates the host for configured worker instances.</summary>
     public ConfiguredWorkerHost(
@@ -80,13 +80,7 @@ public sealed class ConfiguredWorkerHost : IHostedService, IAsyncDisposable, IDi
                     _loggerFactory);
 
                 var worker = factory.Create(context);
-                worker.ApplyConfiguredOptions(
-                    instance.Type,
-                    instance.Enabled,
-                    instance.HasRestart ? instance.Restart.Clone() : null,
-                    instance.HasWatchdog && instance.Watchdog.InactivityTimeout is not null
-                        ? instance.Watchdog.Clone()
-                        : null);
+                worker.ApplyConfiguredInstance(instance);
 
                 _workers.Add(worker);
                 await worker.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -160,7 +154,7 @@ public sealed class ConfiguredWorkerHost : IHostedService, IAsyncDisposable, IDi
         return ValueTask.CompletedTask;
     }
 
-    private async Task StopWorkerSafeAsync(ContinuousWorker worker, CancellationToken cancellationToken)
+    private async Task StopWorkerSafeAsync(WorkerBase worker, CancellationToken cancellationToken)
     {
         try
         {

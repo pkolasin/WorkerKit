@@ -33,7 +33,7 @@ namespace WorkerKit.Hosting.Workers;
 /// }
 /// </code>
 /// </example>
-public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
+public abstract class ScheduledWorker : WorkerBase, IWorkerIterations
 {
     /// <summary>
     /// Longest single delay the hosted loop requests from <see cref="WorkerContext.Time"/>.
@@ -46,42 +46,23 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
     private readonly IWorkerIterationObserver _observer;
     private int _registered;
     private int _started;
+    private volatile bool _lastIterationFailed;
 
-    /// <summary>Stores <paramref name="context"/> and creates <see cref="Logger"/> for the concrete worker type.</summary>
+    /// <summary>Stores <paramref name="context"/> and creates <see cref="WorkerBase.Logger"/> for the concrete worker type.</summary>
     /// <param name="context">Scopes, heartbeat, observer, logger factory, telemetry, and clock.</param>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
     protected ScheduledWorker(WorkerContext context)
+        : base(context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        Context = context;
         _scopes = context.Scopes;
         _heartbeat = context.Heartbeat;
         _observer = context.Observer;
-        Logger = context.CreateLogger(GetType());
     }
 
-    /// <summary><see cref="WorkerContext"/> passed to the constructor. The hosted loop delays on <see cref="WorkerContext.Time"/>.</summary>
-    protected WorkerContext Context { get; }
-
-    /// <summary>Logger whose category is the concrete worker type.</summary>
-    protected ILogger Logger { get; }
-
-    /// <summary>Stable name used in health output, for example <c>nightly-export</c>.</summary>
-    protected abstract string WorkerName { get; }
+    internal override WorkerKind StatusKind => WorkerKind.Scheduled;
 
     /// <summary>Cron schedule that decides when the hosted loop runs. Read on every wait and when the heartbeat is registered.</summary>
     protected abstract CronSchedule Schedule { get; }
-
-    /// <summary>
-    /// When false, the hosted loop logs once and returns. It does not register a heartbeat,
-    /// so health stays as it is for the other workers. The default is true.
-    /// <see cref="RunIterationAsync"/> ignores this switch.
-    /// </summary>
-    /// <remarks>
-    /// The default value is <see langword="true"/>. A false value logs once through <see cref="LogDisabled"/> and skips
-    /// <see cref="OnStartingAsync"/>. <see cref="RunIterationAsync"/> still runs the worker.
-    /// </remarks>
-    protected virtual bool IsEnabled => true;
 
     /// <summary>
     /// When true, the hosted loop runs the first iteration immediately and then waits for later occurrences.
@@ -90,16 +71,10 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
     /// </summary>
     protected virtual bool RunOnStartup => false;
 
-    /// <summary>Called once when <see cref="IsEnabled"/> is false. The hosted loop does not call it again.</summary>
-    protected virtual void LogDisabled()
-    {
-        Logger.LogInformation("Worker {Worker} is disabled", WorkerName);
-    }
-
     /// <summary>
     /// Runs once before the first iteration of this instance, from the hosted loop or from
     /// <see cref="RunIterationAsync"/>. A later call does not run it again.
-    /// The hosted loop skips it when <see cref="IsEnabled"/> is false.
+    /// The hosted loop skips it when <see cref="WorkerBase.IsEnabled"/> is false.
     /// </summary>
     /// <param name="cancellationToken">Token from the hosted loop or from <see cref="RunIterationAsync"/>.</param>
     /// <returns>A completed task. A subclass can return its own startup work.</returns>
@@ -118,7 +93,7 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
     /// <summary>
     /// Runs <see cref="OnStartingAsync"/> once for this instance, registers the heartbeat on the first call,
     /// runs <see cref="RunOnceAsync"/> once, and records the outcome.
-    /// Does not wait for <see cref="Schedule"/> and does not consult <see cref="IsEnabled"/>: a disabled worker still runs here.
+    /// Does not wait for <see cref="Schedule"/> and does not consult <see cref="WorkerBase.IsEnabled"/>: a disabled worker still runs here.
     /// A later call does not register again, because registration resets the heartbeat, and does not run
     /// <see cref="OnStartingAsync"/> again.
     /// </summary>
@@ -143,8 +118,9 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
             var items = await RunOnceAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
             _observer.IterationSucceeded(WorkerName, Stopwatch.GetElapsedTime(started), items);
             _heartbeat.Success(WorkerName);
+            _lastIterationFailed = false;
             Context.Status.ReportSuccess(WorkerName);
-            Context.Status.SetState(WorkerName, WorkerState.Running);
+            TransitionState(WorkerState.Running);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Succeeded, items, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -156,72 +132,78 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
         {
             _observer.IterationFailed(WorkerName, Stopwatch.GetElapsedTime(started), exception);
             _heartbeat.Failure(WorkerName, exception);
+            _lastIterationFailed = true;
             Context.Status.ReportFailure(WorkerName, exception);
-            Context.Status.SetState(WorkerName, WorkerState.Degraded, exception.Message);
+            TransitionState(WorkerState.Degraded, exception.Message);
             Logger.LogError(exception, "Worker {Worker} iteration failed and will be retried", WorkerName);
             return new WorkerIterationResult(WorkerName, WorkerIterationStatus.Failed, 0, exception);
         }
     }
 
-    /// <summary>
-    /// When <see cref="IsEnabled"/> is false, calls <see cref="LogDisabled"/> once and returns without registering a heartbeat.
-    /// Otherwise registers the heartbeat, optionally runs once when <see cref="RunOnStartup"/> is true,
-    /// and then repeats <see cref="RunIterationAsync"/> at each later <see cref="Schedule"/> occurrence until
-    /// <paramref name="stoppingToken"/> is cancelled.
-    /// </summary>
-    /// <param name="stoppingToken">Stops the loop. Cancellation during an iteration abandons that iteration and ends the loop. Cancellation during a wait ends the loop.</param>
-    /// <returns>A task that completes when the worker is disabled or the host stops it.</returns>
-    /// <exception cref="InvalidOperationException"><see cref="Schedule"/> has no next occurrence when the heartbeat is first registered.</exception>
-    /// <remarks>
-    /// After an iteration, the next wait starts strictly after the occurrence that just ran, so one instant does not fire twice.
-    /// A wait longer than <see cref="MaxWaitSlice"/> is split and recomputed against <see cref="WorkerContext.Time"/>.
-    /// </remarks>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private protected override void OnBeforeWorkerRun(bool isRestartOrStart)
     {
-        if (!IsEnabled)
+        if (isRestartOrStart)
         {
-            LogDisabled();
-            return;
-        }
-
-        try
-        {
-            await RunLoopAsync(stoppingToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
+            RefreshHeartbeatIfRegistered();
         }
     }
 
-    private async Task RunLoopAsync(CancellationToken stoppingToken)
+    private protected override void OnBeforeResumedHook()
+    {
+        RefreshHeartbeatIfRegistered();
+    }
+
+    private protected override WorkerState GetResumedState() =>
+        _lastIterationFailed ? WorkerState.Degraded : WorkerState.Running;
+
+    /// <summary>
+    /// Registers the heartbeat, optionally runs once when <see cref="RunOnStartup"/> is true,
+    /// and then repeats <see cref="RunIterationAsync"/> at each later <see cref="Schedule"/> occurrence until
+    /// <paramref name="cancellationToken"/> is cancelled.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the loop. Cancellation during an iteration abandons that iteration and ends the loop. Cancellation during a wait ends the loop.</param>
+    /// <returns>A task that completes when this run ends.</returns>
+    /// <exception cref="InvalidOperationException"><see cref="Schedule"/> has no next occurrence when the heartbeat is first registered.</exception>
+    protected override async Task ExecuteWorkerAsync(CancellationToken cancellationToken)
     {
         EnsureRegistered();
 
         DateTimeOffset? lastOccurrence = null;
         if (RunOnStartup)
         {
-            var result = await RunIterationAsync(stoppingToken).ConfigureAwait(false);
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+            var result = await RunIterationAsync(cancellationToken).ConfigureAwait(false);
             if (result.Status == WorkerIterationStatus.Abandoned)
             {
                 return;
             }
 
             lastOccurrence = Context.Time.GetUtcNow();
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested)
         {
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+
             var due = NextDue(lastOccurrence);
             try
             {
-                await WaitUntilAsync(due, stoppingToken).ConfigureAwait(false);
+                var reached = await WaitUntilAsync(due, cancellationToken).ConfigureAwait(false);
+                if (!reached)
+                {
+                    await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
             }
             catch (OperationCanceledException)
             {
                 break;
             }
 
-            var iteration = await RunIterationAsync(stoppingToken).ConfigureAwait(false);
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+
+            var iteration = await RunIterationAsync(cancellationToken).ConfigureAwait(false);
             if (iteration.Status == WorkerIterationStatus.Abandoned)
             {
                 break;
@@ -233,6 +215,8 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
             {
                 lastOccurrence = now;
             }
+
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -266,22 +250,26 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
         return next.Value;
     }
 
-    private async Task WaitUntilAsync(DateTimeOffset due, CancellationToken stoppingToken)
+    private async Task<bool> WaitUntilAsync(DateTimeOffset due, CancellationToken cancellationToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested)
         {
             var now = Context.Time.GetUtcNow();
             var remaining = due - now;
             if (remaining <= TimeSpan.Zero)
             {
-                return;
+                return true;
             }
 
             var slice = remaining > MaxWaitSlice ? MaxWaitSlice : remaining;
-            await Context.Time.Delay(slice, stoppingToken).ConfigureAwait(false);
+            var completed = await DelayInterruptibleForPauseAsync(slice, cancellationToken).ConfigureAwait(false);
+            if (!completed)
+            {
+                return false;
+            }
         }
 
-        stoppingToken.ThrowIfCancellationRequested();
+        return false;
     }
 
     private async Task EnsureStartedAsync(CancellationToken cancellationToken)
@@ -321,7 +309,24 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
         }
 
         _heartbeat.Register(WorkerName, interval);
-        Context.Status.Register(WorkerName, WorkerKind.Scheduled);
+        Context.Status.Register(WorkerName, StatusKind, ConfiguredType);
+    }
+
+    private void RefreshHeartbeatIfRegistered()
+    {
+        if (Volatile.Read(ref _registered) == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _heartbeat.Register(WorkerName, RegistrationInterval());
+        }
+        catch (InvalidOperationException)
+        {
+            // Schedule may have no further occurrence; next wait will report as usual.
+        }
     }
 
     private TimeSpan RegistrationInterval()

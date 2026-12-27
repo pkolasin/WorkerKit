@@ -1,15 +1,26 @@
-# Continuous Workers, Supervision, and Worker Status
+# Worker Hierarchy (`WorkerBase`), Continuous Supervision, and Worker Status
 
-WorkerKit supports long-running continuous workers (such as network listeners, serial/socket loops, or stream consumers) alongside `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>`.
+All four WorkerKit worker base classes share a thin common foundation (`WorkerBase : BackgroundService`):
+
+```text
+BackgroundService
+  └── WorkerBase (identity, status/observer, IWorkerController, ShutdownPhase, ConfiguredWorkerHost)
+        ├── PeriodicWorker
+        │     └── QueueWorker<T>
+        ├── ScheduledWorker
+        └── ContinuousWorker (+ WorkerRestartPolicy, ActivityWatchdog)
+```
+
+`WorkerBase` provides unified worker identity, status/state-observer reporting, runtime control (`pause|resume|restart|stop|start`), two-phase pipeline shutdown (`ShutdownPhase`), and AOT-safe multi-instance configuration (`ConfiguredWorkerHost`) across all four worker kinds. `WorkerRestartPolicy` and `ActivityWatchdogOptions` remain exclusive to `ContinuousWorker`, because periodic/scheduled/queue workers already retry failed iterations on their own schedule and monitor iteration health via `IWorkerHeartbeat`.
 
 ## Overview
 
-- **`ContinuousWorker`** (`WorkerKit.Hosting.Workers`): `BackgroundService` base class with an isolated supervision loop. An unhandled exception in `RunAsync` transitions the worker to `Faulted` and restarts it according to `WorkerRestartPolicy` without crashing the host.
+- **`ContinuousWorker`** (`WorkerKit.Hosting.Workers`): `WorkerBase` subclass for long-running loops (TCP listeners, serial/socket loops, stream consumers) with an isolated supervision loop. An unhandled exception in `RunAsync` transitions the worker to `Faulted` and restarts it according to `WorkerRestartPolicy` without crashing the host.
 - **`WorkerRestartPolicy`**: Exponential backoff with jitter (`InitialDelay`, `MaxDelay`, `BackoffMultiplier`, `JitterRatio`), stability reset window (`ResetAfter`), restart cap (`MaxRestarts`), terminal behavior (`KeepFaulted` or `StopHost`), and permanent failure classification (`PermanentWorkerException` or `IsPermanent`).
 - **`ActivityWatchdogOptions`**: Optional inactivity monitor that triggers `OnInactiveAsync`, emits `WorkerStateChangeKind.InactivityDetected`, marks the worker `Degraded` (auto-clearing on the next `ReportActivity()` / `ReportSuccess()`), and/or cancels the run token to recycle the loop.
 - **`IWorkerStatusRegistry` / `IWorkerStatusReporter`**: Unified lifecycle state model (`Disabled`, `Starting`, `Running`, `Degraded`, `Faulted`, `Paused`, `Stopping`, `Stopped`) populated by `ContinuousWorker` and additively by `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>` (keeping `IWorkerHeartbeat` unchanged).
 - **`IWorkerStateObserver`**: Asynchronous push notifications delivered through a bounded background channel so slow or throwing observers never block workers. Error messages, reasons, and detail values are redacted via `IRedactor`.
-- **AOT-safe Configured Multi-Instance Workers**: `WorkerTypeRegistry`, `ConfiguredWorkerHost`, and `AddConfiguredWorkers` instantiate multiple named worker instances from configuration without reflection and validate them in `check-config`.
+- **AOT-safe Configured Multi-Instance Workers**: `WorkerTypeRegistry`, `ConfiguredWorkerHost`, and `AddConfiguredWorkers` instantiate multiple named `WorkerBase` instances (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, or `ContinuousWorker`) from `Workers:Instances` without reflection and validate them in `check-config` (including optional `ShutdownPhase`). Configuring `Restart` or `Watchdog` on a non-`ContinuousWorker` logs a warning and is ignored.
 - **Out-of-process Status**: `FileWorkerStatusPublisher` atomically writes `<instance>/workers.json` on the health publish cadence; `IWorkerStatusReader` (default `FileWorkerStatusReader`) backs the CLI `workers [--json]` command and the MCP `workerkit://workers` resource.
 
 ## Static Continuous Worker

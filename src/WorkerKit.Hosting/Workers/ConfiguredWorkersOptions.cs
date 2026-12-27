@@ -1,7 +1,9 @@
+using WorkerKit.Abstractions.Pipeline;
+
 namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
-/// Options for configuration-driven multi-instance continuous workers bound from <c>Workers:Instances</c>.
+/// Options for configuration-driven multi-instance workers bound from <c>Workers:Instances</c>.
 /// </summary>
 public sealed class ConfiguredWorkersOptions
 {
@@ -34,10 +36,13 @@ public sealed class ConfiguredWorkerInstanceOptions
     /// <summary>Whether the instance is enabled. Default is <see langword="true"/>.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Restart policy bound from <c>Restart</c>.</summary>
+    /// <summary>Optional pipeline shutdown phase bound from <c>ShutdownPhase</c> (<c>None</c>, <c>Input</c>, or <c>Output</c>).</summary>
+    public WorkerPipelinePhase? ShutdownPhase { get; set; }
+
+    /// <summary>Restart policy bound from <c>Restart</c> (applies to <see cref="ContinuousWorker"/> instances).</summary>
     public WorkerRestartPolicy Restart { get; set; } = new();
 
-    /// <summary>Watchdog options bound from <c>Watchdog</c>.</summary>
+    /// <summary>Watchdog options bound from <c>Watchdog</c> (applies to <see cref="ContinuousWorker"/> instances).</summary>
     public ActivityWatchdogOptions Watchdog { get; set; } = new();
 
     internal bool HasRestart { get; set; }
