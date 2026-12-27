@@ -57,6 +57,11 @@ public static class HealthResponses
             return "ready";
         }
 
+        if (string.Equals(path, prefix + "/status", StringComparison.OrdinalIgnoreCase))
+        {
+            return "status";
+        }
+
         return null;
     }
 

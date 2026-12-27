@@ -18,6 +18,9 @@ public sealed class McpResourceList
     /// <summary>URI of the log tail. The value is <c>workerkit://logs/tail</c>.</summary>
     public const string LogTailUri = "workerkit://logs/tail";
 
+    /// <summary>URI of the worker status document. The value is <c>workerkit://workers</c>.</summary>
+    public const string WorkersUri = "workerkit://workers";
+
     private readonly List<string> _uris = [];
 
     /// <summary>Lists <see cref="HealthUri"/>.</summary>
@@ -35,6 +38,10 @@ public sealed class McpResourceList
     /// <summary>Lists <see cref="LogTailUri"/> when file logging is enabled.</summary>
     /// <returns>This list.</returns>
     public McpResourceList AddLogTail() => Add(LogTailUri);
+
+    /// <summary>Lists <see cref="WorkersUri"/>.</summary>
+    /// <returns>This list.</returns>
+    public McpResourceList AddWorkers() => Add(WorkersUri);
 
     /// <summary>True when <paramref name="uri"/> was added.</summary>
     /// <param name="uri">Resource URI.</param>

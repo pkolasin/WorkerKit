@@ -1,3 +1,5 @@
+using WorkerKit.Abstractions.Options;
+using WorkerKit.Abstractions.Workers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -87,7 +89,76 @@ public static class WorkerWebHealthEndpointRouteBuilderExtensions
                 effective);
         }
 
+        if (effective.MapStatus)
+        {
+            MapStatusEndpoint(endpoints, effective);
+        }
+
         return endpoints;
+    }
+
+    /// <summary>
+    /// Maps the live worker status endpoint (default <c>/status</c>) backed by <see cref="IWorkerStatusRegistry"/>.
+    /// Returns 200 for Healthy and Degraded, and 503 for Unhealthy. Defaults to <see cref="HealthDetailMode.SummaryOnly"/>.
+    /// </summary>
+    /// <param name="endpoints">Endpoint route builder.</param>
+    /// <param name="configure">Optional callback to customize <see cref="WorkerWebHealthOptions"/> (path, detail mode, hosts).</param>
+    /// <returns>The same <paramref name="endpoints"/> instance.</returns>
+    public static IEndpointRouteBuilder MapWorkerKitStatus(
+        this IEndpointRouteBuilder endpoints,
+        Action<WorkerWebHealthOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        var effective = new WorkerWebHealthOptions();
+        configure?.Invoke(effective);
+        MapStatusEndpoint(endpoints, effective);
+        return endpoints;
+    }
+
+    private static void MapStatusEndpoint(IEndpointRouteBuilder endpoints, WorkerWebHealthOptions effective)
+    {
+        var path = string.IsNullOrWhiteSpace(effective.StatusPath) ? "/status" : effective.StatusPath.Trim();
+        if (!path.StartsWith('/'))
+        {
+            path = "/" + path;
+        }
+
+        var convention = endpoints.MapGet(path, (HttpContext context) => WriteStatusResponseAsync(context, effective))
+            .AllowAnonymous();
+        if (effective.RequireHosts is { Length: > 0 } hosts)
+        {
+            convention.RequireHost(hosts);
+        }
+    }
+
+    private static Task WriteStatusResponseAsync(HttpContext context, WorkerWebHealthOptions effective)
+    {
+        context.Response.ContentType = "application/json; charset=utf-8";
+        context.Response.Headers.CacheControl = "no-store";
+
+        var instance = context.RequestServices.GetRequiredService<IInstanceContext>();
+        var identity = context.RequestServices.GetRequiredService<WorkerAppIdentity>();
+        var registry = context.RequestServices.GetService<IWorkerStatusRegistry>();
+        var redactor = context.RequestServices.GetService<IRedactor>();
+        var time = context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System;
+        var healthOptions = context.RequestServices.GetService<IOptionsMonitor<HealthOptions>>()?.CurrentValue
+            ?? new HealthOptions();
+
+        var snapshots = registry?.Snapshot() ?? [];
+        var overall = WorkerStatusRules.Aggregate(snapshots);
+        context.Response.StatusCode = HealthResponses.StatusCode("status", overall);
+
+        var includeDetails = effective.DetailMode == HealthDetailMode.Detailed
+            || effective.AllowDetailed?.Invoke(context) == true;
+        var document = WorkerStatusFile.Create(
+            snapshots,
+            instance.InstanceName,
+            identity.Version,
+            time.GetUtcNow(),
+            healthOptions.PublisherPeriodSeconds,
+            redactor);
+        var payload = WorkerStatusFile.Serialize(document, includeWorkers: includeDetails);
+        return context.Response.WriteAsync(payload, context.RequestAborted);
     }
 
     private static void MapEndpoint(

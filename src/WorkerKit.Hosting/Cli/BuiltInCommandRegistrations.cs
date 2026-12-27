@@ -64,6 +64,26 @@ internal static class BuiltInCommandRegistrations
             });
     }
 
+    public static WorkerCommandRegistration Workers(WorkerHostPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var spec = new CommandSpec(
+            "workers",
+            "Read workers.json from the instance directory and print worker status. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when the file is missing, 3 when it is stale, and 4 when it cannot be read.")
+            .ForAgents(CommandRisk.ReadOnly);
+        return new WorkerCommandRegistration(
+            [],
+            spec,
+            validateOptions: false,
+            enableTelemetry: false,
+            isBuiltIn: true,
+            (services, _, cancellationToken) =>
+            {
+                var handler = services.GetRequiredService<Handlers.WorkersHandler>();
+                return handler.ExecuteAsync(cancellationToken);
+            });
+    }
+
     public static WorkerCommandRegistration Modules(WorkerHostPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);

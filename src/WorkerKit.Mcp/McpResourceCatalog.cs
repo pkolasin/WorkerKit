@@ -1,3 +1,4 @@
+using WorkerKit.Abstractions.Workers;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using ModelContextProtocol.Protocol;
@@ -174,6 +175,16 @@ public static class McpResourceCatalog
             return McpToolCatalog.DescribeTools(catalog, options);
         }
 
+        if (uri == McpResourceList.WorkersUri)
+        {
+            var reader = services.GetService<IWorkerStatusReader>()
+                ?? new FileWorkerStatusReader(
+                    services.GetRequiredService<IInstanceContext>(),
+                    services.GetRequiredService<IOptionsMonitor<HealthOptions>>(),
+                    services.GetRequiredService<TimeProvider>());
+            return await ReadWorkersAsync(reader, redactor, cancellationToken).ConfigureAwait(false);
+        }
+
         if (uri == McpResourceList.LogTailUri)
         {
             if (services.GetService<ILogFileLocation>() is not { IsEnabled: true } location)
@@ -185,6 +196,38 @@ public static class McpResourceCatalog
         }
 
         return "The resource is not registered.\n";
+    }
+
+    internal static async Task<string> ReadWorkersAsync(
+        IWorkerStatusReader reader,
+        IRedactor redactor,
+        CancellationToken cancellationToken = default)
+    {
+        var evaluation = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (evaluation.Kind != WorkerStatusReadKind.Fresh || evaluation.Document is null)
+        {
+            var reason = evaluation.Kind switch
+            {
+                WorkerStatusReadKind.Missing => "missing",
+                WorkerStatusReadKind.Stale => "stale",
+                _ => "unreadable",
+            };
+            using var errStream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(errStream, new JsonWriterOptions { Indented = true }))
+            {
+                writer.WriteStartObject();
+                writer.WriteBoolean("available", false);
+                writer.WriteString("reason", reason);
+                writer.WriteString("message", redactor.Redact(evaluation.Message));
+                writer.WriteEndObject();
+            }
+
+            errStream.WriteByte((byte)'\n');
+            return System.Text.Encoding.UTF8.GetString(errStream.ToArray()).ReplaceLineEndings("\n");
+        }
+
+        var json = WorkerStatusFile.Serialize(evaluation.Document, includeWorkers: true);
+        return json + "\n";
     }
 
     internal static string ReadHealth(string path, HealthOptions health, DateTimeOffset utcNow, IRedactor redactor)

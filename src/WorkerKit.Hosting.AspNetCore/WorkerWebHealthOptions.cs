@@ -33,6 +33,15 @@ public sealed class WorkerWebHealthOptions
     public bool MapStartup { get; set; }
 
     /// <summary>
+    /// When <see langword="true"/>, <see cref="WorkerWebHealthEndpointRouteBuilderExtensions.MapWorkerKitHealth"/>
+    /// also maps the worker status endpoint at <see cref="StatusPath"/>. Default is <see langword="false"/>.
+    /// </summary>
+    public bool MapStatus { get; set; }
+
+    /// <summary>Route path for the worker status endpoint mapped by <see cref="WorkerWebHealthEndpointRouteBuilderExtensions.MapWorkerKitStatus"/>. Default is <c>/status</c>.</summary>
+    public string StatusPath { get; set; } = "/status";
+
+    /// <summary>
     /// Controls whether health responses include per-check <c>entries</c>.
     /// Defaults to <see cref="HealthDetailMode.SummaryOnly"/>.
     /// </summary>

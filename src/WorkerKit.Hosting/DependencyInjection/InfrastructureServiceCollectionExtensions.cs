@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Health;
@@ -84,6 +85,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("process is running"), tags: ["live"])
             .AddCheck<WorkerHeartbeatHealthCheck>("workers", tags: ["live", "ready"])
+            .AddCheck<WorkerStatusHealthCheck>("worker-status", tags: ["live", "ready"])
             .AddCheck<InstanceDirectoriesHealthCheck>("instance-dirs", tags: ["ready"])
             .AddCheck<DataStoreHealthCheck>("data-store", tags: ["ready"]);
         services.AddSingleton<IValidateOptions<HealthCheckServiceOptions>, DuplicateHealthCheckNameValidator>();
@@ -93,6 +95,8 @@ public static class InfrastructureServiceCollectionExtensions
             services.GetRequiredService<OptionsSectionCatalog>()));
         services.AddSingleton<IHealthCheckPublisher, LoggingHealthCheckPublisher>();
         services.AddSingleton<IHealthCheckPublisher, FileHealthCheckPublisher>();
+        services.AddSingleton<IHealthCheckPublisher, FileWorkerStatusPublisher>();
+        services.TryAddSingleton<IWorkerStatusReader, FileWorkerStatusReader>();
         services.AddOptions<HealthCheckPublisherOptions>()
             .Configure<IOptions<HealthOptions>>((publisher, health) =>
             {
