@@ -42,15 +42,15 @@ Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `W
 }
 ```
 
-- Override `ShutdownPhase` on `ContinuousWorker` or `QueueWorker<T>` (`WorkerPipelinePhase.Input` or `WorkerPipelinePhase.Output`; default `None`).
+- Override `ShutdownPhase` on any `WorkerBase` subclass (`ContinuousWorker`, `PeriodicWorker`, `ScheduledWorker`, or `QueueWorker<T>`) or configure `ShutdownPhase` (`None`, `Input`, or `Output`) in `Workers:Instances:<name>`.
 - Register queues with `coordinator.RegisterQueue(boundedQueue)` or `coordinator.RegisterQueue(workQueue)`.
 - Works even when `HostOptions.ServicesStopConcurrently = true`: stops `Input` workers first, calls `Complete()` on bounded queues and waits for all queues to drain, and only then cancels `Output` workers.
 
 ## 3. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
 
-- Every `ContinuousWorker` (static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
+- Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
 - Supported actions: `RestartAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `StartAsync`.
-- **Cooperative pause:** call `await WaitIfPausedAsync(cancellationToken)` inside `RunAsync` (optional `OnPausedAsync` / `OnResumedAsync` hooks). The `ActivityWatchdog` pauses automatically while in `WorkerState.Paused`.
+- **Cooperative pause:** `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>` pause automatically between iterations/batches (waking immediately from interval/cron sleeps, suppressing false stale-heartbeat alerts in `WorkerHeartbeatHealthCheck` while `Paused` or `Stopped`, and refreshing heartbeat grace on `Resume`/`Start`). In `ContinuousWorker`, call `await WaitIfPausedAsync(cancellationToken)` inside `RunAsync`; `ActivityWatchdog` pauses automatically while in `WorkerState.Paused`. All four worker types support `OnPausedAsync` / `OnResumedAsync`.
 - **Local IPC transport (NDJSON over source-gen `System.Text.Json`, max 1 MiB/line, redacted via `IRedactor`):**
   - **Windows:** `NamedPipeServerStream` with `PipeOptions.CurrentUserOnly` (`WorkerKit.<sha256-of-instance-dir>`).
   - **Linux / macOS:** Unix domain socket `<instance>/control.sock` with `0600` permissions and automatic stale-socket cleanup.

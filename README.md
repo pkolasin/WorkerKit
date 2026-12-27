@@ -53,7 +53,7 @@ doc/aspire.md                Aspire AppHost, OTLP environment variables, and Ser
 doc/spectre.md               interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
 doc/aspnetcore.md            ASP.NET Core web host, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, and ASP.NET Core telemetry
 doc/http-client.md           AOT REST client (WorkerRestClient), JsonSerializerContext, Auth, TLS/mTLS, and check-config validation
-doc/continuous-workers.md    ContinuousWorker supervision, status registry, configured multi-instance workers, /status, CLI workers, and MCP resource
+doc/continuous-workers.md    WorkerBase hierarchy, ContinuousWorker supervision, status registry, configured multi-instance workers, /status, CLI workers, and MCP resource
 doc/pipeline-and-control.md  Unified bounded & SQL pipeline, MessageRouter, two-phase shutdown drain, IWorkerController, and local IPC
 ```
 
