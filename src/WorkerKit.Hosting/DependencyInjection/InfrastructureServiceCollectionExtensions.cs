@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Health;
+using WorkerKit.Hosting.Ipc;
 using WorkerKit.Hosting.Security;
 using WorkerKit.Hosting.Telemetry;
 using WorkerKit.Hosting.Validation;
@@ -61,6 +62,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.RememberSection(InstanceOptions.SectionName);
         services.AddBoundOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<InstanceOptions>, InstanceOptionsValidator>();
+        services.RememberSection(IpcOptions.SectionName);
+        services.AddBoundOptions<IpcOptions>(configuration.GetSection(IpcOptions.SectionName), IpcOptionsBinding.Bind);
+        services.AddSingleton<IValidateOptions<IpcOptions>, IpcOptionsValidator>();
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWorkerHeartbeat, WorkerHeartbeatRegistry>();
@@ -98,7 +102,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IHealthCheckPublisher, LoggingHealthCheckPublisher>();
         services.AddSingleton<IHealthCheckPublisher, FileHealthCheckPublisher>();
         services.AddSingleton<IHealthCheckPublisher, FileWorkerStatusPublisher>();
-        services.TryAddSingleton<IWorkerStatusReader, FileWorkerStatusReader>();
+        services.AddSingleton<FileWorkerStatusReader>();
+        services.AddSingleton<IpcClient>();
+        services.TryAddSingleton<IWorkerStatusReader, IpcWorkerStatusReader>();
+        services.AddHostedService<IpcServer>();
         services.AddOptions<HealthCheckPublisherOptions>()
             .Configure<IOptions<HealthOptions>>((publisher, health) =>
             {

@@ -42,17 +42,24 @@ public static class McpCommandBuilderExtensions
 
         var ceiling = configured.AllowedRisk;
         var logTailLines = configured.LogTailLines;
+        var exposeControl = configured.ExposeWorkerControlTools;
         var resources = configured.Resources;
         commands.ConfigureHost(builder =>
         {
             var section = builder.Configuration.GetSection(McpCommandOptions.SectionName);
+            var ipcSection = builder.Configuration.GetSection("Ipc");
             builder.Services.AddOptions<McpCommandOptions>()
                 .Configure(options =>
                 {
                     options.AllowedRisk = ceiling;
                     options.LogTailLines = logTailLines;
+                    options.ExposeWorkerControlTools = exposeControl;
                     options.Resources.CopyFrom(resources);
                     Bind(options, section);
+                    if (ipcSection["ExposeControlToAgents"] is { } exposeText && bool.TryParse(exposeText, out var parsedExpose))
+                    {
+                        options.ExposeWorkerControlTools = parsedExpose;
+                    }
                 })
                 .Validate(
                     options => Enum.IsDefined(options.AllowedRisk),

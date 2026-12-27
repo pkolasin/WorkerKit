@@ -1,3 +1,4 @@
+using WorkerKit.Abstractions.Workers;
 using WorkerKit.Hosting.Cli.Handlers;
 
 namespace WorkerKit.Hosting.Cli;
@@ -98,6 +99,32 @@ internal static class BuiltInCommandRegistrations
             {
                 var handler = services.GetRequiredService<Handlers.ModulesHandler>();
                 return Task.FromResult(handler.Execute());
+            });
+    }
+
+    public static WorkerCommandRegistration WorkerControl(
+        WorkerHostPlan plan,
+        string subcommandName,
+        string description,
+        WorkerControlAction action)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var nameArg = new CommandArgument<string>("name", "Registered worker name.");
+        var spec = new CommandSpec(subcommandName, description)
+        {
+            nameArg,
+        }.ForAgents(CommandRisk.Destructive);
+        return new WorkerCommandRegistration(
+            ["workers"],
+            spec,
+            validateOptions: false,
+            enableTelemetry: false,
+            isBuiltIn: true,
+            (services, args, cancellationToken) =>
+            {
+                var workerName = args.Get(nameArg) ?? string.Empty;
+                var handler = services.GetRequiredService<Handlers.WorkersHandler>();
+                return handler.ExecuteControlAsync(workerName, action, cancellationToken);
             });
     }
 }

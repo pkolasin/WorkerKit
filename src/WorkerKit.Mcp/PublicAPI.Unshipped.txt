@@ -45,3 +45,5 @@ static WorkerKit.Mcp.McpResourceCatalog.Describe(WorkerKit.Mcp.McpCommandOptions
 static WorkerKit.Mcp.McpToolCatalog.DescribeTools(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options) -> string!
 WorkerKit.Mcp.McpResourceList.AddWorkers() -> WorkerKit.Mcp.McpResourceList!
 const WorkerKit.Mcp.McpResourceList.WorkersUri = "workerkit://workers" -> string!
+WorkerKit.Mcp.McpCommandOptions.ExposeWorkerControlTools.get -> bool
+WorkerKit.Mcp.McpCommandOptions.ExposeWorkerControlTools.set -> void

@@ -1137,3 +1137,31 @@ WorkerKit.Hosting.Workers.WorkerController.WorkerController(WorkerKit.Abstractio
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.PauseTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Cli.Handlers.WorkersHandler.ExecuteControlAsync(string! workerName, WorkerKit.Abstractions.Workers.WorkerControlAction action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+WorkerKit.Hosting.Cli.Handlers.WorkersHandler.WorkersHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Workers.IWorkerStatusReader! reader, WorkerKit.Hosting.Ipc.IpcClient? ipcClient) -> void
+WorkerKit.Hosting.Ipc.IpcClient
+WorkerKit.Hosting.Ipc.IpcClient.ControlAsync(string! workerName, WorkerKit.Abstractions.Workers.WorkerControlAction action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Hosting.Ipc.IpcClient.IpcClient(WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Ipc.IpcOptions!>! options) -> void
+WorkerKit.Hosting.Ipc.IpcClient.TryGetStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusDocument?>!
+WorkerKit.Hosting.Ipc.IpcEndpoint
+WorkerKit.Hosting.Ipc.IpcOptions
+WorkerKit.Hosting.Ipc.IpcOptions.ConnectTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Ipc.IpcOptions.ConnectTimeout.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.Enabled.get -> bool
+WorkerKit.Hosting.Ipc.IpcOptions.Enabled.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.ExposeControlToAgents.get -> bool
+WorkerKit.Hosting.Ipc.IpcOptions.ExposeControlToAgents.set -> void
+WorkerKit.Hosting.Ipc.IpcOptions.IpcOptions() -> void
+WorkerKit.Hosting.Ipc.IpcOptions.RequestTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Ipc.IpcOptions.RequestTimeout.set -> void
+WorkerKit.Hosting.Ipc.IpcServer
+WorkerKit.Hosting.Ipc.IpcServer.IpcServer(WorkerKit.Abstractions.Instances.IInstanceContext! instance, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Ipc.IpcOptions!>! options, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.HealthOptions!>! healthOptions, WorkerKit.Abstractions.Workers.IWorkerStatusRegistry! statusRegistry, WorkerKit.Abstractions.Workers.IWorkerController! controller, WorkerKit.Abstractions.Security.IRedactor! redactor, System.TimeProvider! time, WorkerKit.Abstractions.Identity.WorkerAppIdentity! identity, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Ipc.IpcServer!>! logger) -> void
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader.IpcWorkerStatusReader(WorkerKit.Hosting.Ipc.IpcClient! ipcClient, WorkerKit.Hosting.Health.FileWorkerStatusReader! fileFallback) -> void
+WorkerKit.Hosting.Ipc.IpcWorkerStatusReader.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusReadResult!>!
+const WorkerKit.Hosting.Ipc.IpcEndpoint.MaxUnixSocketPathBytes = 104 -> int
+const WorkerKit.Hosting.Ipc.IpcEndpoint.UnixSocketFileName = "control.sock" -> string!
+const WorkerKit.Hosting.Ipc.IpcOptions.SectionName = "Ipc" -> string!
+override WorkerKit.Hosting.Ipc.IpcServer.Dispose() -> void
+static WorkerKit.Hosting.Ipc.IpcEndpoint.GetUnixSocketPath(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
+static WorkerKit.Hosting.Ipc.IpcEndpoint.GetWindowsPipeName(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!

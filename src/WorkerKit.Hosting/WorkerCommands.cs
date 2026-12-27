@@ -17,7 +17,7 @@ public sealed class WorkerCommands
 {
     private static readonly string[] AspNetCoreHostSettings = ["--environment", "--contentRoot", "--applicationName"];
 
-    internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "modules", "version", "help"];
+    internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "workers", "modules", "version", "help"];
 
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
@@ -47,6 +47,11 @@ public sealed class WorkerCommands
         _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Health(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Workers(_plan));
+        _catalog.Add(BuiltInCommandRegistrations.WorkerControl(_plan, "restart", "Restart a running, paused, or faulted worker over local IPC.", WorkerKit.Abstractions.Workers.WorkerControlAction.Restart));
+        _catalog.Add(BuiltInCommandRegistrations.WorkerControl(_plan, "pause", "Request a cooperative pause for a running worker over local IPC.", WorkerKit.Abstractions.Workers.WorkerControlAction.Pause));
+        _catalog.Add(BuiltInCommandRegistrations.WorkerControl(_plan, "resume", "Resume a paused worker over local IPC.", WorkerKit.Abstractions.Workers.WorkerControlAction.Resume));
+        _catalog.Add(BuiltInCommandRegistrations.WorkerControl(_plan, "stop", "Stop a worker while keeping it registered so it can be started again.", WorkerKit.Abstractions.Workers.WorkerControlAction.Stop));
+        _catalog.Add(BuiltInCommandRegistrations.WorkerControl(_plan, "start", "Start a stopped or faulted worker over local IPC.", WorkerKit.Abstractions.Workers.WorkerControlAction.Start));
         _catalog.Add(BuiltInCommandRegistrations.Modules(_plan));
         _plan.Add(builder => builder.Services.AddSingleton(_catalog));
     }
