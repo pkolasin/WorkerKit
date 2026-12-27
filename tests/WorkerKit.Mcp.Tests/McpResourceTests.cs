@@ -1,3 +1,4 @@
+using WorkerKit.Abstractions.Workers;
 using System.IO.Pipelines;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,6 +132,56 @@ public sealed class McpResourceTests
         var listed = await session.Client.ListResourcesAsync();
         Assert.Contains(listed, resource => resource.Uri == McpResourceList.HealthUri);
         Assert.DoesNotContain(listed, resource => resource.Uri == McpResourceList.LogTailUri);
+    }
+
+    [Fact]
+    public async Task Workers_resource_reports_missing_and_then_fresh_document()
+    {
+        await using var session = await ResourceSession.Start(
+            app => app.Commands.AddMcp(mcp => mcp.Resources.AddWorkers()),
+            new Dictionary<string, string?>
+            {
+                ["Health:PublisherPeriodSeconds"] = "60",
+            });
+
+        var listed = await session.Client.ListResourcesAsync();
+        Assert.Contains(listed, r => r.Uri == McpResourceList.WorkersUri);
+
+        var missingResult = await session.Client.ReadResourceAsync(McpResourceList.WorkersUri);
+        var missingText = Assert.IsType<TextResourceContents>(Assert.Single(missingResult.Contents)).Text;
+        using (var missingJson = JsonDocument.Parse(missingText))
+        {
+            Assert.False(missingJson.RootElement.GetProperty("available").GetBoolean());
+            Assert.Equal("missing", missingJson.RootElement.GetProperty("reason").GetString());
+        }
+
+        var instance = session.Tester.Services.GetRequiredService<IInstanceContext>();
+        var doc = new WorkerStatusDocument
+        {
+            Status = "Healthy",
+            Timestamp = DateTimeOffset.UtcNow.ToString("O"),
+            PublisherPeriodSeconds = 60,
+            Instance = instance.InstanceName,
+            Version = "1.0.0",
+            Workers =
+            [
+                new WorkerStatusEntry
+                {
+                    Name = "listener-1",
+                    Kind = "Continuous",
+                    Type = "tcp",
+                    State = "Running",
+                    Since = DateTimeOffset.UtcNow.ToString("O"),
+                },
+            ],
+        };
+        await WorkerStatusFile.WriteAsync(WorkerStatusFile.GetPath(instance), doc, CancellationToken.None);
+
+        var freshResult = await session.Client.ReadResourceAsync(McpResourceList.WorkersUri);
+        var freshText = Assert.IsType<TextResourceContents>(Assert.Single(freshResult.Contents)).Text;
+        using var freshJson = JsonDocument.Parse(freshText);
+        Assert.Equal("Healthy", freshJson.RootElement.GetProperty("status").GetString());
+        Assert.Equal("listener-1", freshJson.RootElement.GetProperty("workers")[0].GetProperty("name").GetString());
     }
 
     private static async Task WriteHealth(ResourceSession session, string status, DateTimeOffset? timestamp = null)

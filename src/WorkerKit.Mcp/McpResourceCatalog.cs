@@ -40,6 +40,11 @@ public static class McpResourceCatalog
             "logs",
             "The last lines of the newest log file. Omitted when LogFile:Enabled is false. The line limit defaults to 200 and is capped at 1000.",
             TextMime),
+        new(
+            McpResourceList.WorkersUri,
+            "workers",
+            "Current worker status from workers.json.",
+            JsonMime),
     ];
 
     /// <summary>

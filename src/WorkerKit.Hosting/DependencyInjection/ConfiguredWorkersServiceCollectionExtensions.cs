@@ -54,11 +54,14 @@ public static class ConfiguredWorkersServiceCollectionExtensions
             .Configure(options => ConfiguredWorkersOptionsBinding.Bind(options, configuration.GetSection(sectionName), sectionName))
             .ValidateOnStart();
 
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ConfiguredWorkersOptions>>(sp =>
-            new ConfiguredWorkersValidator(
-                sp.GetRequiredService<IConfiguration>(),
-                sp.GetRequiredService<WorkerTypeRegistry>(),
-                sp.GetService<RegisteredContinuousWorkerNames>())));
+        if (!services.Any(static d => d.ServiceType == typeof(IValidateOptions<ConfiguredWorkersOptions>)))
+        {
+            services.AddSingleton<IValidateOptions<ConfiguredWorkersOptions>>(static sp =>
+                new ConfiguredWorkersValidator(
+                    sp.GetRequiredService<IConfiguration>(),
+                    sp.GetRequiredService<WorkerTypeRegistry>(),
+                    sp.GetService<RegisteredContinuousWorkerNames>()));
+        }
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ConfiguredWorkerHost>());
         return services;

@@ -321,6 +321,7 @@ public abstract class ScheduledWorker : BackgroundService, IWorkerIterations
         }
 
         _heartbeat.Register(WorkerName, interval);
+        Context.Status.Register(WorkerName, WorkerKind.Scheduled);
     }
 
     private TimeSpan RegistrationInterval()
