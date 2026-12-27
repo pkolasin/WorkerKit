@@ -829,3 +829,71 @@ WorkerKit.Hosting.Workers.WorkerContext.Status.get -> WorkerKit.Abstractions.Wor
 WorkerKit.Hosting.Workers.WorkerContext.WorkerContext(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, WorkerKit.Abstractions.Workers.IWorkerHeartbeat! heartbeat, WorkerKit.Abstractions.Workers.IWorkerIterationObserver! observer, Microsoft.Extensions.Logging.ILoggerFactory! loggerFactory, WorkerKit.Hosting.Telemetry.WorkerTelemetry? telemetry = null, System.TimeProvider? time = null, WorkerKit.Abstractions.Workers.IWorkerStatusReporter? status = null) -> void
 static WorkerKit.Hosting.DependencyInjection.WorkerStateObserverServiceCollectionExtensions.AddWorkerStateObserver<TObserver>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static WorkerKit.Hosting.DependencyInjection.WorkerStateObserverServiceCollectionExtensions.AddWorkerStateObserver<TObserver>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+WorkerKit.Hosting.DependencyInjection.ContinuousWorkerServiceCollectionExtensions
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.Action.get -> WorkerKit.Hosting.Workers.InactivityAction
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.Action.set -> void
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.ActivityWatchdogOptions() -> void
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.CheckInterval.get -> System.TimeSpan
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.CheckInterval.set -> void
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.InactivityTimeout.get -> System.TimeSpan?
+WorkerKit.Hosting.Workers.ActivityWatchdogOptions.InactivityTimeout.set -> void
+WorkerKit.Hosting.Workers.ContinuousWorker
+WorkerKit.Hosting.Workers.ContinuousWorker.ClearDegraded() -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
+WorkerKit.Hosting.Workers.ContinuousWorker.ContinuousWorker(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.ContinuousWorker(WorkerKit.Hosting.Workers.WorkerContext! context, string? workerName) -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+WorkerKit.Hosting.Workers.ContinuousWorker.ReportActivity() -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.ReportSuccess() -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.SetDegraded(string! reason) -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.SetDetail(string! key, string? value) -> void
+WorkerKit.Hosting.Workers.ContinuousWorker.State.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.ContinuousWorkerOptions() -> void
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Enabled.get -> bool
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Enabled.set -> void
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Restart.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Restart.set -> void
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Watchdog.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions!
+WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Watchdog.set -> void
+WorkerKit.Hosting.Workers.InactivityAction
+WorkerKit.Hosting.Workers.InactivityAction.MarkDegraded = 0 -> WorkerKit.Hosting.Workers.InactivityAction
+WorkerKit.Hosting.Workers.InactivityAction.MarkDegradedAndRecycle = 2 -> WorkerKit.Hosting.Workers.InactivityAction
+WorkerKit.Hosting.Workers.InactivityAction.Recycle = 1 -> WorkerKit.Hosting.Workers.InactivityAction
+WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior
+WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior.KeepFaulted = 0 -> WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior
+WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior.StopHost = 1 -> WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior
+WorkerKit.Hosting.Workers.WorkerRestartPolicy
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.BackoffMultiplier.get -> double
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.BackoffMultiplier.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.ComputeDelay(int attempt, double? jitterSample = null) -> System.TimeSpan
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.InitialDelay.get -> System.TimeSpan
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.InitialDelay.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.IsPermanent.get -> System.Func<System.Exception!, bool>?
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.IsPermanent.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.JitterRatio.get -> double
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.JitterRatio.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.MaxDelay.get -> System.TimeSpan
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.MaxDelay.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.MaxRestarts.get -> int?
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.MaxRestarts.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.OnExhausted.get -> WorkerKit.Hosting.Workers.WorkerRestartExhaustedBehavior
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.OnExhausted.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.ResetAfter.get -> System.TimeSpan
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.ResetAfter.set -> void
+WorkerKit.Hosting.Workers.WorkerRestartPolicy.WorkerRestartPolicy() -> void
+abstract WorkerKit.Hosting.Workers.ContinuousWorker.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+const WorkerKit.Hosting.Workers.ContinuousWorkerOptions.SectionName = "Workers:Continuous" -> string!
+override sealed WorkerKit.Hosting.Workers.ContinuousWorker.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Hosting.DependencyInjection.ContinuousWorkerServiceCollectionExtensions.AddContinuousWorker<TWorker>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.ContinuousWorkerServiceCollectionExtensions.AddContinuousWorker<TWorker>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! workerName) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static WorkerKit.Hosting.Workers.WorkerRestartPolicy.Default.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
+static WorkerKit.Hosting.Workers.WorkerRestartPolicy.Never.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.IsEnabled.get -> bool
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnInactiveAsync(System.TimeSpan inactiveFor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStoppingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.RestartPolicy.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.WatchdogOptions.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions?
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.WorkerName.get -> string!
