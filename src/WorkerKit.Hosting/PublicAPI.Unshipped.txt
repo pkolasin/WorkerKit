@@ -317,8 +317,6 @@ WorkerKit.Hosting.Workers.NoOpWorkerIterationObserver.IterationStarting(string! 
 WorkerKit.Hosting.Workers.NoOpWorkerIterationObserver.IterationSucceeded(string! workerName, System.TimeSpan duration, int itemCount) -> void
 WorkerKit.Hosting.Workers.NoOpWorkerIterationObserver.NoOpWorkerIterationObserver() -> void
 WorkerKit.Hosting.Workers.PeriodicWorker
-WorkerKit.Hosting.Workers.PeriodicWorker.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
-WorkerKit.Hosting.Workers.PeriodicWorker.Logger.get -> Microsoft.Extensions.Logging.ILogger!
 WorkerKit.Hosting.Workers.PeriodicWorker.PeriodicWorker(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
 WorkerKit.Hosting.Workers.PeriodicWorker.RunIterationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Workers.WorkerIterationResult!>!
 WorkerKit.Hosting.Workers.QueueWorker<T>
@@ -350,7 +348,6 @@ WorkerKit.Hosting.Workers.WorkerIterationStatus.Failed = 1 -> WorkerKit.Hosting.
 WorkerKit.Hosting.Workers.WorkerIterationStatus.Succeeded = 0 -> WorkerKit.Hosting.Workers.WorkerIterationStatus
 abstract WorkerKit.Hosting.Workers.PeriodicWorker.Interval.get -> System.TimeSpan
 abstract WorkerKit.Hosting.Workers.PeriodicWorker.RunOnceAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
-abstract WorkerKit.Hosting.Workers.PeriodicWorker.WorkerName.get -> string!
 abstract WorkerKit.Hosting.Workers.Window.NextOccurrence(System.DateTimeOffset now) -> System.DateTimeOffset
 const WorkerKit.Hosting.Cli.ExitCodes.Error = 1 -> int
 const WorkerKit.Hosting.Cli.ExitCodes.Success = 0 -> int
@@ -387,8 +384,6 @@ override WorkerKit.Hosting.Telemetry.OtlpLogExportSettings.ToString() -> string!
 override WorkerKit.Hosting.Telemetry.TelemetryIdentity.Equals(object? obj) -> bool
 override WorkerKit.Hosting.Telemetry.TelemetryIdentity.GetHashCode() -> int
 override WorkerKit.Hosting.Telemetry.TelemetryIdentity.ToString() -> string!
-override WorkerKit.Hosting.Workers.PeriodicWorker.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
-override WorkerKit.Hosting.Workers.QueueWorker<T>.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
 override WorkerKit.Hosting.Workers.QueueWorker<T>.Interval.get -> System.TimeSpan
 override WorkerKit.Hosting.Workers.QueueWorker<T>.IsEnabled.get -> bool
 override WorkerKit.Hosting.Workers.QueueWorker<T>.LogDisabled() -> void
@@ -472,8 +467,6 @@ static WorkerKit.Hosting.WorkerHostDefaults.ApplicationName.get -> string!
 static WorkerKit.Hosting.WorkerHostDefaults.ServiceName.get -> string!
 static WorkerKit.Hosting.WorkerHostDefaults.ServiceNameFor(string! instanceName) -> string!
 static WorkerKit.Hosting.Workers.Window.DailyAt(System.TimeOnly time, System.TimeZoneInfo! timeZone) -> WorkerKit.Hosting.Workers.Window!
-virtual WorkerKit.Hosting.Workers.PeriodicWorker.IsEnabled.get -> bool
-virtual WorkerKit.Hosting.Workers.PeriodicWorker.LogDisabled() -> void
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.Window.get -> WorkerKit.Hosting.Workers.Window?
 WorkerKit.Hosting.Cli.Handlers.HealthHandler
@@ -545,8 +538,6 @@ WorkerKit.Hosting.Workers.CronSchedule.GetNextOccurrence(System.DateTimeOffset f
 WorkerKit.Hosting.Workers.CronSchedule.IncludeSeconds.get -> bool
 WorkerKit.Hosting.Workers.CronSchedule.TimeZone.get -> System.TimeZoneInfo!
 WorkerKit.Hosting.Workers.ScheduledWorker
-WorkerKit.Hosting.Workers.ScheduledWorker.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
-WorkerKit.Hosting.Workers.ScheduledWorker.Logger.get -> Microsoft.Extensions.Logging.ILogger!
 WorkerKit.Hosting.Workers.ScheduledWorker.RunIterationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Workers.WorkerIterationResult!>!
 WorkerKit.Hosting.Workers.ScheduledWorker.ScheduledWorker(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
 WorkerKit.Hosting.Workers.ScheduledWorkerOptions
@@ -564,18 +555,14 @@ WorkerKit.Hosting.Workers.ScheduledWorkerOptions.TimeZone.get -> string!
 WorkerKit.Hosting.Workers.ScheduledWorkerOptions.TimeZone.set -> void
 abstract WorkerKit.Hosting.Workers.ScheduledWorker.RunOnceAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
 abstract WorkerKit.Hosting.Workers.ScheduledWorker.Schedule.get -> WorkerKit.Hosting.Workers.CronSchedule!
-abstract WorkerKit.Hosting.Workers.ScheduledWorker.WorkerName.get -> string!
 const WorkerKit.Hosting.Workers.CronSchedule.DefaultTimeZoneId = "UTC" -> string!
 const WorkerKit.Hosting.Workers.ScheduledWorkerOptions.SectionName = "Scheduled" -> string!
-override WorkerKit.Hosting.Workers.ScheduledWorker.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
 static WorkerKit.Hosting.DependencyInjection.ScheduledServiceCollectionExtensions.AddScheduledWorker<TWorker>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static WorkerKit.Hosting.DependencyInjection.ScheduledServiceCollectionExtensions.AddScheduledWorker<TWorker>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! workerName) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Hosting.Workers.CronSchedule.Parse(string! expression, System.TimeZoneInfo? timeZone = null, bool includeSeconds = false) -> WorkerKit.Hosting.Workers.CronSchedule!
 static WorkerKit.Hosting.Workers.CronSchedule.ResolveTimeZone(string? timeZoneId) -> System.TimeZoneInfo!
 static WorkerKit.Hosting.Workers.CronSchedule.TryParse(string? expression, out WorkerKit.Hosting.Workers.CronSchedule? schedule, System.TimeZoneInfo? timeZone = null, bool includeSeconds = false) -> bool
 static WorkerKit.Hosting.Workers.CronSchedule.TryResolveTimeZone(string? timeZoneId, out System.TimeZoneInfo? timeZone, out string? error) -> bool
-virtual WorkerKit.Hosting.Workers.ScheduledWorker.IsEnabled.get -> bool
-virtual WorkerKit.Hosting.Workers.ScheduledWorker.LogDisabled() -> void
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.RunOnStartup.get -> bool
 static WorkerKit.Hosting.DependencyInjection.InfrastructureServiceCollectionExtensions.AddWorkerKitInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, bool httpHealthListener = true) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -840,15 +827,11 @@ WorkerKit.Hosting.Workers.ActivityWatchdogOptions.InactivityTimeout.get -> Syste
 WorkerKit.Hosting.Workers.ActivityWatchdogOptions.InactivityTimeout.set -> void
 WorkerKit.Hosting.Workers.ContinuousWorker
 WorkerKit.Hosting.Workers.ContinuousWorker.ClearDegraded() -> void
-WorkerKit.Hosting.Workers.ContinuousWorker.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
 WorkerKit.Hosting.Workers.ContinuousWorker.ContinuousWorker(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
 WorkerKit.Hosting.Workers.ContinuousWorker.ContinuousWorker(WorkerKit.Hosting.Workers.WorkerContext! context, string? workerName) -> void
-WorkerKit.Hosting.Workers.ContinuousWorker.Logger.get -> Microsoft.Extensions.Logging.ILogger!
 WorkerKit.Hosting.Workers.ContinuousWorker.ReportActivity() -> void
 WorkerKit.Hosting.Workers.ContinuousWorker.ReportSuccess() -> void
 WorkerKit.Hosting.Workers.ContinuousWorker.SetDegraded(string! reason) -> void
-WorkerKit.Hosting.Workers.ContinuousWorker.SetDetail(string! key, string? value) -> void
-WorkerKit.Hosting.Workers.ContinuousWorker.State.get -> WorkerKit.Abstractions.Workers.WorkerState
 WorkerKit.Hosting.Workers.ContinuousWorkerOptions
 WorkerKit.Hosting.Workers.ContinuousWorkerOptions.ContinuousWorkerOptions() -> void
 WorkerKit.Hosting.Workers.ContinuousWorkerOptions.Enabled.get -> bool
@@ -885,18 +868,15 @@ WorkerKit.Hosting.Workers.WorkerRestartPolicy.ResetAfter.set -> void
 WorkerKit.Hosting.Workers.WorkerRestartPolicy.WorkerRestartPolicy() -> void
 abstract WorkerKit.Hosting.Workers.ContinuousWorker.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 const WorkerKit.Hosting.Workers.ContinuousWorkerOptions.SectionName = "Workers:Continuous" -> string!
-override sealed WorkerKit.Hosting.Workers.ContinuousWorker.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
 static WorkerKit.Hosting.DependencyInjection.ContinuousWorkerServiceCollectionExtensions.AddContinuousWorker<TWorker>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static WorkerKit.Hosting.DependencyInjection.ContinuousWorkerServiceCollectionExtensions.AddContinuousWorker<TWorker>(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, string! workerName) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
 static WorkerKit.Hosting.Workers.WorkerRestartPolicy.Default.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
 static WorkerKit.Hosting.Workers.WorkerRestartPolicy.Never.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.IsEnabled.get -> bool
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnInactiveAsync(System.TimeSpan inactiveFor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStoppingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.RestartPolicy.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.WatchdogOptions.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions?
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.WorkerName.get -> string!
 WorkerKit.Hosting.DependencyInjection.ConfiguredWorkersServiceCollectionExtensions
 WorkerKit.Hosting.Validation.ConfiguredWorkersValidator
 WorkerKit.Hosting.Validation.ConfiguredWorkersValidator.ConfiguredWorkersValidator(Microsoft.Extensions.Configuration.IConfiguration! configuration, WorkerKit.Hosting.Workers.WorkerTypeRegistry! registry) -> void
@@ -932,7 +912,6 @@ WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.Instances.get -> System.Colle
 WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.RejectUnknownKeys.get -> bool
 WorkerKit.Hosting.Workers.ConfiguredWorkersOptions.RejectUnknownKeys.set -> void
 WorkerKit.Hosting.Workers.IWorkerInstanceFactory
-WorkerKit.Hosting.Workers.IWorkerInstanceFactory.Create(WorkerKit.Hosting.Workers.ConfiguredWorkerContext! context) -> WorkerKit.Hosting.Workers.ContinuousWorker!
 WorkerKit.Hosting.Workers.IWorkerInstanceFactory.TypeName.get -> string!
 WorkerKit.Hosting.Workers.IWorkerInstanceFactory.Validate(Microsoft.Extensions.Configuration.IConfigurationSection! configuration) -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Hosting.Workers.WorkerTypeRegistry
@@ -1117,15 +1096,7 @@ WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Stopped = 4 -> WorkerKit.Hosting.
 WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingInputs = 1 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
 WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingOutputs = 3 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
 const WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.SectionName = "Workers:Shutdown" -> string!
-override WorkerKit.Hosting.Workers.ContinuousWorker.Dispose() -> void
-override WorkerKit.Hosting.Workers.ContinuousWorker.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-override WorkerKit.Hosting.Workers.ContinuousWorker.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-override WorkerKit.Hosting.Workers.QueueWorker<T>.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-override WorkerKit.Hosting.Workers.QueueWorker<T>.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 static WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions.AddWorkerPipelineShutdown(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-virtual WorkerKit.Hosting.Workers.QueueWorker<T>.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-WorkerKit.Hosting.Workers.ContinuousWorker.WaitIfPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 WorkerKit.Hosting.Workers.WorkerController
 WorkerKit.Hosting.Workers.WorkerController.ControllableWorkers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 WorkerKit.Hosting.Workers.WorkerController.PauseAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
@@ -1134,9 +1105,6 @@ WorkerKit.Hosting.Workers.WorkerController.ResumeAsync(string! workerName, Syste
 WorkerKit.Hosting.Workers.WorkerController.StartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
 WorkerKit.Hosting.Workers.WorkerController.StopAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
 WorkerKit.Hosting.Workers.WorkerController.WorkerController(WorkerKit.Abstractions.Workers.IWorkerStatusRegistry! statusRegistry) -> void
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-virtual WorkerKit.Hosting.Workers.ContinuousWorker.PauseTimeout.get -> System.TimeSpan
 WorkerKit.Hosting.Cli.Handlers.WorkersHandler.ExecuteControlAsync(string! workerName, WorkerKit.Abstractions.Workers.WorkerControlAction action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 WorkerKit.Hosting.Cli.Handlers.WorkersHandler.WorkersHandler(WorkerKit.Abstractions.Commands.ICommandOutput! output, WorkerKit.Abstractions.Workers.IWorkerStatusReader! reader, WorkerKit.Hosting.Ipc.IpcClient? ipcClient) -> void
 WorkerKit.Hosting.Ipc.IpcClient
@@ -1165,3 +1133,34 @@ const WorkerKit.Hosting.Ipc.IpcOptions.SectionName = "Ipc" -> string!
 override WorkerKit.Hosting.Ipc.IpcServer.Dispose() -> void
 static WorkerKit.Hosting.Ipc.IpcEndpoint.GetUnixSocketPath(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
 static WorkerKit.Hosting.Ipc.IpcEndpoint.GetWindowsPipeName(WorkerKit.Abstractions.Instances.IInstanceContext! instance) -> string!
+
+WorkerKit.Hosting.Health.WorkerHeartbeatHealthCheck.WorkerHeartbeatHealthCheck(WorkerKit.Abstractions.Workers.IWorkerHeartbeat! heartbeat, System.TimeProvider! time, WorkerKit.Abstractions.Workers.IWorkerStatusRegistry? statusRegistry) -> void
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase?
+WorkerKit.Hosting.Workers.ConfiguredWorkerInstanceOptions.ShutdownPhase.set -> void
+WorkerKit.Hosting.Workers.IWorkerInstanceFactory.Create(WorkerKit.Hosting.Workers.ConfiguredWorkerContext! context) -> WorkerKit.Hosting.Workers.WorkerBase!
+WorkerKit.Hosting.Workers.WorkerBase
+WorkerKit.Hosting.Workers.WorkerBase.Context.get -> WorkerKit.Hosting.Workers.WorkerContext!
+WorkerKit.Hosting.Workers.WorkerBase.IsPaused.get -> bool
+WorkerKit.Hosting.Workers.WorkerBase.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+WorkerKit.Hosting.Workers.WorkerBase.SetDetail(string! key, string? value) -> void
+WorkerKit.Hosting.Workers.WorkerBase.State.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Hosting.Workers.WorkerBase.WaitIfPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+WorkerKit.Hosting.Workers.WorkerBase.WorkerBase(WorkerKit.Hosting.Workers.WorkerContext! context) -> void
+WorkerKit.Hosting.Workers.WorkerBase.WorkerBase(WorkerKit.Hosting.Workers.WorkerContext! context, string? workerName) -> void
+abstract WorkerKit.Hosting.Workers.WorkerBase.WorkerName.get -> string!
+override WorkerKit.Hosting.Workers.ContinuousWorker.LogDisabled() -> void
+override WorkerKit.Hosting.Workers.ContinuousWorker.WorkerName.get -> string!
+override WorkerKit.Hosting.Workers.PeriodicWorker.ExecuteWorkerAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.QueueWorker<T>.ExecuteWorkerAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.ScheduledWorker.ExecuteWorkerAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.WorkerBase.Dispose() -> void
+override WorkerKit.Hosting.Workers.WorkerBase.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.WorkerBase.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override sealed WorkerKit.Hosting.Workers.WorkerBase.ExecuteAsync(System.Threading.CancellationToken stoppingToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.WorkerBase.ExecuteWorkerAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.WorkerBase.IsEnabled.get -> bool
+virtual WorkerKit.Hosting.Workers.WorkerBase.LogDisabled() -> void
+virtual WorkerKit.Hosting.Workers.WorkerBase.OnPausedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.WorkerBase.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual WorkerKit.Hosting.Workers.WorkerBase.PauseTimeout.get -> System.TimeSpan
+virtual WorkerKit.Hosting.Workers.WorkerBase.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase

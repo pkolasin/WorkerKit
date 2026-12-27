@@ -29,7 +29,7 @@ public sealed class WorkerTypeRegistry
     }
 
     /// <summary>Registers a delegate factory and optional validator for <paramref name="typeName"/>.</summary>
-    /// <typeparam name="TWorker">Concrete <see cref="ContinuousWorker"/> type.</typeparam>
+    /// <typeparam name="TWorker">Concrete <see cref="WorkerBase"/> type.</typeparam>
     /// <param name="typeName">Type name referenced by the <c>Type</c> configuration key.</param>
     /// <param name="factory">Delegate that creates a worker instance from <see cref="ConfiguredWorkerContext"/>.</param>
     /// <param name="validate">Optional delegate that validates type-specific configuration keys.</param>
@@ -41,7 +41,7 @@ public sealed class WorkerTypeRegistry
         string typeName,
         Func<ConfiguredWorkerContext, TWorker> factory,
         Func<IConfigurationSection, IReadOnlyList<string>>? validate = null)
-        where TWorker : ContinuousWorker
+        where TWorker : WorkerBase
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(typeName);
         ArgumentNullException.ThrowIfNull(factory);
@@ -94,7 +94,7 @@ public sealed class WorkerTypeRegistry
     private sealed record RegisteredType(IWorkerInstanceFactory Factory, bool HasCustomValidator);
 
     private sealed class DelegateWorkerInstanceFactory<TWorker> : IWorkerInstanceFactory
-        where TWorker : ContinuousWorker
+        where TWorker : WorkerBase
     {
         private readonly Func<ConfiguredWorkerContext, TWorker> _factory;
         private readonly Func<IConfigurationSection, IReadOnlyList<string>>? _validate;
@@ -111,7 +111,7 @@ public sealed class WorkerTypeRegistry
 
         public string TypeName { get; }
 
-        public ContinuousWorker Create(ConfiguredWorkerContext context) => _factory(context);
+        public WorkerBase Create(ConfiguredWorkerContext context) => _factory(context);
 
         public IReadOnlyList<string> Validate(IConfigurationSection configuration)
             => _validate is null ? [] : _validate(configuration) ?? [];

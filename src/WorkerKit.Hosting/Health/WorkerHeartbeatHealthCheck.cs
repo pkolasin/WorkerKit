@@ -7,19 +7,35 @@ namespace WorkerKit.Hosting.Health;
 /// <summary>
 /// Scores <see cref="IWorkerHeartbeat.Snapshot"/> with <see cref="WorkerHeartbeatRules.Evaluate"/>.
 /// The result status is the worst worker. An empty snapshot is Healthy.
+/// Workers that are intentionally <see cref="WorkerState.Paused"/>, <see cref="WorkerState.Stopped"/>,
+/// or <see cref="WorkerState.Disabled"/> in <see cref="IWorkerStatusRegistry"/> do not trigger stale-heartbeat failures.
 /// </summary>
 public sealed class WorkerHeartbeatHealthCheck : IHealthCheck
 {
     private readonly IWorkerHeartbeat _heartbeat;
     private readonly TimeProvider _time;
+    private readonly IWorkerStatusRegistry? _statusRegistry;
 
     /// <summary>Stores the heartbeat source and the clock used as the current time.</summary>
     /// <param name="heartbeat">Registered workers to score.</param>
     /// <param name="time">Supplies <see cref="TimeProvider.GetUtcNow"/> for the grace comparison.</param>
     public WorkerHeartbeatHealthCheck(IWorkerHeartbeat heartbeat, TimeProvider time)
+        : this(heartbeat, time, statusRegistry: null)
+    {
+    }
+
+    /// <summary>Stores the heartbeat source, clock, and optional worker status registry.</summary>
+    /// <param name="heartbeat">Registered workers to score.</param>
+    /// <param name="time">Supplies <see cref="TimeProvider.GetUtcNow"/> for the grace comparison.</param>
+    /// <param name="statusRegistry">Optional worker status registry used to suppress stale-heartbeat alerts for intentionally paused or stopped workers.</param>
+    public WorkerHeartbeatHealthCheck(
+        IWorkerHeartbeat heartbeat,
+        TimeProvider time,
+        IWorkerStatusRegistry? statusRegistry)
     {
         _heartbeat = heartbeat;
         _time = time;
+        _statusRegistry = statusRegistry;
     }
 
     /// <summary>
@@ -36,7 +52,18 @@ public sealed class WorkerHeartbeatHealthCheck : IHealthCheck
         var worst = HealthStatus.Healthy;
         foreach (var worker in _heartbeat.Snapshot())
         {
-            var status = WorkerHeartbeatRules.Evaluate(worker, now);
+            HealthStatus status;
+            if (_statusRegistry is not null
+                && _statusRegistry.TryGet(worker.Name, out var snapshot)
+                && snapshot.State is WorkerState.Paused or WorkerState.Stopped or WorkerState.Disabled)
+            {
+                status = HealthStatus.Healthy;
+            }
+            else
+            {
+                status = WorkerHeartbeatRules.Evaluate(worker, now);
+            }
+
             data[worker.Name] = WorkerData(worker, status);
             worst = WorkerHeartbeatRules.Worse(worst, status);
         }

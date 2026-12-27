@@ -1,3 +1,4 @@
+using WorkerKit.Abstractions.Pipeline;
 using WorkerKit.Hosting.Workers;
 
 namespace WorkerKit.Hosting.Validation;
@@ -13,6 +14,7 @@ public sealed class ConfiguredWorkersValidator : IValidateOptions<ConfiguredWork
     {
         "Type",
         "Enabled",
+        "ShutdownPhase",
         "Restart",
         "Watchdog",
     };
@@ -83,6 +85,15 @@ public sealed class ConfiguredWorkersValidator : IValidateOptions<ConfiguredWork
             if (!string.IsNullOrWhiteSpace(rawEnabled) && !bool.TryParse(rawEnabled, out _))
             {
                 failures.Add($"{prefix}:Enabled is not a valid boolean ('{rawEnabled}').");
+            }
+
+            var rawShutdownPhase = instanceSection["ShutdownPhase"]?.Trim();
+            if (!string.IsNullOrWhiteSpace(rawShutdownPhase)
+                && (int.TryParse(rawShutdownPhase, out _)
+                    || !Enum.TryParse<WorkerPipelinePhase>(rawShutdownPhase, ignoreCase: true, out var parsedPhase)
+                    || !Enum.IsDefined(parsedPhase)))
+            {
+                failures.Add($"{prefix}:ShutdownPhase is not a valid WorkerPipelinePhase ('{rawShutdownPhase}'). Allowed values: None, Input, Output.");
             }
 
             ContinuousWorkerOptionsBinding.ValidateRestartAndWatchdog(

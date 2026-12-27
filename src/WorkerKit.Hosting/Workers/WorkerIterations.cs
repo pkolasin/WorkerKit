@@ -9,7 +9,7 @@ public interface IWorkerIterations
 {
     /// <summary>
     /// Runs one iteration and records the heartbeat. Does not delay and ignores
-    /// <see cref="PeriodicWorker.IsEnabled"/> and <see cref="ScheduledWorker.IsEnabled"/>.
+    /// <see cref="WorkerBase.IsEnabled"/> and <see cref="WorkerBase.IsEnabled"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the iteration.</param>
     /// <returns>The outcome of that single pass.</returns>
@@ -18,12 +18,12 @@ public interface IWorkerIterations
 
 /// <summary>
 /// One claim batch of a <see cref="QueueWorker{T}"/>.
-/// <see cref="RunBatchAsync"/> ignores <see cref="PeriodicWorker.IsEnabled"/>.
+/// <see cref="RunBatchAsync"/> ignores <see cref="WorkerBase.IsEnabled"/>.
 /// <see cref="PeriodicWorker.OnStartingAsync"/> runs on the first call for that instance, then not again.
 /// </summary>
 public interface IQueueBatches : IWorkerIterations
 {
-    /// <summary>One claim batch. Does not sleep and ignores <see cref="PeriodicWorker.IsEnabled"/>.</summary>
+    /// <summary>One claim batch. Does not sleep and ignores <see cref="WorkerBase.IsEnabled"/>.</summary>
     /// <param name="cancellationToken">Cancels the batch.</param>
     /// <returns>The outcome of that claim. An empty queue is still a success.</returns>
     Task<WorkerIterationResult> RunBatchAsync(CancellationToken cancellationToken = default);

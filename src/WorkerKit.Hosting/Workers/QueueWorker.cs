@@ -2,9 +2,8 @@ using System.Diagnostics;
 using WorkerKit.Hosting.Telemetry;
 
 using WorkerKit.Abstractions.Options;
-using WorkerKit.Abstractions.Pipeline;
 using WorkerKit.Abstractions.Queues;
-using WorkerKit.Hosting.Pipeline;
+using WorkerKit.Abstractions.Workers;
 namespace WorkerKit.Hosting.Workers;
 
 /// <summary>
@@ -46,12 +45,11 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     private readonly IWorkQueue<T> _queue;
     private readonly WorkerTelemetry? _telemetry;
     private TimeSpan? _idle;
-    private WorkerShutdownCoordinator? _shutdownCoordinator;
 
     /// <summary>Stores the queue and the named options monitor, then passes <paramref name="context"/> to <see cref="PeriodicWorker"/>.</summary>
     /// <param name="context">Scopes, heartbeat, observer, logger factory, telemetry, and clock.</param>
     /// <param name="queue">Queue this worker claims.</param>
-    /// <param name="options">Named <see cref="QueueWorkerOptions"/>. The name read later is <see cref="PeriodicWorker.WorkerName"/>.</param>
+    /// <param name="options">Named <see cref="QueueWorkerOptions"/>. The name read later is <see cref="WorkerBase.WorkerName"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="context"/>, <paramref name="queue"/>, or <paramref name="options"/> is null.</exception>
     protected QueueWorker(
         WorkerContext context,
@@ -70,6 +68,8 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     /// <summary>Named <see cref="QueueWorkerOptions"/> monitor passed to the constructor.</summary>
     protected IOptionsMonitor<QueueWorkerOptions> Options { get; }
 
+    internal override WorkerKind StatusKind => WorkerKind.Queue;
+
     /// <summary>
     /// Delay until the next claim. Empty batches back off from <see cref="QueueWorkerOptions.MinIdleDelay"/>
     /// up to <see cref="QueueWorkerOptions.MaxIdleDelay"/>. The first read is the max, so the heartbeat grace
@@ -84,60 +84,26 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         }
     }
 
-    /// <summary><see cref="QueueWorkerOptions.Enabled"/> for this worker. The hosted loop stops when it is false.</summary>
+    /// <summary><see cref="QueueWorkerOptions.Enabled"/> for this worker (or the configured instance <c>Enabled</c> override when hosted via <see cref="ConfiguredWorkerHost"/>). The hosted loop stops when it is false.</summary>
     /// <remarks>
     /// The options property defaults to <see langword="false"/>.
     /// A false value logs once and does not register a heartbeat.
     /// <see cref="RunBatchAsync"/> and <see cref="PeriodicWorker.RunIterationAsync"/> ignore it.
     /// </remarks>
-    protected override bool IsEnabled => Options.Get(WorkerName).Enabled;
-
-    /// <summary>Declares this queue worker's role in two-phase ordered pipeline shutdown. Default is <see cref="WorkerPipelinePhase.None"/>.</summary>
-    protected virtual WorkerPipelinePhase ShutdownPhase => WorkerPipelinePhase.None;
-
-    /// <inheritdoc />
-    public override Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (ShutdownPhase != WorkerPipelinePhase.None)
-        {
-            using var scope = Context.Scopes.CreateScope();
-            _shutdownCoordinator = scope.ServiceProvider.GetService<WorkerShutdownCoordinator>();
-        }
-
-        return base.StartAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        if (ShutdownPhase == WorkerPipelinePhase.Output && _shutdownCoordinator is not null)
-        {
-            await _shutdownCoordinator.WaitForOutputsAllowedAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        await base.StopAsync(cancellationToken).ConfigureAwait(false);
-    }
+    protected override bool IsEnabled => ConfiguredEnabled ?? Options.Get(WorkerName).Enabled;
 
     /// <summary>
-    /// When <see cref="IsEnabled"/> is false, logs that this queue worker is disabled and returns.
-    /// Otherwise logs that it started, runs <see cref="PeriodicWorker.ExecuteAsync"/>, and logs that it stopped when the loop ends.
+    /// Logs that this queue worker started, runs <see cref="PeriodicWorker.ExecuteWorkerAsync"/>, and logs that it stopped when the loop ends.
     /// </summary>
-    /// <param name="stoppingToken">Passed to <see cref="PeriodicWorker.ExecuteAsync"/>.</param>
-    /// <returns>A task that completes when the worker is disabled or the periodic loop stops.</returns>
+    /// <param name="cancellationToken">Passed to <see cref="PeriodicWorker.ExecuteWorkerAsync"/>.</param>
+    /// <returns>A task that completes when the periodic loop stops.</returns>
     /// <exception cref="InvalidOperationException">The idle interval is zero or negative when the heartbeat is first registered.</exception>
-    /// <remarks>The disabled path does not register a heartbeat. The start and stop lines are not written by <see cref="PeriodicWorker"/>.</remarks>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteWorkerAsync(CancellationToken cancellationToken)
     {
-        if (!IsEnabled)
-        {
-            LogDisabled();
-            return;
-        }
-
         Logger.LogInformation("Queue worker {Worker} started", WorkerName);
         try
         {
-            await base.ExecuteAsync(stoppingToken).ConfigureAwait(false);
+            await base.ExecuteWorkerAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -146,14 +112,14 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     }
 
     /// <summary>Logs <c>Queue worker {Worker} is disabled</c>.</summary>
-    /// <remarks><see cref="PeriodicWorker.LogDisabled"/> logs a different message. This override is the one the hosted loop calls.</remarks>
+    /// <remarks><see cref="WorkerBase.LogDisabled"/> logs a different message. This override is the one the hosted loop calls.</remarks>
     protected override void LogDisabled()
     {
         Logger.LogInformation("Queue worker {Worker} is disabled", WorkerName);
     }
 
     /// <summary>
-    /// One claim batch. Ignores <see cref="PeriodicWorker.IsEnabled"/>, does not sleep, and runs
+    /// One claim batch. Ignores <see cref="WorkerBase.IsEnabled"/>, does not sleep, and runs
     /// <see cref="PeriodicWorker.OnStartingAsync"/> only the first time for this instance.
     /// </summary>
     /// <param name="cancellationToken">Passed to <see cref="PeriodicWorker.RunIterationAsync"/>.</param>
