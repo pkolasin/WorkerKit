@@ -70,6 +70,53 @@ await restClient.PostFormAsync(
 
 Use `RestUri.AppendQuery(path, query)` whenever you need the same escaping and null-filtering rules manually. For custom per-request headers (such as idempotency keys or webhook/CloudEvents headers), construct an `HttpRequestMessage` and call `SendAsync`.
 
+## PATCH: JSON Merge Patch, JSON Patch, and `If-Match`
+
+`WorkerRestClient` supports three PATCH styles. Every PATCH method accepts an optional `If-Match` value for optimistic concurrency; pass it after the `CancellationToken`. The header is sent only when the value is not null or white space, and the value is sent exactly as supplied (include quotes for a strong ETag, for example `"\"v1\""`).
+
+| Method | Body | `Content-Type` |
+| --- | --- | --- |
+| `PatchAsync` | JSON DTO serialized with `JsonTypeInfo<TRequest>` or the registered context | `application/json` |
+| `PatchMergeAsync` | `JsonMergePatch` | `application/merge-patch+json` |
+| `PatchJsonAsync` | `JsonPatch` | `application/json-patch+json` |
+
+Each style has a no-body overload, a `<TResponse>` overload, and a `<TResponse, TError>` overload that returns `RestResult<TResponse, TError>`. Response and error types can be passed as explicit `JsonTypeInfo<T>` arguments or resolved from the registered `JsonSerializerContext`.
+
+### JSON Merge Patch (RFC 7396)
+
+`JsonMergePatch` is a reflection-free builder. A property that is not mentioned stays unchanged, `Clear` writes JSON `null` so the server removes the property, and `Set` writes a new value. Setting the same property twice keeps the last value.
+
+```csharp
+var patch = JsonMergePatch.Create()
+    .Set("name", "Renamed")
+    .Set("retries", 3)
+    .Clear("description")                                   // "description": null
+    .Set("address", JsonMergePatch.Create().Set("city", "Praha"))
+    .Set("tags", new[] { "a", "b" }, AppJsonContext.Default.StringArray);
+
+await restClient.PatchMergeAsync("items/42", patch, cancellationToken, "\"v7\"");
+```
+
+### JSON Patch (RFC 6902)
+
+`JsonPatch` builds an ordered array of operations: `Add`, `Remove`, `Replace`, `Move`, `Copy`, and `Test`. Use `AddNull`, `ReplaceNull`, and `TestNull` to use JSON `null` as the value. Paths and `from` values are JSON Pointers (RFC 6901): the empty string addresses the whole document, and any other pointer must start with `/`. Invalid pointers throw `ArgumentException` when the operation is added.
+
+```csharp
+var patch = JsonPatch.Create()
+    .Test("/version", 7)
+    .Replace("/name", "Renamed")
+    .Add("/tags/-", "new")
+    .Remove("/obsolete")
+    .Move("/draft", "/published")
+    .Copy("/published", "/backup");
+
+var result = await restClient.PatchJsonAsync<Item, ApiProblem>(
+    "items/42",
+    patch,
+    cancellationToken,
+    "\"v7\"");
+```
+
 ## Error handling: `RestClientException` and `RestResult<TValue, TError>`
 
 - **Default overloads** throw `RestClientException : HttpRequestException` on non-2xx responses. `RestClientException` carries:

@@ -266,47 +266,80 @@ public sealed class WorkerRestClient
     // ---------- PATCH ----------
 
     /// <summary>Sends a PATCH request with a JSON body and verifies a 2xx response.</summary>
+    public Task PatchAsync<TRequest>(
+        string path,
+        TRequest body,
+        JsonTypeInfo<TRequest> requestTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchAsync(path, body, requestTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition, and verifies a 2xx response.</summary>
     public async Task PatchAsync<TRequest>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ifMatch)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
+        ApplyIfMatch(request, ifMatch);
         await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PATCH request with a JSON body and deserializes the JSON response.</summary>
+    public Task<TResponse> PatchAsync<TRequest, TResponse>(
+        string path,
+        TRequest body,
+        JsonTypeInfo<TRequest> requestTypeInfo,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchAsync(path, body, requestTypeInfo, responseTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition, and deserializes the JSON response.</summary>
     public async Task<TResponse> PatchAsync<TRequest, TResponse>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
         JsonTypeInfo<TResponse> responseTypeInfo,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ifMatch)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
+        ApplyIfMatch(request, ifMatch);
         return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PATCH request with a JSON body and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchAsync<TRequest, TResponse, TError>(
+        string path,
+        TRequest body,
+        JsonTypeInfo<TRequest> requestTypeInfo,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        JsonTypeInfo<TError> errorTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchAsync(path, body, requestTypeInfo, responseTypeInfo, errorTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
     public async Task<RestResult<TResponse, TError>> PatchAsync<TRequest, TResponse, TError>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
         JsonTypeInfo<TResponse> responseTypeInfo,
         JsonTypeInfo<TError> errorTypeInfo,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ifMatch)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         ArgumentNullException.ThrowIfNull(errorTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
+        ApplyIfMatch(request, ifMatch);
         return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
@@ -330,6 +363,223 @@ public sealed class WorkerRestClient
         TRequest body,
         CancellationToken cancellationToken) =>
         PatchAsync(path, body, ResolveTypeInfo<TRequest>(), ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken);
+
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition using the configured <see cref="JsonContext"/>.</summary>
+    public Task PatchAsync<TRequest>(
+        string path,
+        TRequest body,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchAsync(path, body, ResolveTypeInfo<TRequest>(), cancellationToken, ifMatch);
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition, and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
+    public Task<TResponse> PatchAsync<TRequest, TResponse>(
+        string path,
+        TRequest body,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchAsync(path, body, ResolveTypeInfo<TRequest>(), ResolveTypeInfo<TResponse>(), cancellationToken, ifMatch);
+
+    /// <summary>Sends a PATCH request with a JSON body and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/> using the configured <see cref="JsonContext"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchAsync<TRequest, TResponse, TError>(
+        string path,
+        TRequest body,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchAsync(path, body, ResolveTypeInfo<TRequest>(), ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken, ifMatch);
+
+
+    // ---------- PatchMergeAsync ----------
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and verifies a 2xx response.</summary>
+    public Task PatchMergeAsync(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken) =>
+        PatchMergeAsync(path, patch, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and an optional <c>If-Match</c> precondition, and verifies a 2xx response.</summary>
+    public async Task PatchMergeAsync(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        using var request = CreatePatchRequest(path, patch, "application/merge-patch+json", ifMatch);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and deserializes the JSON response using <paramref name="responseTypeInfo"/>.</summary>
+    public Task<TResponse> PatchMergeAsync<TResponse>(
+        string path,
+        JsonMergePatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchMergeAsync(path, patch, responseTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and an optional <c>If-Match</c> precondition, and deserializes the JSON response using <paramref name="responseTypeInfo"/>.</summary>
+    public async Task<TResponse> PatchMergeAsync<TResponse>(
+        string path,
+        JsonMergePatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(responseTypeInfo);
+        using var request = CreatePatchRequest(path, patch, "application/merge-patch+json", ifMatch);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchMergeAsync<TResponse, TError>(
+        string path,
+        JsonMergePatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        JsonTypeInfo<TError> errorTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchMergeAsync(path, patch, responseTypeInfo, errorTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
+    public async Task<RestResult<TResponse, TError>> PatchMergeAsync<TResponse, TError>(
+        string path,
+        JsonMergePatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        JsonTypeInfo<TError> errorTypeInfo,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(responseTypeInfo);
+        ArgumentNullException.ThrowIfNull(errorTypeInfo);
+        using var request = CreatePatchRequest(path, patch, "application/merge-patch+json", ifMatch);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
+    public Task<TResponse> PatchMergeAsync<TResponse>(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken) =>
+        PatchMergeAsync(path, patch, ResolveTypeInfo<TResponse>(), cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and an optional <c>If-Match</c> precondition, and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
+    public Task<TResponse> PatchMergeAsync<TResponse>(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchMergeAsync(path, patch, ResolveTypeInfo<TResponse>(), cancellationToken, ifMatch);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/> using the configured <see cref="JsonContext"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchMergeAsync<TResponse, TError>(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken) =>
+        PatchMergeAsync(path, patch, ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/merge-patch+json</c> and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/> using the configured <see cref="JsonContext"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchMergeAsync<TResponse, TError>(
+        string path,
+        JsonMergePatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchMergeAsync(path, patch, ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken, ifMatch);
+
+
+    // ---------- PatchJsonAsync ----------
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and verifies a 2xx response.</summary>
+    public Task PatchJsonAsync(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken) =>
+        PatchJsonAsync(path, patch, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and an optional <c>If-Match</c> precondition, and verifies a 2xx response.</summary>
+    public async Task PatchJsonAsync(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        using var request = CreatePatchRequest(path, patch, "application/json-patch+json", ifMatch);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and deserializes the JSON response using <paramref name="responseTypeInfo"/>.</summary>
+    public Task<TResponse> PatchJsonAsync<TResponse>(
+        string path,
+        JsonPatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchJsonAsync(path, patch, responseTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and an optional <c>If-Match</c> precondition, and deserializes the JSON response using <paramref name="responseTypeInfo"/>.</summary>
+    public async Task<TResponse> PatchJsonAsync<TResponse>(
+        string path,
+        JsonPatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(responseTypeInfo);
+        using var request = CreatePatchRequest(path, patch, "application/json-patch+json", ifMatch);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchJsonAsync<TResponse, TError>(
+        string path,
+        JsonPatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        JsonTypeInfo<TError> errorTypeInfo,
+        CancellationToken cancellationToken) =>
+        PatchJsonAsync(path, patch, responseTypeInfo, errorTypeInfo, cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
+    public async Task<RestResult<TResponse, TError>> PatchJsonAsync<TResponse, TError>(
+        string path,
+        JsonPatch patch,
+        JsonTypeInfo<TResponse> responseTypeInfo,
+        JsonTypeInfo<TError> errorTypeInfo,
+        CancellationToken cancellationToken,
+        string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(responseTypeInfo);
+        ArgumentNullException.ThrowIfNull(errorTypeInfo);
+        using var request = CreatePatchRequest(path, patch, "application/json-patch+json", ifMatch);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
+    public Task<TResponse> PatchJsonAsync<TResponse>(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken) =>
+        PatchJsonAsync(path, patch, ResolveTypeInfo<TResponse>(), cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and an optional <c>If-Match</c> precondition, and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
+    public Task<TResponse> PatchJsonAsync<TResponse>(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchJsonAsync(path, patch, ResolveTypeInfo<TResponse>(), cancellationToken, ifMatch);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/> using the configured <see cref="JsonContext"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchJsonAsync<TResponse, TError>(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken) =>
+        PatchJsonAsync(path, patch, ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken, ifMatch: null);
+
+    /// <summary>Sends a PATCH request with <c>application/json-patch+json</c> and an optional <c>If-Match</c> precondition, and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/> using the configured <see cref="JsonContext"/>.</summary>
+    public Task<RestResult<TResponse, TError>> PatchJsonAsync<TResponse, TError>(
+        string path,
+        JsonPatch patch,
+        CancellationToken cancellationToken,
+        string? ifMatch) =>
+        PatchJsonAsync(path, patch, ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken, ifMatch);
 
     // ---------- DELETE ----------
 
@@ -464,6 +714,37 @@ public sealed class WorkerRestClient
         SendAsync(request, ResolveTypeInfo<TResponse>(), ResolveTypeInfo<TError>(), cancellationToken);
 
     // ---------- CORE ----------
+
+
+    private static HttpRequestMessage CreatePatchRequest(string path, JsonMergePatch patch, string mediaType, string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        return CreatePatchRequest(path, patch.ToUtf8Bytes(), mediaType, ifMatch);
+    }
+
+    private static HttpRequestMessage CreatePatchRequest(string path, JsonPatch patch, string mediaType, string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        return CreatePatchRequest(path, patch.ToUtf8Bytes(), mediaType, ifMatch);
+    }
+
+    private static HttpRequestMessage CreatePatchRequest(string path, byte[] bytes, string mediaType, string? ifMatch)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType);
+        var request = new HttpRequestMessage(HttpMethod.Patch, path) { Content = content };
+        ApplyIfMatch(request, ifMatch);
+        return request;
+    }
+
+    private static void ApplyIfMatch(HttpRequestMessage request, string? ifMatch)
+    {
+        if (!string.IsNullOrWhiteSpace(ifMatch))
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+    }
 
     private JsonTypeInfo<T> ResolveTypeInfo<T>()
     {
