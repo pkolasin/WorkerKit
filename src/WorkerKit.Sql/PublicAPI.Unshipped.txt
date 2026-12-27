@@ -475,3 +475,7 @@ WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetDeadLettersAsync(int limit = 100, System
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.RequeueDeadLetterAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.RequeueAllDeadLettersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.PruneAsync(System.TimeSpan? completedOlderThan = null, System.TimeSpan? deadLettersOlderThan = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Sql.Queues.SqlQueuePruneResult!>!
+WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.get -> long?
+WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.set -> void
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

@@ -1,0 +1,39 @@
+namespace WorkerKit.Hosting.Pipeline;
+
+/// <summary>
+/// Bounded in-memory queue supporting pinned batch peek with partial acknowledgment, dead-lettering, and release.
+/// </summary>
+/// <typeparam name="T">Payload type.</typeparam>
+public interface IBatchMessageQueue<T> : IBoundedMessageQueue<T>
+{
+    /// <summary>
+    /// Waits for at least one item and pins up to <paramref name="maxCount"/> items at the head of the queue without removing them.
+    /// </summary>
+    /// <param name="maxCount">Maximum number of items to pin. Must be at least 1.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel waiting.</param>
+    /// <returns>A pinned batch, or an empty batch with <see cref="MessageBatch{T}.IsCompleted"/> set when the queue is completed and drained.</returns>
+    ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes the first <paramref name="count"/> pinned items as completed and unpins any remaining items in FIFO order at the head.
+    /// </summary>
+    /// <param name="count">Number of items from the start of the active batch to acknowledge.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
+    /// <returns>A value task that completes when the batch is acknowledged.</returns>
+    ValueTask AcknowledgeAsync(int count, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves the first <paramref name="count"/> pinned items out of the queue into the dead-letter sink.
+    /// Remaining items stay pinned if any remain, or the batch ends when all pinned items have been handled.
+    /// </summary>
+    /// <param name="count">Number of items from the head of the active batch to dead-letter.</param>
+    /// <param name="reason">Human-readable reason why the items could not be processed.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
+    /// <returns>A value task that completes when the items have been sent to the dead-letter sink.</returns>
+    ValueTask DeadLetterAsync(int count, string reason, CancellationToken cancellationToken = default);
+
+    /// <summary>Unpins the active batch so its items remain at the head of the queue for redelivery.</summary>
+    /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
+    /// <returns>A value task that completes when the batch is released.</returns>
+    ValueTask ReleaseBatchAsync(CancellationToken cancellationToken = default);
+}
