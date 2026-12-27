@@ -1,5 +1,7 @@
+using WorkerKit.Abstractions.Options;
 using WorkerKit.Hosting;
 using WorkerKit.Hosting.DependencyInjection;
+using WorkerKit.Hosting.Http;
 using WorkerKit.Samples.Outbound.Mqtt;
 using WorkerKit.Samples.Outbound.Queue;
 using WorkerKit.Samples.Outbound.Sms;
@@ -33,12 +35,30 @@ public static class OutboundServiceCollectionExtensions
 
         services.AddValidatedOptions<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
         services.AddSingleton<IValidateOptions<SmsOptions>, SmsOptionsValidator>();
-        services.AddHttpClient<TwilioSmsSender>(TwilioSmsSender.HttpClientName, (serviceProvider, client) =>
-        {
-            var timeout = serviceProvider.GetRequiredService<IOptions<SmsOptions>>().Value.TimeoutSeconds;
-            client.BaseAddress = new Uri("https://api.twilio.com/");
-            client.Timeout = TimeSpan.FromSeconds(timeout);
-        });
+        services.AddRestClient(TwilioSmsSender.HttpClientName, configuration.GetSection("Sms:Http"));
+        services.AddOptions<HttpClientEndpointOptions>(TwilioSmsSender.HttpClientName)
+            .PostConfigure<IOptionsMonitor<SmsOptions>>((endpoint, smsMonitor) =>
+            {
+                if (string.IsNullOrWhiteSpace(endpoint.BaseAddress))
+                {
+                    endpoint.BaseAddress = "https://api.twilio.com/";
+                }
+
+                var sms = smsMonitor.CurrentValue;
+                if (endpoint.Auth.Scheme == HttpClientAuthScheme.None
+                    && string.Equals(sms.Provider, SmsOptions.Twilio, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(sms.AccountSid)
+                    && !string.IsNullOrWhiteSpace(sms.AuthToken))
+                {
+                    endpoint.Auth.Scheme = HttpClientAuthScheme.Basic;
+                    endpoint.Auth.Username = sms.AccountSid.Trim();
+                    endpoint.Auth.Password = sms.AuthToken;
+                }
+            });
+        services.AddTransient<TwilioSmsSender>(serviceProvider => new TwilioSmsSender(
+            serviceProvider.GetRequiredService<IWorkerRestClientFactory>().CreateClient(TwilioSmsSender.HttpClientName),
+            serviceProvider.GetRequiredService<IOptionsMonitor<SmsOptions>>(),
+            serviceProvider.GetRequiredService<ILogger<TwilioSmsSender>>()));
         services.AddSingleton<DryRunSmsSender>();
         services.AddSingleton<ISmsSender, RoutingSmsSender>();
 

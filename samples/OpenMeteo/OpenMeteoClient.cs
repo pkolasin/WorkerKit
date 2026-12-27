@@ -1,57 +1,34 @@
-using System.Net.Http.Json;
-using System.Text.Json;
+using System.Globalization;
+using WorkerKit.Hosting.Http;
 
 namespace WorkerKit.Samples.OpenMeteo;
 
 /// <summary>
-/// Typed Open-Meteo client. Base address and resilience come from <see cref="IHttpClientFactory"/>.
+/// AOT-compatible typed Open-Meteo client backed by <see cref="WorkerRestClient"/>.
+/// Base address, headers, TLS, and resilience come from <see cref="HttpClientRegistration"/>.
 /// </summary>
-public sealed class OpenMeteoClient : IOpenMeteoClient
+public sealed class OpenMeteoClient(WorkerRestClient restClient, ILogger<OpenMeteoClient> logger) : IOpenMeteoClient
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly HttpClient _httpClient;
-    private readonly ILogger<OpenMeteoClient> _logger;
-
-    public OpenMeteoClient(HttpClient httpClient, ILogger<OpenMeteoClient> logger)
-    {
-        _httpClient = httpClient;
-        _logger = logger;
-        if (!_httpClient.DefaultRequestHeaders.Accept.Any())
-        {
-            _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        }
-    }
-
     public async Task<OpenMeteoForecast> GetCurrentTemperatureAsync(
         double latitude,
         double longitude,
         CancellationToken cancellationToken)
     {
-        var path = "forecast?latitude="
-            + Uri.EscapeDataString(latitude.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            + "&longitude="
-            + Uri.EscapeDataString(longitude.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            + "&current=temperature_2m";
-        _logger.LogDebug("Open-Meteo GET {Path}", path);
-        using var response = await _httpClient.GetAsync(path, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            if (body.Length > 500)
-            {
-                body = body[..500];
-            }
+        KeyValuePair<string, string?>[] query =
+        [
+            new("latitude", latitude.ToString(CultureInfo.InvariantCulture)),
+            new("longitude", longitude.ToString(CultureInfo.InvariantCulture)),
+            new("current", "temperature_2m"),
+        ];
 
-            throw new HttpRequestException(
-                $"Open-Meteo returned {(int)response.StatusCode} ({response.StatusCode}). {body}",
-                inner: null,
-                statusCode: response.StatusCode);
-        }
+        logger.LogDebug("Open-Meteo GET forecast ({Latitude}, {Longitude})", latitude, longitude);
+        var forecast = await restClient.GetAsync(
+            "forecast",
+            OpenMeteoJsonContext.Default.OpenMeteoForecast,
+            query,
+            cancellationToken).ConfigureAwait(false);
 
-        var forecast = await response.Content.ReadFromJsonAsync<OpenMeteoForecast>(JsonOptions, cancellationToken)
-            .ConfigureAwait(false);
-        if (forecast?.Current?.TemperatureC is null)
+        if (forecast.Current?.TemperatureC is null)
         {
             throw new HttpRequestException("Open-Meteo returned no current temperature_2m.");
         }

@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using WorkerKit.Abstractions.Options;
+using WorkerKit.Hosting.Http;
 using WorkerKit.Samples.Outbound.Sms;
 
 namespace WorkerKit.Samples.Tests;
@@ -30,9 +34,26 @@ public sealed class SmsSenderTests
             body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             return new HttpResponseMessage(HttpStatusCode.Created);
         });
-        using var http = new HttpClient(stub) { BaseAddress = new Uri("https://api.twilio.com/") };
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Sms:Http:BaseAddress"] = "https://api.twilio.com/",
+                ["Sms:Http:Auth:Scheme"] = "Basic",
+                ["Sms:Http:Auth:Username"] = "AC123",
+                ["Sms:Http:Auth:Password"] = "token",
+            })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddRestClient(TwilioSmsSender.HttpClientName, config.GetSection("Sms:Http"))
+            .ConfigurePrimaryHttpMessageHandler(() => stub);
+
+        await using var provider = services.BuildServiceProvider();
+        var restClient = provider.GetRequiredService<IWorkerRestClientFactory>().CreateClient(TwilioSmsSender.HttpClientName);
+
         var sender = new TwilioSmsSender(
-            http,
+            restClient,
             new FixedOptions(new SmsOptions
             {
                 Provider = SmsOptions.Twilio,
