@@ -74,6 +74,12 @@ public sealed class IpcServer : BackgroundService
             return;
         }
 
+        await Task.Yield();
+        if (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         try
         {
             if (OperatingSystem.IsWindows())
@@ -88,6 +94,10 @@ public sealed class IpcServer : BackgroundService
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Normal shutdown.
+        }
+        catch (ObjectDisposedException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Host disposed during failed or rapid shutdown.
         }
         catch (Exception exception)
         {
