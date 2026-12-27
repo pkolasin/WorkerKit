@@ -1,4 +1,6 @@
+using WorkerKit.Abstractions.Pipeline;
 using WorkerKit.Abstractions.Workers;
+using WorkerKit.Hosting.Pipeline;
 
 namespace WorkerKit.Hosting.Workers;
 
@@ -111,8 +113,28 @@ public sealed class ConfiguredWorkerHost : IHostedService, IAsyncDisposable, IDi
             return;
         }
 
-        var stopTasks = new List<Task>(_workers.Count);
-        foreach (var worker in _workers)
+        await StopPhaseAsync(WorkerPipelinePhase.Input, cancellationToken).ConfigureAwait(false);
+        await StopPhaseAsync(WorkerPipelinePhase.None, cancellationToken).ConfigureAwait(false);
+
+        if (_workers.Any(static w => w.PipelineShutdownPhase == WorkerPipelinePhase.Output)
+            && _services.GetService<WorkerShutdownCoordinator>() is { } coordinator)
+        {
+            await coordinator.WaitForOutputsAllowedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await StopPhaseAsync(WorkerPipelinePhase.Output, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task StopPhaseAsync(WorkerPipelinePhase phase, CancellationToken cancellationToken)
+    {
+        var matching = _workers.Where(w => w.PipelineShutdownPhase == phase).ToList();
+        if (matching.Count == 0)
+        {
+            return;
+        }
+
+        var stopTasks = new List<Task>(matching.Count);
+        foreach (var worker in matching)
         {
             stopTasks.Add(StopWorkerSafeAsync(worker, cancellationToken));
         }

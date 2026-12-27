@@ -1087,3 +1087,41 @@ static WorkerKit.Hosting.Pipeline.MessageBatch<T>.operator ==(WorkerKit.Hosting.
 static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator !=(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
 static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator ==(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
 static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.DrainCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.InputsStopped.get -> bool
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.Stage.get -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.Dispose() -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.DrainCompleted.get -> bool
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.InputsStopped.get -> bool
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.RegisterQueue<T>(WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>! queue) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.Stage.get -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator.WorkerShutdownCoordinator(Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>! options, Microsoft.Extensions.Hosting.IHostApplicationLifetime! lifetime, Microsoft.Extensions.Logging.ILogger<WorkerKit.Hosting.Pipeline.WorkerShutdownCoordinator!>! logger) -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.InputStopTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.InputStopTimeout.set -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.ShutdownDrainTimeout.get -> System.TimeSpan
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.ShutdownDrainTimeout.set -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.WorkerShutdownOptions() -> void
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Draining = 2 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Running = 0 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.Stopped = 4 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingInputs = 1 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+WorkerKit.Hosting.Pipeline.WorkerShutdownStage.StoppingOutputs = 3 -> WorkerKit.Hosting.Pipeline.WorkerShutdownStage
+const WorkerKit.Hosting.Pipeline.WorkerShutdownOptions.SectionName = "Workers:Shutdown" -> string!
+override WorkerKit.Hosting.Workers.ContinuousWorker.Dispose() -> void
+override WorkerKit.Hosting.Workers.ContinuousWorker.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.ContinuousWorker.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.QueueWorker<T>.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.QueueWorker<T>.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions.AddWorkerPipelineShutdown(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<WorkerKit.Hosting.Pipeline.WorkerShutdownOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual WorkerKit.Hosting.Workers.ContinuousWorker.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+virtual WorkerKit.Hosting.Workers.QueueWorker<T>.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase

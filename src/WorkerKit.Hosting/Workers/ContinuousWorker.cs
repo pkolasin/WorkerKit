@@ -1,5 +1,7 @@
+using WorkerKit.Abstractions.Pipeline;
 using WorkerKit.Abstractions.Workers;
 using WorkerKit.Hosting.Health;
+using WorkerKit.Hosting.Pipeline;
 
 namespace WorkerKit.Hosting.Workers;
 
@@ -7,7 +9,7 @@ namespace WorkerKit.Hosting.Workers;
 /// Base class for long-running continuous workers (such as network listeners, serial/socket loops, or stream consumers)
 /// with isolated supervision, exponential backoff with jitter, permanent failure handling, status reporting, and an optional inactivity watchdog.
 /// </summary>
-public abstract class ContinuousWorker : BackgroundService
+public abstract class ContinuousWorker : BackgroundService, IPipelineShutdownParticipant
 {
     private readonly string? _explicitName;
     private readonly object _stateGate = new();
@@ -21,6 +23,8 @@ public abstract class ContinuousWorker : BackgroundService
     private bool _watchdogDegraded;
     private int _inactivityEpisodeActive;
     private WorkerState _state = WorkerState.Starting;
+    private WorkerShutdownCoordinator? _shutdownCoordinator;
+    private int _stopInitiated;
 
     /// <summary>Initializes the continuous worker using the concrete type name as the default <see cref="WorkerName"/>.</summary>
     /// <param name="context">Shared worker infrastructure services.</param>
@@ -71,6 +75,59 @@ public abstract class ContinuousWorker : BackgroundService
 
     /// <summary>Optional inactivity watchdog configuration. Default is <see langword="null"/> (disabled).</summary>
     protected virtual ActivityWatchdogOptions? WatchdogOptions => _configuredWatchdog;
+
+    /// <summary>Declares this worker's role in two-phase ordered pipeline shutdown. Default is <see cref="WorkerPipelinePhase.None"/>.</summary>
+    protected virtual WorkerPipelinePhase ShutdownPhase => WorkerPipelinePhase.None;
+
+    string IPipelineShutdownParticipant.WorkerName => WorkerName;
+
+    WorkerPipelinePhase IPipelineShutdownParticipant.ShutdownPhase => ShutdownPhase;
+
+    internal WorkerPipelinePhase PipelineShutdownPhase => ShutdownPhase;
+
+    Task IPipelineShutdownParticipant.StopInputAsync(CancellationToken cancellationToken) =>
+        StopCoreAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (ShutdownPhase != WorkerPipelinePhase.None)
+        {
+            using var scope = Context.Scopes.CreateScope();
+            _shutdownCoordinator = scope.ServiceProvider.GetService<WorkerShutdownCoordinator>();
+            _shutdownCoordinator?.RegisterParticipant(this);
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        if (ShutdownPhase == WorkerPipelinePhase.Output && _shutdownCoordinator is not null)
+        {
+            await _shutdownCoordinator.WaitForOutputsAllowedAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await StopCoreAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task StopCoreAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _stopInitiated, 1) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return base.StopAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override void Dispose()
+    {
+        _shutdownCoordinator?.UnregisterParticipant(this);
+        base.Dispose();
+    }
 
     /// <summary>Called before each attempt of <see cref="RunAsync"/>.</summary>
     /// <param name="cancellationToken">Token cancelled when the host stops or the watchdog recycles the current run.</param>
