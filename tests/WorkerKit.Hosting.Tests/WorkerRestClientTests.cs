@@ -215,6 +215,65 @@ public sealed class WorkerRestClientTests
         Assert.Contains("JsonSerializable", ex2.Message, StringComparison.Ordinal);
     }
 
+
+    [Fact]
+    public async Task Request_and_content_stay_alive_until_async_send_completes()
+    {
+        var handler = new YieldingBodyHandler();
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.example.com/") };
+        var client = new WorkerRestClient(http, TestRestJsonContext.Default);
+        var item = new TestRestItem(1, "alive");
+
+        await client.GetAsync("items/1", TestRestJsonContext.Default.TestRestItem, CancellationToken.None);
+        await client.PostAsync("items", item, TestRestJsonContext.Default.TestRestItem, CancellationToken.None);
+        await client.PutAsync("items/1", item, TestRestJsonContext.Default.TestRestItem, CancellationToken.None);
+        await client.PatchAsync("items/1", item, TestRestJsonContext.Default.TestRestItem, CancellationToken.None);
+        await client.PostFormAsync(
+            "items/form",
+            [new KeyValuePair<string, string>("name", "alive")],
+            CancellationToken.None);
+        await client.DeleteAsync("items/1", cancellationToken: CancellationToken.None);
+
+        Assert.Empty(handler.Failures);
+        Assert.Equal(6, handler.Completed);
+        Assert.Equal(
+            [null, """{"id":1,"name":"alive"}""", """{"id":1,"name":"alive"}""", """{"id":1,"name":"alive"}""", "name=alive", null],
+            handler.Bodies);
+    }
+
+    private sealed class YieldingBodyHandler : HttpMessageHandler
+    {
+        public List<string?> Bodies { get; } = [];
+
+        public List<string> Failures { get; } = [];
+
+        public int Completed { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            await Task.Delay(10, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var body = request.Content is null
+                    ? null
+                    : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                Bodies.Add(body);
+            }
+            catch (Exception ex)
+            {
+                Failures.Add($"{request.Method} {request.RequestUri}: {ex.GetType().Name}: {ex.Message}");
+                Bodies.Add("<disposed>");
+            }
+
+            Completed++;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"id":1,"name":"alive"}""", Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
     private static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json) =>
         new(statusCode)
         {

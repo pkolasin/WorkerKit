@@ -52,7 +52,7 @@ public sealed class WorkerRestClient
         GetAsync(path, responseTypeInfo, query: null, cancellationToken);
 
     /// <summary>Sends a GET request with optional query parameters and deserializes the JSON response using <paramref name="responseTypeInfo"/>.</summary>
-    public Task<TResponse> GetAsync<TResponse>(
+    public async Task<TResponse> GetAsync<TResponse>(
         string path,
         JsonTypeInfo<TResponse> responseTypeInfo,
         IEnumerable<KeyValuePair<string, string?>>? query,
@@ -62,7 +62,7 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         var requestUri = RestUri.AppendQuery(path, query);
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        return SendCoreAsync(request, responseTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class WorkerRestClient
     /// Sends a GET request with optional query parameters and returns either <typeparamref name="TResponse"/> on 2xx
     /// or <typeparamref name="TError"/> on a non-2xx JSON response matching <paramref name="errorTypeInfo"/>.
     /// </summary>
-    public Task<RestResult<TResponse, TError>> GetAsync<TResponse, TError>(
+    public async Task<RestResult<TResponse, TError>> GetAsync<TResponse, TError>(
         string path,
         JsonTypeInfo<TResponse> responseTypeInfo,
         JsonTypeInfo<TError> errorTypeInfo,
@@ -92,7 +92,7 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(errorTypeInfo);
         var requestUri = RestUri.AppendQuery(path, query);
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        return SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a GET request and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
@@ -130,7 +130,7 @@ public sealed class WorkerRestClient
     // ---------- POST ----------
 
     /// <summary>Sends a POST request with a JSON body and verifies a 2xx response.</summary>
-    public Task PostAsync<TRequest>(
+    public async Task PostAsync<TRequest>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -139,11 +139,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Post, path, body, requestTypeInfo);
-        return SendNoBodyCoreAsync(request, cancellationToken);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a POST request with a JSON body and deserializes the JSON response.</summary>
-    public Task<TResponse> PostAsync<TRequest, TResponse>(
+    public async Task<TResponse> PostAsync<TRequest, TResponse>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -154,11 +154,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Post, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a POST request with a JSON body and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
-    public Task<RestResult<TResponse, TError>> PostAsync<TRequest, TResponse, TError>(
+    public async Task<RestResult<TResponse, TError>> PostAsync<TRequest, TResponse, TError>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -171,7 +171,7 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         ArgumentNullException.ThrowIfNull(errorTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Post, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a POST request with a JSON body using the configured <see cref="JsonContext"/>.</summary>
@@ -198,7 +198,7 @@ public sealed class WorkerRestClient
     // ---------- PUT ----------
 
     /// <summary>Sends a PUT request with a JSON body and verifies a 2xx response.</summary>
-    public Task PutAsync<TRequest>(
+    public async Task PutAsync<TRequest>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -207,11 +207,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Put, path, body, requestTypeInfo);
-        return SendNoBodyCoreAsync(request, cancellationToken);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PUT request with a JSON body and deserializes the JSON response.</summary>
-    public Task<TResponse> PutAsync<TRequest, TResponse>(
+    public async Task<TResponse> PutAsync<TRequest, TResponse>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -222,11 +222,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Put, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PUT request with a JSON body and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
-    public Task<RestResult<TResponse, TError>> PutAsync<TRequest, TResponse, TError>(
+    public async Task<RestResult<TResponse, TError>> PutAsync<TRequest, TResponse, TError>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -239,7 +239,7 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         ArgumentNullException.ThrowIfNull(errorTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Put, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PUT request with a JSON body using the configured <see cref="JsonContext"/>.</summary>
@@ -266,7 +266,7 @@ public sealed class WorkerRestClient
     // ---------- PATCH ----------
 
     /// <summary>Sends a PATCH request with a JSON body and verifies a 2xx response.</summary>
-    public Task PatchAsync<TRequest>(
+    public async Task PatchAsync<TRequest>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -275,11 +275,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
-        return SendNoBodyCoreAsync(request, cancellationToken);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PATCH request with a JSON body and deserializes the JSON response.</summary>
-    public Task<TResponse> PatchAsync<TRequest, TResponse>(
+    public async Task<TResponse> PatchAsync<TRequest, TResponse>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -290,11 +290,11 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(requestTypeInfo);
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PATCH request with a JSON body and returns either <typeparamref name="TResponse"/> or <typeparamref name="TError"/>.</summary>
-    public Task<RestResult<TResponse, TError>> PatchAsync<TRequest, TResponse, TError>(
+    public async Task<RestResult<TResponse, TError>> PatchAsync<TRequest, TResponse, TError>(
         string path,
         TRequest body,
         JsonTypeInfo<TRequest> requestTypeInfo,
@@ -307,7 +307,7 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(responseTypeInfo);
         ArgumentNullException.ThrowIfNull(errorTypeInfo);
         using var request = CreateJsonRequest(HttpMethod.Patch, path, body, requestTypeInfo);
-        return SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a PATCH request with a JSON body using the configured <see cref="JsonContext"/>.</summary>
@@ -334,7 +334,7 @@ public sealed class WorkerRestClient
     // ---------- DELETE ----------
 
     /// <summary>Sends a DELETE request and verifies a 2xx response.</summary>
-    public Task DeleteAsync(
+    public async Task DeleteAsync(
         string path,
         IEnumerable<KeyValuePair<string, string?>>? query = null,
         CancellationToken cancellationToken = default)
@@ -342,13 +342,13 @@ public sealed class WorkerRestClient
         ArgumentNullException.ThrowIfNull(path);
         var requestUri = RestUri.AppendQuery(path, query);
         using var request = new HttpRequestMessage(HttpMethod.Delete, requestUri);
-        return SendNoBodyCoreAsync(request, cancellationToken);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     // ---------- POST FORM ----------
 
     /// <summary>Sends an <c>application/x-www-form-urlencoded</c> POST request and verifies a 2xx response.</summary>
-    public Task PostFormAsync(
+    public async Task PostFormAsync(
         string path,
         IEnumerable<KeyValuePair<string, string>> formFields,
         CancellationToken cancellationToken)
@@ -359,11 +359,11 @@ public sealed class WorkerRestClient
         {
             Content = new FormUrlEncodedContent(formFields),
         };
-        return SendNoBodyCoreAsync(request, cancellationToken);
+        await SendNoBodyCoreAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends an <c>application/x-www-form-urlencoded</c> POST request and deserializes the JSON response.</summary>
-    public Task<TResponse> PostFormAsync<TResponse>(
+    public async Task<TResponse> PostFormAsync<TResponse>(
         string path,
         IEnumerable<KeyValuePair<string, string>> formFields,
         JsonTypeInfo<TResponse> responseTypeInfo,
@@ -376,14 +376,14 @@ public sealed class WorkerRestClient
         {
             Content = new FormUrlEncodedContent(formFields),
         };
-        return SendCoreAsync(request, responseTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Sends an <c>application/x-www-form-urlencoded</c> POST request and returns either <typeparamref name="TResponse"/>
     /// or <typeparamref name="TError"/>.
     /// </summary>
-    public Task<RestResult<TResponse, TError>> PostFormAsync<TResponse, TError>(
+    public async Task<RestResult<TResponse, TError>> PostFormAsync<TResponse, TError>(
         string path,
         IEnumerable<KeyValuePair<string, string>> formFields,
         JsonTypeInfo<TResponse> responseTypeInfo,
@@ -398,7 +398,7 @@ public sealed class WorkerRestClient
         {
             Content = new FormUrlEncodedContent(formFields),
         };
-        return SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken);
+        return await SendCoreAsync(request, responseTypeInfo, errorTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends an <c>application/x-www-form-urlencoded</c> POST request and deserializes the JSON response using the configured <see cref="JsonContext"/>.</summary>
