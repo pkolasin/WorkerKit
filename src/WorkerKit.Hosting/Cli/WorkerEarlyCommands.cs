@@ -1,3 +1,4 @@
+using WorkerKit.Hosting.Health;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using WorkerKit.Abstractions.Identity;
@@ -151,6 +152,48 @@ public static class WorkerEarlyCommands
         return code;
     }
 
+    private static int RunWorkers(string[] args, WorkerAppIdentity identity, string contentRoot, bool json, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(contentRoot);
+        var environmentName = ReadEnvironmentName(args);
+        var location = InstanceLocator.Resolve(args, Environment.GetEnvironmentVariable, root, identity);
+
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(root)
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddJsonFile($"appsettings.{environmentName}.json", optional: true);
+        if (!location.IsDefault && Directory.Exists(location.Directory))
+        {
+            configuration.AddJsonFile(Path.Combine(location.Directory, "appsettings.json"), optional: true);
+            configuration.AddJsonFile(Path.Combine(location.Directory, $"appsettings.{environmentName}.json"), optional: true);
+        }
+
+        configuration.AddEnvironmentVariables();
+        var built = configuration.Build();
+        var health = new HealthOptions();
+        OptionsBinding.Bind(health, built.GetSection(HealthOptions.SectionName));
+        var instance = InstanceEnvironment.Create(location, root, built);
+        var reader = new FileWorkerStatusReader(instance, new StaticHealthOptionsMonitor(health), TimeProvider.System);
+
+        int Execute(ICommandOutput output) =>
+            new WorkersHandler(output, reader).ExecuteAsync(cancellationToken).GetAwaiter().GetResult();
+
+        if (!json)
+        {
+            return Execute(new ConsoleCommandOutput());
+        }
+
+        var jsonOutput = new JsonCommandOutput();
+        int code;
+        using (CommandOutputScope.Begin(jsonOutput))
+        {
+            code = Execute(new ConsoleCommandOutput());
+        }
+
+        jsonOutput.Flush(Console.Out, code);
+        return code;
+    }
+
     private static string ReadEnvironmentName(string[] args)
     {
         for (var index = 0; index < args.Length; index++)
@@ -274,6 +317,7 @@ public static class WorkerEarlyCommands
         None,
         Version,
         Health,
+        Workers,
     }
 
     private sealed class StaticHealthOptionsMonitor(HealthOptions value) : IOptionsMonitor<HealthOptions>

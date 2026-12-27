@@ -43,3 +43,5 @@ static WorkerKit.Mcp.McpCommandOptions.ClampLogTailLines(int lines) -> int
 static WorkerKit.Mcp.McpResourceCatalog.Create(WorkerKit.Mcp.McpCommandOptions? options, WorkerKit.Hosting.WorkerCommandCatalog! catalog, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes) -> System.Collections.Generic.IReadOnlyList<ModelContextProtocol.Server.McpServerResource!>!
 static WorkerKit.Mcp.McpResourceCatalog.Describe(WorkerKit.Mcp.McpCommandOptions? options) -> string!
 static WorkerKit.Mcp.McpToolCatalog.DescribeTools(WorkerKit.Hosting.WorkerCommandCatalog! catalog, WorkerKit.Mcp.McpCommandOptions? options) -> string!
+WorkerKit.Mcp.McpResourceList.AddWorkers() -> WorkerKit.Mcp.McpResourceList!
+const WorkerKit.Mcp.McpResourceList.WorkersUri = "workerkit://workers" -> string!

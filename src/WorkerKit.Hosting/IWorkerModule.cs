@@ -22,6 +22,9 @@ public interface IWorkerModule
     /// <summary>Health check name prefixes the module uses, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
     IReadOnlyList<string>? HealthCheckPrefixes => null;
 
+    /// <summary>Configured worker type names the module registers with <c>AddConfiguredWorkers</c>, shown by the <c>modules</c> command. The default is <see langword="null"/>.</summary>
+    IReadOnlyList<string>? WorkerTypes => null;
+
     /// <summary>Registers the module's commands and host callbacks.</summary>
     /// <param name="app">Application builder to configure.</param>
     void Configure(WorkerAppBuilder app);

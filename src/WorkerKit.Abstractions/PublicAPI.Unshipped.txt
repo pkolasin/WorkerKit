@@ -377,3 +377,156 @@ WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.set ->
 WorkerKit.Abstractions.Options.HttpClientTlsOptions.HttpClientTlsOptions() -> void
 WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.get -> System.Collections.Generic.List<string!>!
 WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.set -> void
+WorkerKit.Abstractions.Workers.IWorkerStateObserver
+WorkerKit.Abstractions.Workers.IWorkerStateObserver.OnStateChangedAsync(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+WorkerKit.Abstractions.Workers.IWorkerStatusReader
+WorkerKit.Abstractions.Workers.IWorkerStatusReader.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusReadResult!>!
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.Snapshot() -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!>!
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.TryGet(string! workerName, out WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? snapshot) -> bool
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.IncrementRestart(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Register(string! workerName, WorkerKit.Abstractions.Workers.WorkerKind kind, string? type = null) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportActivity(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportFailure(string! workerName, System.Exception! exception) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportSuccess(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetDetail(string! workerName, string! key, string? value) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetState(string! workerName, WorkerKit.Abstractions.Workers.WorkerState state, string? reason = null) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Unregister(string! workerName) -> void
+WorkerKit.Abstractions.Workers.PermanentWorkerException
+WorkerKit.Abstractions.Workers.PermanentWorkerException.PermanentWorkerException(string! message, System.Exception? innerException = null) -> void
+WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerKind.Continuous = 3 -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerKind.Periodic = 0 -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerKind.Queue = 2 -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerKind.Scheduled = 1 -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Degraded = 3 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Disabled = 0 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Faulted = 4 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Paused = 5 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Running = 2 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Starting = 1 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Stopped = 7 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerState.Stopping = 6 -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.InactivityDetected = 4 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.PermanentlyFaulted = 3 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.RestartScheduled = 1 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.Restarted = 2 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.StateChanged = 0 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerStateChangedEvent!
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ChangeKind.get -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ChangeKind.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.CurrentState.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.CurrentState.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Deconstruct(out string! WorkerName, out WorkerKit.Abstractions.Workers.WorkerKind Kind, out string? Type, out WorkerKit.Abstractions.Workers.WorkerStateChangeKind ChangeKind, out WorkerKit.Abstractions.Workers.WorkerState PreviousState, out WorkerKit.Abstractions.Workers.WorkerState CurrentState, out System.DateTimeOffset Timestamp, out string? Reason, out string? Error, out int RestartCount, out System.TimeSpan? RetryDelay) -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Equals(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? other) -> bool
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Error.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Error.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Kind.get -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Kind.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.PreviousState.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.PreviousState.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Reason.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Reason.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.RestartCount.get -> int
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.RestartCount.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.RetryDelay.get -> System.TimeSpan?
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.RetryDelay.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Timestamp.get -> System.DateTimeOffset
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Timestamp.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Type.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Type.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerName.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerName.init -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerStateChangedEvent(string! WorkerName, WorkerKit.Abstractions.Workers.WorkerKind Kind, string? Type, WorkerKit.Abstractions.Workers.WorkerStateChangeKind ChangeKind, WorkerKit.Abstractions.Workers.WorkerState PreviousState, WorkerKit.Abstractions.Workers.WorkerState CurrentState, System.DateTimeOffset Timestamp, string? Reason = null, string? Error = null, int RestartCount = 0, System.TimeSpan? RetryDelay = null) -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Instance.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Instance.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.PublisherPeriodSeconds.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.PublisherPeriodSeconds.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Status.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Status.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Timestamp.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Timestamp.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Version.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Version.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.WorkerStatusDocument() -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Workers.get -> System.Collections.Generic.List<WorkerKit.Abstractions.Workers.WorkerStatusEntry!>!
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.Workers.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.ConsecutiveFailures.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.ConsecutiveFailures.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Details.get -> System.Collections.Generic.Dictionary<string!, string!>!
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Details.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Kind.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Kind.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastActivity.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastActivity.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastError.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastError.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastSuccess.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.LastSuccess.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Name.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Name.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.RestartCount.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.RestartCount.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Since.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Since.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.State.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.State.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Type.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.Type.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusEntry.WorkerStatusEntry() -> void
+WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadKind.Fresh = 0 -> WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadKind.Missing = 1 -> WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadKind.Stale = 2 -> WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadKind.Unreadable = 3 -> WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.Age.get -> System.TimeSpan
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.Document.get -> WorkerKit.Abstractions.Workers.WorkerStatusDocument?
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.ExitCode.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.Kind.get -> WorkerKit.Abstractions.Workers.WorkerStatusReadKind
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.Message.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.StaleAfter.get -> System.TimeSpan
+WorkerKit.Abstractions.Workers.WorkerStatusReadResult.WorkerStatusReadResult(WorkerKit.Abstractions.Workers.WorkerStatusReadKind kind, WorkerKit.Abstractions.Workers.WorkerStatusDocument? document, System.TimeSpan age, System.TimeSpan staleAfter, string! message, int exitCode) -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.ConsecutiveFailures.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.ConsecutiveFailures.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Deconstruct(out string! Name, out WorkerKit.Abstractions.Workers.WorkerKind Kind, out string? Type, out WorkerKit.Abstractions.Workers.WorkerState State, out System.DateTimeOffset Since, out System.DateTimeOffset? LastActivity, out System.DateTimeOffset? LastSuccess, out string? LastError, out int RestartCount, out int ConsecutiveFailures, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Details) -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Details.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Details.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Equals(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? other) -> bool
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Kind.get -> WorkerKit.Abstractions.Workers.WorkerKind
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Kind.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastActivity.get -> System.DateTimeOffset?
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastActivity.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastError.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastError.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastSuccess.get -> System.DateTimeOffset?
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.LastSuccess.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Name.get -> string!
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Name.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.RestartCount.get -> int
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.RestartCount.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Since.get -> System.DateTimeOffset
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Since.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.State.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.State.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Type.get -> string?
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Type.init -> void
+WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.WorkerStatusSnapshot(string! Name, WorkerKit.Abstractions.Workers.WorkerKind Kind, string? Type, WorkerKit.Abstractions.Workers.WorkerState State, System.DateTimeOffset Since, System.DateTimeOffset? LastActivity, System.DateTimeOffset? LastSuccess, string? LastError, int RestartCount, int ConsecutiveFailures, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Details) -> void
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ToString() -> string!
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.ToString() -> string!
+static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator !=(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator ==(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool

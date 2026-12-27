@@ -42,3 +42,9 @@ static WorkerKit.Hosting.AspNetCore.WorkerWebHost.TryRunEarlyCommandAsync(string
 WorkerKit.Hosting.AspNetCore.IWebWorkerModule.Version.get -> string?
 WorkerKit.Hosting.AspNetCore.IWebWorkerModule.CommandGroups.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Hosting.AspNetCore.IWebWorkerModule.HealthCheckPrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapStatus.get -> bool
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.MapStatus.set -> void
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.StatusPath.get -> string!
+WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions.StatusPath.set -> void
+static WorkerKit.Hosting.AspNetCore.WorkerWebHealthEndpointRouteBuilderExtensions.MapWorkerKitStatus(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, System.Action<WorkerKit.Hosting.AspNetCore.WorkerWebHealthOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
+WorkerKit.Hosting.AspNetCore.IWebWorkerModule.WorkerTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?

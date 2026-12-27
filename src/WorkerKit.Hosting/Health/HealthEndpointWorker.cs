@@ -4,6 +4,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using WorkerKit.Abstractions.Instances;
 using WorkerKit.Abstractions.Options;
+using WorkerKit.Abstractions.Security;
+using WorkerKit.Abstractions.Workers;
 namespace WorkerKit.Hosting.Health;
 
 /// <summary>
@@ -16,6 +18,9 @@ public sealed class HealthEndpointWorker : BackgroundService
     private readonly IOptionsMonitor<HealthOptions> _options;
     private readonly IInstanceContext _instance;
     private readonly ILogger<HealthEndpointWorker> _logger;
+    private readonly IWorkerStatusRegistry? _workerStatus;
+    private readonly IRedactor? _redactor;
+    private readonly TimeProvider _time;
 
     /// <summary>Stores the services the listen loop uses.</summary>
     /// <param name="healthChecks">Runs the combined, <c>live</c>, or <c>ready</c> checks for each request.</param>
@@ -27,11 +32,27 @@ public sealed class HealthEndpointWorker : BackgroundService
         IOptionsMonitor<HealthOptions> options,
         IInstanceContext instance,
         ILogger<HealthEndpointWorker> logger)
+        : this(healthChecks, options, instance, logger, workerStatus: null, redactor: null, time: null)
+    {
+    }
+
+    /// <summary>Stores the services the listen loop uses, including optional worker status reporting for <c>/status</c>.</summary>
+    public HealthEndpointWorker(
+        HealthCheckService healthChecks,
+        IOptionsMonitor<HealthOptions> options,
+        IInstanceContext instance,
+        ILogger<HealthEndpointWorker> logger,
+        IWorkerStatusRegistry? workerStatus,
+        IRedactor? redactor = null,
+        TimeProvider? time = null)
     {
         _healthChecks = healthChecks;
         _options = options;
         _instance = instance;
         _logger = logger;
+        _workerStatus = workerStatus;
+        _redactor = redactor;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -104,6 +125,23 @@ public sealed class HealthEndpointWorker : BackgroundService
             if (route is null)
             {
                 await WriteBodyAsync(context, 404, """{"status":"NotFound"}""", cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (string.Equals(route, "status", StringComparison.Ordinal))
+            {
+                var snapshots = _workerStatus?.Snapshot() ?? [];
+                var doc = WorkerStatusFile.Create(
+                    snapshots,
+                    _instance.InstanceName,
+                    HealthResponses.HostVersion(),
+                    _time.GetUtcNow(),
+                    _options.CurrentValue.PublisherPeriodSeconds,
+                    _redactor);
+                var overall = WorkerStatusRules.Aggregate(snapshots);
+                var statusJson = WorkerStatusFile.Serialize(doc, includeWorkers: true);
+                await WriteBodyAsync(context, HealthResponses.StatusCode("status", overall), statusJson, cancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
 

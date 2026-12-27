@@ -35,6 +35,7 @@ public sealed class ModulesHandler
                 Version = module.Version,
                 CommandGroups = module.CommandGroups is null ? [] : [.. module.CommandGroups],
                 HealthCheckPrefixes = module.HealthCheckPrefixes is null ? [] : [.. module.HealthCheckPrefixes],
+                WorkerTypes = module.WorkerTypes is null ? [] : [.. module.WorkerTypes],
             });
         }
 
@@ -66,6 +67,11 @@ public sealed class ModulesHandler
             if (module.HealthCheckPrefixes.Count > 0)
             {
                 lines.Add("    Health check prefixes: " + string.Join(", ", module.HealthCheckPrefixes));
+            }
+
+            if (module.WorkerTypes.Count > 0)
+            {
+                lines.Add("    Worker types: " + string.Join(", ", module.WorkerTypes));
             }
         }
 

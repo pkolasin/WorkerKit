@@ -1,3 +1,4 @@
+using WorkerKit.Abstractions.Workers;
 using System.Text.Json.Serialization;
 using WorkerKit.Hosting.Health;
 
@@ -10,6 +11,7 @@ namespace WorkerKit.Hosting.Cli;
 [JsonSerializable(typeof(VersionPayload))]
 [JsonSerializable(typeof(CheckConfigReport))]
 [JsonSerializable(typeof(HealthReportFileDocument))]
+[JsonSerializable(typeof(WorkerStatusDocument))]
 [JsonSerializable(typeof(ModulesPayload))]
 [JsonSerializable(typeof(string))]
 internal partial class CommandJsonContext : JsonSerializerContext

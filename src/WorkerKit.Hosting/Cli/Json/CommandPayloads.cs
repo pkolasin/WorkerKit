@@ -66,4 +66,6 @@ internal sealed class ModulePayload
     public List<string> CommandGroups { get; set; } = [];
 
     public List<string> HealthCheckPrefixes { get; set; } = [];
+
+    public List<string> WorkerTypes { get; set; } = [];
 }

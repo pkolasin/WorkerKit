@@ -46,6 +46,7 @@ public sealed class WorkerCommands
         _catalog.Add(BuiltInCommandRegistrations.Version(_plan));
         _catalog.Add(BuiltInCommandRegistrations.CheckConfig(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Health(_plan));
+        _catalog.Add(BuiltInCommandRegistrations.Workers(_plan));
         _catalog.Add(BuiltInCommandRegistrations.Modules(_plan));
         _plan.Add(builder => builder.Services.AddSingleton(_catalog));
     }
@@ -278,6 +279,7 @@ public sealed class WorkerCommands
         root.Add(RunCommand.Create(_plan));
         root.Add(CheckConfigCommand.Create(_plan, _json));
         root.Add(HealthCommand.Create(_plan, _json));
+        root.Add(WorkersCommand.Create(_plan, _json));
         root.Add(ModulesCommand.Create(_plan, _json));
         root.Add(VersionCommand.Create(_plan.Identity, _json));
         foreach (var command in _added)

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using WorkerKit.Hosting.Configuration;
 using WorkerKit.Hosting.Health;
@@ -63,6 +64,9 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IWorkerHeartbeat, WorkerHeartbeatRegistry>();
+        services.AddSingleton<WorkerStatusRegistry>();
+        services.AddSingleton<IWorkerStatusRegistry>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
+        services.AddSingleton<IWorkerStatusReporter>(static sp => sp.GetRequiredService<WorkerStatusRegistry>());
         // run and a connector command that enables telemetry replace this with the OpenTelemetry observer.
         services.AddSingleton<IWorkerIterationObserver, NoOpWorkerIterationObserver>();
         services.AddSingleton<WorkerContext>(static serviceProvider => new WorkerContext(
@@ -71,7 +75,8 @@ public static class InfrastructureServiceCollectionExtensions
             serviceProvider.GetRequiredService<IWorkerIterationObserver>(),
             serviceProvider.GetRequiredService<ILoggerFactory>(),
             serviceProvider.GetService<WorkerTelemetry>(),
-            serviceProvider.GetRequiredService<TimeProvider>()));
+            serviceProvider.GetRequiredService<TimeProvider>(),
+            serviceProvider.GetRequiredService<IWorkerStatusReporter>()));
         if (httpHealthListener)
         {
             services.AddHostedService<HealthEndpointWorker>();
@@ -80,6 +85,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("process is running"), tags: ["live"])
             .AddCheck<WorkerHeartbeatHealthCheck>("workers", tags: ["live", "ready"])
+            .AddCheck<WorkerStatusHealthCheck>("worker-status", tags: ["live", "ready"])
             .AddCheck<InstanceDirectoriesHealthCheck>("instance-dirs", tags: ["ready"])
             .AddCheck<DataStoreHealthCheck>("data-store", tags: ["ready"]);
         services.AddSingleton<IValidateOptions<HealthCheckServiceOptions>, DuplicateHealthCheckNameValidator>();
@@ -89,6 +95,8 @@ public static class InfrastructureServiceCollectionExtensions
             services.GetRequiredService<OptionsSectionCatalog>()));
         services.AddSingleton<IHealthCheckPublisher, LoggingHealthCheckPublisher>();
         services.AddSingleton<IHealthCheckPublisher, FileHealthCheckPublisher>();
+        services.AddSingleton<IHealthCheckPublisher, FileWorkerStatusPublisher>();
+        services.TryAddSingleton<IWorkerStatusReader, FileWorkerStatusReader>();
         services.AddOptions<HealthCheckPublisherOptions>()
             .Configure<IOptions<HealthOptions>>((publisher, health) =>
             {
