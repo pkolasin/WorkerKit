@@ -23,3 +23,7 @@ dotnet test -p:UseLocalWorkerKit=../WorkerKit
 ## Parameters used for this repo
 
 The name is `Contoso.Billing`. The environment prefix is `CONTOSOBILLING` (`CONTOSOBILLING_INSTANCE_DIR` in Docker). The target framework is `__TARGET_FRAMEWORK__`.
+
+## Agent skill
+
+Coding agents can use the `workerkit-connector` Agent Skill from the WorkerKit repository. Copy `.agents/skills/workerkit-connector` (https://github.com/pkolasin/WorkerKit/tree/main/.agents/skills/workerkit-connector) into this repository's `.agents/skills/` directory, or into `~/.agents/skills/` for the current user.
