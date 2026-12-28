@@ -1,6 +1,6 @@
 # WorkerKit.Sql
 
-Provider-neutral SQL helpers for a WorkerKit connector. The host does not reference a SQL client. Reference this package plus one provider package, then call `AddWorkerKitPostgreSql`, `AddWorkerKitSqlite`, or `AddWorkerKitSqlServer`.
+WorkerKit.Sql provides provider-neutral SQL helpers and a durable SQL work queue for a WorkerKit connector on SQL Server, PostgreSQL, or SQLite. The host does not reference a SQL client. Reference this package plus one provider package, then call `AddWorkerKitPostgreSql`, `AddWorkerKitSqlite`, or `AddWorkerKitSqlServer`.
 
 `Data:Provider` is `SqlServer`, `PostgreSQL` (alias `Postgres`), or `Sqlite` (alias `SQLite`). The dialect and `IDbConnectionFactory` read that value when they are first resolved, not when `AddWorkerKitSql` runs. When exactly one dialect is registered and `Data:Provider` is unset, empty, or `None`, that dialect is selected. When several dialects are registered, `Data:Provider` selects one. A test can call `UseSetting("Data:Provider", ...)` after `ConfigureHost` and still select the provider. `Data:ConnectionString` is required to open a connection. `None` skips the database probe. `Custom` means the connector registers its own `IDbConnectionFactory`.
 
@@ -33,6 +33,8 @@ Claim SQL takes available rows whose lease is null or expired. Candidate selecti
 
 `SqliteDatabasePath` such as `queue.db` resolves under `{instance}/data`. A `Provider`, `ConnectionString`, or `SqliteDatabasePath` override opens connections directly and does not register a second `IDbConnectionFactory`, so `DataStoreHealthCheck` still sees one factory when `Data:Provider` is `None` or when the application database is PostgreSQL or SQL Server. SQLite is single-node local disk only. Do not put the file on shared network storage used by more than one replica.
 
+`SqlQueueOptions.MaxPendingItems` (default `null`, unlimited) caps active (`pending` + `processing`) rows inside the enqueue transaction and throws `WorkQueueFullException` when the cap is exceeded. `SqlWorkQueue<T>` overrides `CompleteBatchAsync` and `ReleaseBatchAsync` so a batch is completed or released in one database transaction. `WorkQueueBatch.ClaimAsync` in `WorkerKit.Hosting` adds prefix partial acknowledgment over any `IWorkQueue<T>`.
+
 `GetStatsAsync`, `GetDeadLettersAsync`, `RequeueDeadLetterAsync`, `RequeueAllDeadLettersAsync`, and `PruneAsync` are explicit. The queue does not start a background prune timer.
 
 `WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. Parameters are `IReadOnlyList<KeyValuePair<string, object?>>`. Enum values are bound as their underlying integer. PostgreSQL and SQLite use `ON CONFLICT DO NOTHING` and re-read the id. SQL Server inserts with `OUTPUT inserted.<id column>` and re-reads the id on errors 2601 or 2627. Inside a caller transaction, SQL Server uses `WHERE NOT EXISTS` with `UPDLOCK, HOLDLOCK`. `TryInsertIfMissingAsync` returns whether a row was inserted and does not require `IdColumn`.
@@ -52,5 +54,10 @@ Unit tests cover all three dialects and do not need Docker. SQLite end-to-end te
 ```bash
 dotnet test WorkerKit.sln --nologo -warnaserror
 ```
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
 
 Repository: https://github.com/pkolasin/WorkerKit

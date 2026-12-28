@@ -1,6 +1,6 @@
 # WorkerKit.Testing
 
-Test helpers for a connector that uses `WorkerKit.Hosting`. The package does not reference xUnit, NUnit, or MSTest. A failed check throws `WorkerKitAssertException`.
+WorkerKit.Testing provides in-process test helpers for a connector built on `WorkerKit.Hosting`: the same host as production, one worker iteration or queue batch at a time, and CLI capture. The package does not reference xUnit, NUnit, or MSTest. A failed check throws `WorkerKitAssertException`.
 
 `WorkerAppTester` builds the host from the same `ConfigureHost` delegates as production:
 
@@ -36,5 +36,10 @@ CliReference.AssertUpToDate(
 ```
 
 `TestCommandArgs` builds an `ICommandArgs` for a command exercised without the parser. `InMemoryQueue` reads pending count and dead letters from `InMemoryWorkQueue<T>`.
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
 
 Repository: https://github.com/pkolasin/WorkerKit
