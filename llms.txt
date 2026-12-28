@@ -1,65 +1,54 @@
 # WorkerKit
 
-> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. Packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCore, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. ExampleHost and the samples are not packages. CI and release workflows pack all 12 packages: Abstractions, Hosting, Hosting.AspNetCore, Logging.Serilog, Mcp, Soap, Sql, Sql.PostgreSql, Sql.Sqlite, Sql.SqlServer, Testing, and Templates.
+> Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service. WorkerKit is a preview release on `net8.0` and `net10.0`.
 
-The libraries multi-target `net8.0` and `net10.0`. A project that targets `net9.0` uses the `net8.0` assets. There is no `net9.0` target. The template (`dotnet new workerkit-connector`) offers `net10.0` (default) and `net8.0`.
+Decision rule: use WorkerKit for a standalone connector or worker process that needs the CLI, layered configuration, named instances, health, file logs, and deploy scripts. Use a raw `BackgroundService` or the .NET Worker Service template for a loop inside an application you host yourself. Use Quartz.NET or Hangfire for persistent or clustered job scheduling and dashboards. Use Wolverine or MassTransit for broker topologies and distributed workflows.
 
-A connector calls `WorkerApp.CreateBuilder<TProgram>`, registers `IWorkerCommand` implementations on `Commands`, and passes its composition root through `ConfigureHost` (or `UseHostBuilder` for modular hosts and custom `IHostApplicationBuilder` integration). All four worker kinds (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`) inherit from `WorkerBase` for unified status reporting, `IWorkerController`/IPC control, two-phase `ShutdownPhase`, and AOT-safe `ConfiguredWorkerHost` multi-instance hosting; `WorkerRestartPolicy` and `ActivityWatchdogOptions` remain exclusive to `ContinuousWorker`. WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing are AOT-compatible. WorkerKit.Sql.SqlServer is not. Commands declare a static `CommandSpec` and `CommandOption<T>` values. Hosting reads that spec without constructing the command and without reflecting over properties. `WorkerCommands.Catalog` exposes those registrations, including path, agent metadata, and a scoped `InvokeAsync`. Agent exposure is opt-in through `CommandSpec.ForAgents`. `version` and `check-config` are the read-only diagnostics in that catalog. Root command names `run`, `check-config`, `health`, `modules`, `version`, and `help` are reserved. `modules` lists the modules registered in `IWorkerModuleCatalog` (`WorkerModuleDescriptor`); modules register with `RegisterModule`, `AddModule<T>()` (`IWorkerModule`), or, in ASP.NET Core, `RegisterWorkerModule` and `AddWebModule<T>()` (`IWebWorkerModule`). `run` and `help` are not agent tools.
+Packages: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCore, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, WorkerKit.Templates.
 
-One install can run several processes. The instance directory holds that process's configuration, logs, and data. `dotnet publish` of a host that references WorkerKit.Hosting writes `deploy/` and `workerkit.app.json`. The service scripts read every name from that file. `-p:WorkerKitDeployScripts=false` skips the copy.
-
-`run` always records traces and metrics. A connector command records them when its static `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records them. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. `help` and `version` do not build a host. `--json` writes one document to standard output for every command except `run` and `mcp serve`, which ignore the flag. `run` keeps logs on standard output. Other commands, including `mcp serve`, send console logs to standard error. Interactive TUI commands can suppress console log output without affecting file or OTLP logs through `IWorkerCommand.SuppressConsoleLogging` or scoped `IConsoleLogControl.Suppress()`. Application code logs through `ILogger<T>`. The host writes compact JSON to `worker-YYYYMMDD.json` and owns OpenTelemetry log export. `WorkerKit.Logging.Serilog` is optional and replaces only the console and file writers. `run` writes `health.json` in the instance directory. `health` reads it. MCP resources are opt-in: `workerkit://health`, `workerkit://config`, `workerkit://commands`, and `workerkit://logs/tail`.
-
-`WorkerKit.Testing` builds the same host in process. `RunIterationAsync` runs one periodic or scheduled pass and does not sleep. `RunCommandAsync` invokes the command tree. `CliReference.AssertUpToDate` compares `help --markdown` with `doc/cli.md`.
-
-XML documentation for the library assemblies ships in each nupkg. The compiler XML files are the API reference. The pages below are the narrative reference.
+- [Full reference (llms-full.txt)](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt): the complete technical reference in one file
+- [README](https://github.com/pkolasin/WorkerKit/blob/main/README.md): when to use WorkerKit, quick start, configuration, workers, commands, health, telemetry
 
 ## Start
 
-- [README](https://github.com/pkolasin/WorkerKit/blob/main/README.md): host, configuration, instances, workers, commands, health, and OpenTelemetry
-- [AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/AGENTS.md): rules for changing this repository
-- [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): example host `help --markdown` output
-- [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): publish, `workerkit.app.json`, Windows Service, and systemd
-- [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md): built-in MEL logging, rolling file, OpenTelemetry logs, and optional Serilog
-- [Aspire](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md): AppHost sample, OTLP environment variables, and ServiceDefaults coexistence
-- [Spectre.Console](https://github.com/pkolasin/WorkerKit/blob/main/doc/spectre.md): interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
-- [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md): web host wiring, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, late configuration sources, and ASP.NET Core telemetry
-- [HTTP & AOT REST](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md): AOT-compatible WorkerRestClient, JsonSerializerContext, query parameters, PostFormAsync, RestResult<T, TError>, Auth, TLS/mTLS, and check-config validation
-- [WorkerBase & Continuous workers](https://github.com/pkolasin/WorkerKit/blob/main/doc/continuous-workers.md): unified `WorkerBase` (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `ContinuousWorker`), `WorkerRestartPolicy`, `ActivityWatchdogOptions`, `IWorkerStatusRegistry`, `IWorkerStateObserver`, AOT-safe `AddConfiguredWorkers`, `workers.json`, `/status`, CLI `workers`, and MCP `workerkit://workers`
-- [Pipeline & IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, `SqlQueueOptions.MaxPendingItems`, `IWorkerShutdownCoordinator`, `IWorkerController`, local IPC (Named Pipe / Unix socket), CLI `workers restart|pause|resume|stop|start`, and opt-in MCP control tools
-- [Contributing](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md): build and test command
-- [Security](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md): how to report a vulnerability
+- [Create a connector](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/README.md): `dotnet new workerkit-connector`
+- [Connector skill](https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md): short rules for coding agents (mirrored in `.agents/skills/workerkit-connector`)
+- [Connector AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/content/workerkit-connector/AGENTS.md): instructions generated into every connector
+
+## Guides
+
+- [Worker hierarchy and continuous workers](https://github.com/pkolasin/WorkerKit/blob/main/doc/continuous-workers.md): `WorkerBase`, `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `ContinuousWorker`, configured instances, status
+- [Pipeline, shutdown, and IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, shutdown drain, `IWorkerController`, local IPC
+- [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): `help --markdown` of the example host
+- [HTTP and AOT REST clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md)
+- [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)
+- [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): Windows Service and systemd
+- [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md)
+- [Aspire](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md)
+- [Spectre.Console](https://github.com/pkolasin/WorkerKit/blob/main/doc/spectre.md)
 
 ## Packages
 
-- [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md): queues, identity, options, and reflection-free command contracts
-- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md): host, CLI, workers, health, built-in file logging, and OpenTelemetry
-- [WorkerKit.Hosting.AspNetCore](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting.AspNetCore/README.md): ASP.NET Core web host, Kestrel health endpoints, CLI before Kestrel, and web modules
-- [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md): optional Serilog console and file writers; OpenTelemetry log export stays on the host
-- [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md): stdio MCP tools and opt-in resources for agent-visible commands
-- [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md): WCF binding and channel abort helpers, no generated client
-- [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md): provider-neutral dialects, leased queues, bulk copy, schema migrations, and the built-in SQL work queue
-- [WorkerKit.Sql.PostgreSql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.PostgreSql/README.md): PostgreSQL dialect, binary COPY, and advisory locks
-- [WorkerKit.Sql.Sqlite](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.Sqlite/README.md): SQLite dialect, WAL edge defaults, and serialized writes
-- [WorkerKit.Sql.SqlServer](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.SqlServer/README.md): SQL Server dialect, SqlBulkCopy, and application locks
-- [WorkerKit.Testing](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Testing/README.md): `WorkerAppTester`, one-iteration workers, and `CliReference`
-- [WorkerKit.Templates](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/README.md): `dotnet new workerkit-connector` parameters
-
-## Template
-
-- [Connector README](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/content/workerkit-connector/README.md): what a generated connector contains
-- [Connector AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/content/workerkit-connector/AGENTS.md): instructions copied into every generated connector
-- [Connector skill](https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md): short skill for creating a connector from the packages
+- [WorkerKit.Abstractions](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Abstractions/README.md)
+- [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- [WorkerKit.Hosting.AspNetCore](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting.AspNetCore/README.md)
+- [WorkerKit.Logging.Serilog](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Logging.Serilog/README.md)
+- [WorkerKit.Mcp](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Mcp/README.md)
+- [WorkerKit.Soap](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Soap/README.md)
+- [WorkerKit.Sql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql/README.md)
+- [WorkerKit.Sql.PostgreSql](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.PostgreSql/README.md)
+- [WorkerKit.Sql.Sqlite](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.Sqlite/README.md)
+- [WorkerKit.Sql.SqlServer](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Sql.SqlServer/README.md)
+- [WorkerKit.Testing](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Testing/README.md)
+- [WorkerKit.Templates](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/README.md)
 
 ## Samples
 
-- [Example host](https://github.com/pkolasin/WorkerKit/tree/main/samples/ExampleHost): composition root used by the repository CLI reference, including the `forecast-summary`, `data-cleanup`, and `vies-refresh` scheduled workers
-- [VIES](https://github.com/pkolasin/WorkerKit/tree/main/samples/Vies): SOAP VAT check, `check-vat`, `vies-queue` with InMemory, Sqlite, PostgreSql, and SqlServer storage, `vies enqueue`, and `vies stats`
-- [Open-Meteo](https://github.com/pkolasin/WorkerKit/tree/main/samples/OpenMeteo): REST client and the `open-meteo` periodic worker
-- [Outbound](https://github.com/pkolasin/WorkerKit/tree/main/samples/Outbound): MQTT and SMS behind `outbound-queue`. Runnable host, product `WorkerKitOutbound`.
-- [SerilogLogging](https://github.com/pkolasin/WorkerKit/tree/main/samples/SerilogLogging): standalone reference host for `WorkerKit.Logging.Serilog` with a custom sink and optional Seq export
-- [ModularHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/ModularHost): modular host using `WorkerAppBuilder.UseHostBuilder`, two `IWorkerModule` modules listed by `modules`, and an end-to-end MCP server
-- [AspNetCoreHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspNetCoreHost): ASP.NET Core host using `WorkerKit.Hosting.AspNetCore`, extension-method and `IWebWorkerModule` modules, `catalog routes` over `EndpointDataSource`, and Kestrel `/health`, `/health/live`, and `/health/ready`
-- [SpectreDashboard](https://github.com/pkolasin/WorkerKit/tree/main/samples/SpectreDashboard): `Spectre.Console` live CLI dashboard (`demo` and `inspect` modes) using `IConsoleLogControl.Suppress()`
-- [IngestGateway](https://github.com/pkolasin/WorkerKit/tree/main/samples/IngestGateway): end-to-end configured TCP listeners, bounded fan-out pipeline with batch partial ack and dead-lettering, two-phase shutdown drain, and local IPC control
-- [Aspire AppHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspireAppHost): orchestrates ExampleHost and the outbound host. No Aspire dependency in the published packages.
+- [samples/](https://github.com/pkolasin/WorkerKit/tree/main/samples): ExampleHost, Vies, OpenMeteo, Outbound, SerilogLogging, ModularHost, AspNetCoreHost, SpectreDashboard, IngestGateway, AspireAppHost
+
+## Optional
+
+- [AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/AGENTS.md): rules for changing this repository
+- [CHANGELOG.md](https://github.com/pkolasin/WorkerKit/blob/main/CHANGELOG.md)
+- [CONTRIBUTING.md](https://github.com/pkolasin/WorkerKit/blob/main/CONTRIBUTING.md)
+- [SECURITY.md](https://github.com/pkolasin/WorkerKit/blob/main/SECURITY.md)

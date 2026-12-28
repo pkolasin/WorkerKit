@@ -1,6 +1,6 @@
 # WorkerKit.Logging.Serilog
 
-Optional Serilog console and rolling-file logging for a WorkerKit host. The package references `WorkerKit.Hosting`. `WorkerKit.Hosting` does not reference Serilog.
+WorkerKit.Logging.Serilog adds optional Serilog console and rolling-file logging to a WorkerKit host. The package references `WorkerKit.Hosting`. `WorkerKit.Hosting` does not reference Serilog.
 
 ## Registration
 
@@ -39,7 +39,12 @@ The rolling file follows `LogFile`. A relative `Path` is rooted at the instance 
 
 ## Sample and further documentation
 
-- Standalone reference sample (custom `ILogEventSink` + optional `Serilog.Sinks.Seq`): [samples/SerilogLogging/README.md](../../samples/SerilogLogging/README.md)
-- Built-in pipeline, `LogFile` keys, additional sinks, and migration from a `Serilog` section: [doc/logging.md](../../doc/logging.md)
+- Standalone reference sample (custom `ILogEventSink` + optional `Serilog.Sinks.Seq`): [samples/SerilogLogging/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/SerilogLogging/README.md)
+- Built-in pipeline, `LogFile` keys, additional sinks, and migration from a `Serilog` section: [doc/logging.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
 
 Repository: https://github.com/pkolasin/WorkerKit

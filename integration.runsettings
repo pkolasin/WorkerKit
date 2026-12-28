@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <WORKERKIT_INTEGRATION>1</WORKERKIT_INTEGRATION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

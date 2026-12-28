@@ -151,3 +151,7 @@ The Windows service is `Contoso.Billing` for instance `default` and `Contoso.Bil
 - Leave `Sample:Enabled` and queue `Enabled` flags false until the real call should run.
 - Telemetry export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `run` always records. A connector command records when `EnableTelemetry` is true or the invocation passes `--telemetry`. `OTEL_SERVICE_NAME` sets the service name, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name.
 - Do not clear NuGet caches, and do not add a `PackageReference` that replaces WorkerKit.Hosting with a different host stack.
+
+## Agent skill
+
+This connector includes the `workerkit-connector` Agent Skill at `.agents/skills/workerkit-connector/SKILL.md`. Coding agents that look for skills in `.agents/skills` load it when asked to change this connector. The latest version is at https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md.

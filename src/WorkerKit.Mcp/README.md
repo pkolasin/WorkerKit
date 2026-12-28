@@ -1,6 +1,6 @@
 # WorkerKit.Mcp
 
-Stdio MCP server for agent-visible WorkerKit commands. The package references WorkerKit.Hosting and the official C# MCP SDK. WorkerKit.Hosting does not reference this package. WorkerKit.Abstractions stays free of NuGet dependencies.
+WorkerKit.Mcp adds a stdio MCP server that exposes agent-visible WorkerKit CLI commands as tools, opt-in diagnostic resources, and opt-in worker control tools. The package references WorkerKit.Hosting and the official C# MCP SDK. WorkerKit.Hosting does not reference this package. WorkerKit.Abstractions stays free of NuGet dependencies.
 
 ## Registration
 
@@ -45,6 +45,10 @@ Resources are opt-in on the `AddMcp` callback through `mcp.Resources` (`McpResou
 
 `Mcp:LogTailLines` replaces `McpCommandOptions.LogTailLines` when that key is present. The default is `200`, and values are clamped to `1..1000`. `McpResourceCatalog.Describe(options)` writes the registered resource list as indented JSON.
 
+## Workers
+
+`mcp.Resources.AddWorkers()` exposes `workerkit://workers`, the status of every `WorkerBase` worker (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`). The control tools `workers_restart`, `workers_pause`, `workers_resume`, `workers_stop`, and `workers_start` call `IWorkerController` through the local IPC channel. They are `Destructive` (a call must pass `confirm: true`) and hidden by default; opt in with `Ipc:ExposeControlToAgents = true` and `Mcp:AllowedRisk = Destructive`. See [pipeline and control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md).
+
 ## Run
 
 ```powershell
@@ -57,4 +61,11 @@ Streamable HTTP is not in this package. `McpToolCatalog` and `McpResourceCatalog
 
 ## Sample
 
-For a complete end-to-end MCP host example — including `UseHostBuilder`, modular `ReadOnly` / `Mutating` (`dry_run`) / `Destructive` (`confirm: true`) commands, built-in resources, Cursor / Claude Desktop `mcp.json`, and an LLM agent prompt — see [samples/ModularHost/README.md](../../samples/ModularHost/README.md).
+For a complete end-to-end MCP host example — including `UseHostBuilder`, modular `ReadOnly` / `Mutating` (`dry_run`) / `Destructive` (`confirm: true`) commands, built-in resources, Cursor / Claude Desktop `mcp.json`, and an LLM agent prompt — see [samples/ModularHost/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/ModularHost/README.md).
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit

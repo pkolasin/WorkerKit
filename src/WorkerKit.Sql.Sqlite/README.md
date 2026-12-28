@@ -1,6 +1,6 @@
 # WorkerKit.Sql.Sqlite
 
-SQLite provider for WorkerKit.Sql. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
+WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
 
 SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive. Claim SQL aliases the queue table as `target`. Insert-if-missing and bulk upserts use `ON CONFLICT`.
 
@@ -17,5 +17,10 @@ Each operation opens its own pooled connection. Write transactions start `BEGIN 
 ```csharp
 builder.Services.AddWorkerKitSqlite();
 ```
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
 
 Repository: https://github.com/pkolasin/WorkerKit

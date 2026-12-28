@@ -1,0 +1,83 @@
+name: Bug report
+description: Report a problem in a WorkerKit package, the template, or the documentation.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please do not include secrets, connection strings, or customer data.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, in one or two sentences?
+    validations:
+      required: true
+  - type: textarea
+    id: packages
+    attributes:
+      label: Package(s) and version
+      description: For example WorkerKit.Hosting 0.3.0-preview, WorkerKit.Sql 0.3.0-preview.
+      placeholder: WorkerKit.Hosting <version>
+    validations:
+      required: true
+  - type: input
+    id: sdk
+    attributes:
+      label: .NET SDK and target framework
+      placeholder: SDK 10.0.x, target net10.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: hosting
+    attributes:
+      label: Hosting mode
+      multiple: true
+      options:
+        - Console
+        - Docker
+        - Windows Service
+        - systemd
+        - ASP.NET Core
+        - Tests
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Minimal steps, configuration, or code that reproduces the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include logs or stack traces with secrets removed.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+    validations:
+      required: false

@@ -1,0 +1,39 @@
+name: API or design feedback
+description: Share friction, a use case, or a proposal for the WorkerKit API and design.
+title: "[Feedback]: "
+labels: ["design"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - WorkerBase and worker lifecycle
+        - Queues and pipeline
+        - CLI, IPC, and MCP
+        - SQL
+        - Packaging and developer experience
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and use case
+      description: What are you building, and how do you use WorkerKit?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Friction or proposal
+      description: What is hard today, or what would you change? Include API sketches if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

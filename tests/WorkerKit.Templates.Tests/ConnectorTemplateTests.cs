@@ -117,6 +117,7 @@ public sealed class ConnectorTemplateTests : IClassFixture<TemplateFeedFixture>
         Assert.Contains("CONTOSOBILLING_INSTANCE_DIR", File.ReadAllText(Path.Combine(output, "Dockerfile")), StringComparison.Ordinal);
         Assert.Contains(">net10.0<", File.ReadAllText(Path.Combine(output, "Directory.Build.props")), StringComparison.Ordinal);
         AssertAgentsGuide(output, "Contoso.Billing", "CONTOSOBILLING", "net10.0");
+        AssertAgentSkill(output);
         Assert.Contains("0.1.1-dev", File.ReadAllText(Path.Combine(output, "Directory.Packages.props")), StringComparison.Ordinal);
         Assert.DoesNotContain("//#if", File.ReadAllText(Path.Combine(output, "src", "Contoso.Billing.Host", "appsettings.json")), StringComparison.Ordinal);
         using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "src", "Contoso.Billing.Host", "appsettings.json"))))
@@ -167,6 +168,7 @@ public sealed class ConnectorTemplateTests : IClassFixture<TemplateFeedFixture>
         Assert.Contains(">net8.0<", File.ReadAllText(Path.Combine(output, "Directory.Build.props")), StringComparison.Ordinal);
         Assert.Contains("\"rollForward\": \"latestMajor\"", File.ReadAllText(Path.Combine(output, "global.json")), StringComparison.Ordinal);
         AssertAgentsGuide(output, "Northwind.Shipping", "NORTHWIND", "net8.0");
+        AssertAgentSkill(output);
         Assert.Contains("sdk:8.0", File.ReadAllText(Path.Combine(output, "Dockerfile")), StringComparison.Ordinal);
         Assert.Contains("NORTHWIND_INSTANCE_DIR", File.ReadAllText(Path.Combine(output, "Dockerfile")), StringComparison.Ordinal);
         using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "src", "Northwind.Shipping.Host", "appsettings.json"))))
@@ -252,6 +254,14 @@ public sealed class ConnectorTemplateTests : IClassFixture<TemplateFeedFixture>
 
     private static void AssertCommand((int ExitCode, string Output) result) =>
         Assert.True(result.ExitCode == 0, result.Output);
+
+    private static void AssertAgentSkill(string output)
+    {
+        var generated = Path.Combine(output, ".agents", "skills", "workerkit-connector", "SKILL.md");
+        Assert.True(File.Exists(generated), "The generated connector does not contain .agents/skills/workerkit-connector/SKILL.md.");
+        var canonical = Path.Combine(TemplateFeedFixture.RepoRoot(), "skills", "workerkit-connector", "SKILL.md");
+        Assert.Equal(File.ReadAllBytes(canonical), File.ReadAllBytes(generated));
+    }
 
     private static void AssertAgentsGuide(string output, string name, string prefix, string framework)
     {

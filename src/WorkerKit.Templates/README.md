@@ -1,6 +1,6 @@
 # WorkerKit.Templates
 
-Template package for a WorkerKit connector. Install the nupkg, then generate a project:
+WorkerKit.Templates is the `dotnet new` template package that generates a WorkerKit connector project with a host, tests, CLI reference, and optional Docker files. Install the nupkg, then generate a project:
 
 ```bash
 dotnet new install WorkerKit.Templates.<version>.nupkg
@@ -18,5 +18,14 @@ dotnet new workerkit-connector -n Contoso.Billing
 ```
 
 `dotnet publish` of the generated host writes `deploy/` and `workerkit.app.json` from the WorkerKit.Hosting package. Build against a local WorkerKit checkout with `-p:UseLocalWorkerKit=<path>`.
+
+## Agent skill
+
+A generated connector includes the `workerkit-connector` Agent Skill at `.agents/skills/workerkit-connector/SKILL.md`, identical to [`skills/workerkit-connector/SKILL.md`](https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md). Coding agents that look for skills in `.agents/skills` load it when asked to change the connector.
+
+## Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
 
 Repository: https://github.com/pkolasin/WorkerKit
