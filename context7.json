@@ -1,0 +1,16 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "WorkerKit",
+  "description": "WorkerKit is a .NET host library for standalone connector and worker processes that run as a console app, in Docker, as a Windows Service, or under systemd, with a CLI, layered configuration, named instances, workers, queues, health checks, file logging, and optional MCP diagnostics.",
+  "folders": ["doc", "samples", "skills", "src"],
+  "excludeFolders": ["tests", "artifacts", "bin", "obj", "doc/design", "samples/*/bin", "samples/*/obj", "src/*/bin", "src/*/obj"],
+  "excludeFiles": ["CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"],
+  "rules": [
+    "Create a connector with 'dotnet new install WorkerKit.Templates --prerelease' and 'dotnet new workerkit-connector -n <Name>', or call WorkerApp.CreateBuilder<TProgram>(args), register services in ConfigureHost, and return app.RunAsync().",
+    "Derive workers from WorkerBase: PeriodicWorker, ScheduledWorker, QueueWorker<T>, or ContinuousWorker. WorkerRestartPolicy and ActivityWatchdogOptions apply only to ContinuousWorker.",
+    "Resolve scoped services from the IServiceProvider passed to the worker iteration, not from the worker constructor.",
+    "Declare CLI commands as IWorkerCommand with a static CommandSpec. Do not reuse the reserved root names run, check-config, health, modules, workers, version, and help.",
+    "Use BoundedMemoryQueue<T> for a single-consumer in-process pipeline and InMemoryWorkQueue<T> or SqlWorkQueue<T> when several consumers compete for items.",
+    "Bind concrete options types by hand and serialize JSON with a source-generated JsonTypeInfo<T> when the connector is published with Native AOT."
+  ]
+}
