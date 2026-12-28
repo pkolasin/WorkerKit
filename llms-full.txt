@@ -1,0 +1,2453 @@
+# WorkerKit full reference
+
+> Complete technical reference for LLM and coding agents. The short index is [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt).
+
+This file concatenates the repository README, the guides under doc/, the NuGet package READMEs, and the connector Agent Skill as they exist on main. Relative links are rewritten to GitHub URLs.
+
+
+---
+
+<!-- source: README.md -->
+
+## WorkerKit
+
+Repository: https://github.com/pkolasin/WorkerKit. Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt). Contributor rules: [AGENTS.md](https://github.com/pkolasin/WorkerKit/blob/main/AGENTS.md).
+
+Generic host for data connectors and processing workers. One program runs as a console app, in Docker, as a Windows Service, and as a systemd service (`Type=notify`). It includes DI, layered configuration, structured file logging, `IHttpClientFactory` with resilience (retry, timeout, circuit breaker), and CLI commands over the same container. The samples under `samples/` are not part of the packages: an EU VIES SOAP VAT check, an Open-Meteo REST worker, a VIES queue worker, an outbound MQTT and SMS queue, and an Aspire AppHost that runs ExampleHost and the outbound worker. Copy the host with `dotnet new`, then replace those samples. Aspire wiring is in [doc/aspire.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md).
+
+### When to use WorkerKit — and when not to
+
+WorkerKit is a host for a standalone process: a data connector, a background worker, or an open-data collector that you install on a machine, in Docker, as a Windows Service, or under systemd. That process gets a CLI, layered configuration, instance directories, a single-instance lock, health probes, structured file logs, optional OpenTelemetry export, and optional MCP diagnostics.
+
+Use it when one install should run as a console app and as a service, when several named instances share that install, and when an operator or an agent needs `check-config`, `health`, and `mcp serve` without a separate control plane.
+
+| Your need | Use |
+| --- | --- |
+| A standalone connector or worker process that runs the same way as a console app, in Docker, as a Windows Service, and under systemd, with a CLI, layered configuration, named instances, health probes, file logs, and deploy scripts | **WorkerKit** |
+| A background loop inside an application that you already host and deploy yourself, where you do not need the CLI, instance directories, service install scripts, or health file | **Raw `BackgroundService` / the .NET Worker Service template** (`dotnet new worker`) |
+| Cron or calendar scheduling with a persistent job store, clustered schedulers, automatic retries, or a job dashboard | **Quartz.NET** or **Hangfire** |
+| Message-broker topologies, sagas, or distributed workflows across many services | **Wolverine** or **MassTransit** |
+
+Choose a raw `BackgroundService` or the .NET Worker Service template when a hosted loop inside your own application is enough. Choose Hangfire, Quartz, Wolverine, or MassTransit when the problem is a distributed workflow, a job dashboard, or a message-broker topology across many services. WorkerKit's queue contract is `IWorkQueue<T>` with claim, complete, release, and fail. The skeleton does not include a broker, a scheduler cluster, or a web dashboard.
+
+### Layout
+
+```
+src/WorkerKit.Abstractions   contracts (queues, identity, options). Packs as WorkerKit.Abstractions.
+src/WorkerKit.Hosting        host, CLI, health, file logging, OpenTelemetry, workers. Packs as WorkerKit.Hosting.
+src/WorkerKit.Hosting.AspNetCore  ASP.NET Core web host, Kestrel health endpoints, CLI before Kestrel, web modules. Packs as WorkerKit.Hosting.AspNetCore.
+src/WorkerKit.Logging.Serilog optional Serilog console and file writers. Packs as WorkerKit.Logging.Serilog.
+src/WorkerKit.Mcp            stdio MCP tools for agent-visible commands. Packs as WorkerKit.Mcp.
+src/WorkerKit.Soap           generic WCF binding helpers. Packs as WorkerKit.Soap.
+src/WorkerKit.Sql            provider-neutral SQL dialects, leases, bulk copy, and schema migrations. Packs as WorkerKit.Sql.
+src/WorkerKit.Sql.PostgreSql PostgreSQL dialect, binary COPY, and advisory locks. Packs as WorkerKit.Sql.PostgreSql.
+src/WorkerKit.Sql.Sqlite     SQLite dialect, WAL edge defaults, and serialized writes. Packs as WorkerKit.Sql.Sqlite.
+src/WorkerKit.Sql.SqlServer  SQL Server dialect, SqlBulkCopy, and application locks. Packs as WorkerKit.Sql.SqlServer.
+src/WorkerKit.Testing        in-process host, one-iteration workers, and CLI capture for tests. Packs as WorkerKit.Testing.
+src/WorkerKit.Templates      `dotnet new workerkit-connector`. Packs as WorkerKit.Templates.
+samples/ExampleHost          sample composition root. Assembly ExampleHost, product WorkerKitExample.
+samples/Vies                 EU VIES SOAP client, `check-vat`, `vies-queue`, and `vies enqueue` / `vies stats`
+samples/OpenMeteo            Open-Meteo REST client and the `open-meteo` periodic worker
+samples/Outbound             MQTT publish (Mosquitto or Azure IoT Hub) and SMS (dry-run or Twilio), plus `outbound-queue`. Also a runnable host.
+samples/SerilogLogging       Standalone reference host for `WorkerKit.Logging.Serilog` (custom sink + optional Seq). See [samples/SerilogLogging/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/SerilogLogging/README.md).
+samples/ModularHost          Modular host sample using `WorkerAppBuilder.UseHostBuilder`, two `IWorkerModule` modules, and an end-to-end MCP server. See [samples/ModularHost/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/ModularHost/README.md).
+samples/AspNetCoreHost       ASP.NET Core host sample using `WorkerKit.Hosting.AspNetCore`, both module styles, `catalog routes`, and Kestrel `/health*`. See [samples/AspNetCoreHost/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/AspNetCoreHost/README.md).
+samples/SpectreDashboard     Spectre.Console live CLI dashboard sample (`demo` and `inspect` modes). See [doc/spectre.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/spectre.md) and [samples/SpectreDashboard/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/SpectreDashboard/README.md).
+samples/IngestGateway        End-to-end configured TCP listeners, bounded fan-out pipeline, batch ack/dead-letter, two-phase shutdown, and local IPC control. See [samples/IngestGateway/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/IngestGateway/README.md).
+samples/AspireAppHost        Aspire AppHost for ExampleHost and the outbound host. Not a package.
+tests/WorkerKit.Hosting.Tests   library tests, net8.0 and net10.0
+tests/WorkerKit.Hosting.AspNetCore.Tests   ASP.NET Core web host, CLI before Kestrel, health endpoint, and web module tests, net8.0 and net10.0
+tests/WorkerKit.Logging.Serilog.Tests   optional Serilog package tests, net8.0 and net10.0
+tests/WorkerKit.Mcp.Tests       stdio MCP server, tool catalog, and resource tests, net8.0 and net10.0
+tests/WorkerKit.Sql.Tests       dialect, lease, bulk, and migration tests, net8.0 and net10.0
+tests/WorkerKit.Templates.Tests packs the libraries, instantiates the template, and builds it
+tests/ExampleHost.Tests          host composition tests, net10.0
+tests/WorkerKit.Samples.Tests    sample tests, net10.0
+tests/WorkerKit.Spectre.Tests    SpectreDashboard sample and console log suppression tests, net10.0
+tests/WorkerKit.Aspire.Tests     Aspire AppHost model test, net10.0. No Docker.
+doc/deploy.md                how to publish, install, update, and uninstall a connector
+doc/logging.md               built-in MEL logging, the rolling file, OpenTelemetry logs, and optional Serilog
+doc/aspire.md                Aspire AppHost, OTLP environment variables, and ServiceDefaults coexistence
+doc/spectre.md               interactive Spectre.Console dashboards, console log suppression, and plain-text degradation
+doc/aspnetcore.md            ASP.NET Core web host, CLI before Kestrel, Kestrel health endpoints and detail mode, modules, and ASP.NET Core telemetry
+doc/http-client.md           AOT REST client (WorkerRestClient), JsonSerializerContext, Auth, TLS/mTLS, and check-config validation
+doc/continuous-workers.md    WorkerBase hierarchy, ContinuousWorker supervision, status registry, configured multi-instance workers, /status, CLI workers, and MCP resource
+doc/pipeline-and-control.md  Unified bounded & SQL pipeline, MessageRouter, two-phase shutdown drain, IWorkerController, and local IPC
+```
+
+`WorkerKit.Sql` is the provider-neutral SQL package. Provider packages are `WorkerKit.Sql.PostgreSql`, `WorkerKit.Sql.Sqlite`, and `WorkerKit.Sql.SqlServer`. `Data:Provider` `Custom` remains the hook for a connector that registers its own `IDbConnectionFactory`. Publish writes `deploy/` from WorkerKit.Hosting; this repo does not keep a `deploy/` tree of its own.
+
+`Program.cs` creates a `WorkerApp` and calls `AddExampleConnector`. That extension is the sample composition root: `check-vat` plus the Open-Meteo, VIES queue, and outbound queue workers. `WorkerHostBuilder` does not reference the samples. A connector passes its own `ConfigureHost` delegates.
+
+Library namespaces match the folder under `WorkerKit.*`. The host root namespace is `ExampleHost`. Sample namespaces are `WorkerKit.Samples.Vies`, `WorkerKit.Samples.OpenMeteo`, and `WorkerKit.Samples.Outbound`. The example executable is `ExampleHost`. The outbound sample is also an executable (`WorkerKitOutbound`, prefix `WORKERKITOUTBOUND`). The product and Windows service name of ExampleHost are `WorkerKitExample`, and the environment prefix is `WORKERKITEXAMPLE`. `samples/AspireAppHost` orchestrates those two executables. None of the sample projects are packed.
+
+### Prerequisites
+
+- .NET SDK 10 (`global.json` rolls forward within the 10.x feature band)
+- .NET 8 targeting pack, because the WorkerKit packages multi-target `net10.0` and `net8.0`. A project that targets `net9.0` is supported through the `net8.0` assets. There is no separate `net9.0` target.
+- For the container image: Docker and the `mcr.microsoft.com/dotnet/sdk:10.0` / `runtime:10.0` images
+- For the VIES regeneration script only: `dotnet-svcutil` 8.0.0, which runs on the .NET 9 runtime. The build does not need it.
+
+### Packages and versions
+
+The 12 packages are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCore, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed.
+
+`dotnet pack` on a workstation, and the CI workflow, produce `0.1.1-dev.<build>`. Locally `<build>` is `local` unless `WorkerKitBuildNumber` is set. On GitHub Actions it is the workflow run number. The assembly informational version of those packs stays `0.1.1`.
+
+A version with no `-dev` suffix is packed only by [`.github/workflows/release.yml`](https://github.com/pkolasin/WorkerKit/blob/main/.github/workflows/release.yml), from the tag of a published GitHub Release. For example, the tag `v0.3.0-preview` packs `0.3.0-preview` and publishes all 12 packages named in that workflow, and their symbol packages, to nuget.org. Release notes for each version are in [CHANGELOG.md](https://github.com/pkolasin/WorkerKit/blob/main/CHANGELOG.md).
+
+### Create a connector
+
+Pack the template (that package version becomes the default `--workerkit-version`), install that nupkg, and generate a connector. The example host in this repository is not the template.
+
+```bash
+dotnet pack src/WorkerKit.Templates/WorkerKit.Templates.csproj -c Release -o artifacts/packages
+dotnet new install artifacts/packages/WorkerKit.Templates.*.nupkg
+dotnet new workerkit-connector -n Contoso.Billing -o ../Contoso.Billing
+```
+
+`-n` is the C# namespace and the product name (`Contoso.Billing` -> assembly `Contoso.Billing.Host`, environment prefix `CONTOSOBILLING`). It must match `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$`. `--env-prefix`, `--framework` (`net10.0` or `net8.0`), `--workerkit-version`, `--queue`, and `--docker` are optional. A new user-secrets id is generated. Uninstall with `dotnet new uninstall WorkerKit.Templates`.
+
+#### Agent skill
+
+Coding agents can use the `workerkit-connector` Agent Skill, which summarizes how to scaffold and extend a connector. It lives in [`.agents/skills/workerkit-connector/SKILL.md`](https://github.com/pkolasin/WorkerKit/blob/main/.agents/skills/workerkit-connector/SKILL.md) and is mirrored in [`skills/workerkit-connector/SKILL.md`](https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md). To install it, copy that folder into the connector repository:
+
+```bash
+mkdir -p .agents/skills
+cp -r /path/to/WorkerKit/.agents/skills/workerkit-connector .agents/skills/
+```
+
+Copy it to `~/.agents/skills/` instead to make it available to the current user in every repository. Agents that look for skills in `.agents/skills` then load it when asked to create or change a WorkerKit connector.
+
+To compile the connector against this checkout instead of the packages, build it with `-p:UseLocalWorkerKit=<path-to-this-repo>`. That swaps `PackageReference` for `ProjectReference`, so the cached-package guard in this repo still applies only to NuGet restores.
+
+Run the example in place:
+
+```bash
+dotnet build
+dotnet test
+dotnet run --project samples/ExampleHost -- --help
+dotnet run --project samples/ExampleHost -- help
+dotnet run --project samples/ExampleHost -- help check-vat
+dotnet run --project samples/ExampleHost -- version
+dotnet run --project samples/ExampleHost -- check-config
+dotnet run --project samples/ExampleHost -- run
+```
+
+`help` lists every command, option, alias, argument, default, and required flag by walking the command tree, then a short section on host configuration overrides (`--Section:Key`, `Section__Key`) and instance options. `help check-vat` prints the same text as `check-vat --help`. `help` does not build the host, so it still runs when configuration is invalid. The checked-in reference is [doc/cli.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md). Regenerate it with:
+
+```bash
+dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
+```
+
+`--no-launch-profile` keeps the launch-settings banner out of the file. `dotnet run` with no command also starts the host. `Ctrl+C` and `SIGTERM` stop it. Exit code `0` is success, `1` is a command failure, invalid configuration, or a usage error.
+
+### Run modes
+
+The same build calls `AddWindowsService` and `AddSystemd`. Each integration turns itself on only when the process is actually hosted that way.
+
+#### Console
+
+`dotnet run --project samples/ExampleHost` uses `Properties/launchSettings.json`, which sets `DOTNET_ENVIRONMENT=Development`. The Open-Meteo worker logs a heartbeat and does not call the network unless both `OpenMeteo:Latitude` and `OpenMeteo:Longitude` are set. The VIES and outbound queues stay off until their `Enabled` flags are true. With no instance selected, the instance name is `default` and its directory is the built assembly's directory, so the file logger writes `bin/Debug/net10.0/logs/worker-YYYYMMDD.json`.
+
+#### Docker
+
+```bash
+docker build -t workerkit-example .
+docker run --rm workerkit-example version
+docker run --rm -e OpenMeteo__PollIntervalSeconds=30 workerkit-example run
+```
+
+The image is multi-stage, runs as the runtime image's built-in user `app` (`USER $APP_UID`, uid 1654), and uses `DOTNET_ENVIRONMENT=Production`. `WORKERKITEXAMPLE_INSTANCE_DIR=/instance` and `VOLUME /instance` put configuration, logs, and data on a volume owned by that user. `/app` is the install directory (the image) and stays the content root. The sample health listener uses an unprivileged port (`http://127.0.0.1:5088/health/`), which that user can bind.
+
+```bash
+docker run --rm -v worker-instance:/instance workerkit-example run
+docker run --rm -v D:\ws\instance:/instance -e WORKERKITEXAMPLE_INSTANCE=east workerkit-example run
+```
+
+A named volume inherits the image ownership (uid 1654). A bind mount keeps the host directory's ownership, so that directory has to be writable by uid 1654. One container is one instance. The `run` lock also stops two containers from sharing a volume on a local disk; `flock` is not reliable on SMB or NFS. `docker run workerkit-example check-config` overrides the image `CMD` and prints the instance directory.
+
+#### Windows Service and systemd
+
+`dotnet publish` writes `workerkit.app.json` and `deploy/` next to the app. The scripts read every name from that file. For this example the service is `WorkerKitExample`, the Windows install path is `C:\Program Files\WorkerKitExample`, and the Linux install path is `/opt/worker-kit-example`. Install, update, uninstall, `-HealthListenUrl`, and the virtual-account URL reservation are in [doc/deploy.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md). `-p:WorkerKitDeployScripts=false` skips the copy.
+
+`AddWindowsService` registers the SCM lifetime when the process is started by the Service Control Manager. The binary path includes `run`. With no command the executable also starts the host. The Windows service name is `WorkerKitExample` for instance `default` and `WorkerKitExample-<name>` otherwise.
+
+`AddSystemd` sends `READY=1` when systemd sets `INVOCATION_ID`, so the generated units are `Type=notify`. Framework-dependent publish expects the .NET 10 runtime on the machine. For a machine without the runtime, publish with `-r linux-x64 --self-contained true` (or `-r win-x64` on Windows).
+
+### Configuration
+
+`Host.CreateApplicationBuilder` loads, in order (later wins):
+
+1. `{install}/appsettings.json`
+2. `{install}/appsettings.{Environment}.json` (`appsettings.Development.json` is not published)
+3. `{instance}/appsettings.json` when the instance is not `default`
+4. `{instance}/appsettings.{Environment}.json`
+5. User secrets when the environment is Development (`dotnet user-secrets` on the entry assembly; for this host that is the Host project). The application name is the product identity (`WorkerKitExample` here), which is not the Host assembly name, so `Assembly.Load(ApplicationName)` never sees `UserSecretsId`. Development adds secrets from the entry assembly after the JSON files and before environment variables and the command line. A secret overrides `appsettings`; an environment variable or command-line argument overrides the secret.
+6. Environment variables (`Worker__PollIntervalSeconds=30`)
+7. Command line
+
+`DOTNET_ENVIRONMENT` is host configuration. An instance `appsettings.json` cannot set it. Set it on the unit, the service, or with `--environment`. Optional `{ApplicationName}.settings.json` files, if you add them, are still read after the instance files.
+
+`run` and `check-config` accept extra `--Section:Key value` tokens and pass the original arguments to the host, so this works:
+
+```bash
+dotnet run --project samples/ExampleHost -- run --Worker:PollIntervalSeconds 12
+dotnet run --project samples/ExampleHost -- check-config --Worker:PollIntervalSeconds 0
+```
+
+The root command stays strict, so an unknown command is an error. `--instance-dir`, `--instance`, `--telemetry`, and `--json` are recursive global options, so every command accepts them. `--json` writes one document to standard output: `{"ok":true,"data":...}` on success and `{"ok":false,"error":{"code":"...","message":"..."}}` on failure. `run` accepts `--json` and ignores it. Every other command sends console logs to standard error, so standard output stays the command result. `run` keeps its logs on standard output. Options classes use `IOptions<T>` with `ValidateDataAnnotations` and `ValidateOnStart`. Cross-field HTTP rules (total timeout greater than the attempt timeout, circuit-breaker sampling at least twice the attempt timeout) are checked by `IValidateOptions`. Invalid options fail `run` and `check-config` before the worker loop starts.
+
+The content root is always the install directory (`AppContext.BaseDirectory`, or the `contentRoot` argument of `WorkerHostBuilder.Create` in tests). It does not follow the process working directory, so a Windows service that starts in `System32` still reads the install directory's `appsettings.json`.
+
+### Instances
+
+One install directory can run several processes. The instance directory holds that process's `appsettings.json`, logs, data, and temp files. Names come from the application identity (`WorkerAppIdentity`), derived from the entry assembly: product name, service name, environment prefix, version, and the default instance roots. This host's product is `WorkerKitExample`, so the prefix is `WORKERKITEXAMPLE`, the Windows root is `%ProgramData%\WorkerKitExample\instances`, the Linux root is `/var/lib/worker-kit-example`, and the service is `WorkerKitExample` (named instances `WorkerKitExample-<name>`). An explicit override replaces the name, service name, or prefix. Publish writes the same values into `workerkit.app.json`, and the deploy scripts read that file. Resolution happens before the host is built:
+
+1. `--instance-dir`, otherwise `WORKERKITEXAMPLE_INSTANCE_DIR`
+2. otherwise `--instance` or `WORKERKITEXAMPLE_INSTANCE`, under `WORKERKITEXAMPLE_INSTANCES_ROOT` (default `%ProgramData%\WorkerKitExample\instances` or `/var/lib/worker-kit-example`)
+3. otherwise instance `default`, whose directory is the install directory
+
+The instance name is `--instance` or `WORKERKITEXAMPLE_INSTANCE`, otherwise the directory name, otherwise `default`. It must match `^[a-z0-9][a-z0-9-]{0,39}$`. Relative `LogFile:Path`, `Instance:DataDirectory`, and `Instance:TempDirectory` resolve against the instance directory. Absolute paths stay absolute. `Instance:CleanTempOnStart` (default true) deletes children of the temp directory on startup and refuses when that path is, or contains, the instance directory, the install directory, or the data directory.
+
+`check-config` prints the instance name, both directories, and the resolved log and data paths. `run` takes an exclusive lock on `{instance}/.lock` (`FileShare.None`, which is `flock(LOCK_EX)` on Linux) and writes `{instance}/instance.pid`. A clean shutdown deletes that pid file before releasing the lock, and only when the file still contains this process's id. A stale `instance.pid` whose process is gone, whose executable is not this install, or which was started with `--instance-dir`, does not block `update`. Connector commands, `check-config`, and `version` do not lock. `Instance:RequireLock` set to false skips the lock. `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` disables .NET's file locks, including this one, so leave it unset in production. The lock is not reliable on SMB or NFS.
+
+`appsettings.instance.template.json` is published next to the host. The Windows install script copies it to a new instance directory when `appsettings.json` is missing. Instance secrets belong in that file, protected by the service account's ACL. A vault or `LoadCredential=` can be added later as another configuration source.
+
+### Logging
+
+Application code logs through `ILogger<T>`. The host adds the Microsoft.Extensions.Logging console provider, the built-in compact JSON file provider, and OpenTelemetry log export. Levels come from `Logging:LogLevel`. `run` writes the console provider to standard output. Every other command, including `mcp serve`, writes it to standard error.
+
+The file provider is on when `LogFile:Enabled` is true (the default). `LogFile:Path` defaults to `logs/worker-.json`. A relative path is rooted at the instance directory, not the content root or the working directory, so a Windows service does not write under System32. The file is `worker-YYYYMMDD.json`, one compact JSON line per event, with `Application` and `Instance` on every line. `LogFile:Scope` `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. `check-config` prints the active writer (`built-in`, `serilog`, or `none`). When `run` or another telemetry command has `OTEL_EXPORTER_OTLP_ENDPOINT` set, logs are also exported with the same resource attributes as traces and metrics.
+
+Install `WorkerKit.Logging.Serilog` and call `AddWorkerSerilog` when the connector needs custom Serilog sinks, enrichers, or an existing `Serilog` configuration section. That package replaces only the console writer and the built-in file writer. OpenTelemetry log export stays owned by the host. The full key list, migration notes, and the hooks for a custom logging package are in [doc/logging.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md).
+
+### Application builder
+
+`WorkerApp.CreateBuilder<TProgram>(args)` records the identity, the command catalog, and `ConfigureHost` callbacks. It does not load configuration, create an instance directory, or build a host. `TProgram`'s assembly owns user secrets and `service.version`. A test host falls back to `Assembly.GetEntryAssembly`, and tests pass the program type explicitly. `options` can override `Name`, `ServiceName`, `EnvPrefix`, and `ApplicationAssembly`.
+
+`RunAsync` builds the root command, parses `args`, and builds a host only for the command that was selected:
+
+```csharp
+var app = WorkerApp.CreateBuilder<Program>(args, options =>
+{
+    options.Name = "Contoso";
+    options.EnvPrefix = "CONTOSO";
+});
+app.Commands.Add<FetchCustomersCommand>();
+app.ConfigureHost(builder => builder.AddContosoConnector());
+return await app.RunAsync();
+```
+
+This repository's `Program.cs` is the same shape and calls `AddExampleConnector`. `ConfigureHost` callbacks run in registration order after the instance, Windows/systemd integration, and health checks, and before file logging and telemetry. A callback can register `ILogFileLocation` to replace the built-in file provider. `builder.GetInstance()` returns the `IInstanceContext`, including from a test that uses `WorkerHostBuilder`. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `help` and `version` do not build a host. `check-config` accepts `--telemetry` and ignores it.
+
+`services.AddValidatedOptions<T>(section)` binds and validates an options section. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed HTTP client with the standard resilience handler. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql stay outside that tier because of external reflection dependencies. A Native AOT connector binds a concrete options type in the application project and serializes a command result with `JsonTypeInfo<T>`.
+
+### Add a worker
+
+1. Subclass `PeriodicWorker` and take one `WorkerContext` plus the worker's own dependencies. Set `WorkerName` and `Interval`. Implement `RunOnceAsync` and return how many items the iteration processed. An empty result is still a success.
+
+```csharp
+public sealed class MyConnectorWorker(WorkerContext context, IOptionsMonitor<MyOptions> options)
+    : PeriodicWorker(context)
+```
+2. The base class registers a heartbeat, opens a scope for each iteration, and logs a failure without stopping the host. Take scoped services, including typed HTTP clients, from the `IServiceProvider` argument. Do not inject them into the worker; a hosted service is a singleton.
+3. Honor `stoppingToken` in delays and I/O so shutdown finishes inside `HostOptions:ShutdownTimeout` (15 seconds in `appsettings.json`). An exception that escapes `ExecuteAsync` still stops the host (`BackgroundServiceExceptionBehavior` stays at the default).
+4. Register it from `ConfigureHost`:
+
+```csharp
+app.ConfigureHost(builder => builder.Services.AddHostedService<MyConnectorWorker>());
+```
+
+A cron connector subclasses `ScheduledWorker` instead of `PeriodicWorker`. Set `WorkerName` and `Schedule` (`CronSchedule.Parse`). `RunOnStartup` defaults to false, so the hosted loop waits for the next occurrence before the first iteration. `AddScheduledWorker<TWorker>(configuration, name)` binds `Scheduled:{name}` by hand: `Cron`, `TimeZone` (default `UTC`), `IncludeSeconds`, `Enabled`, and `RunOnStartup`. `check-config` rejects an empty cron, invalid syntax, an unknown time zone, and a schedule with no next occurrence such as `0 0 30 2 *`. The hosted loop waits on `WorkerContext.Time` in slices of at most 24 hours.
+
+ExampleHost also registers three `ScheduledWorker` samples: `forecast-summary` (`0 7 * * *`, `Europe/Prague`) writes `data/summaries/forecast-YYYYMMDD.txt`, `data-cleanup` (`0 3 * * 0`, `Europe/Prague`) deletes data files older than `Scheduled:data-cleanup:RetentionDays` (default 30) and keeps SQLite queue files (`*.db`, `*.db-wal`, `*.db-shm`), and `vies-refresh` (`0 6 * * 1-5`, `UTC`) enqueues configured VAT ids onto the VIES queue. All three default to `RunOnStartup: false`.
+
+`ForecastWorker` (`open-meteo`) is the copyable periodic sample. `PeriodicWorker.IsEnabled` defaults to true. The sample returns `OpenMeteo:Enabled` (default true). `QueueWorker` returns `QueueWorkerOptions.Enabled`. The hosted loop logs once when that is false, does not iterate, and does not register a heartbeat, so readiness is unchanged. `RunIterationAsync` and `RunBatchAsync` ignore the switch. Set `OpenMeteo:Enabled` to `false` or delete the registration when you replace the sample. With `OpenMeteo:Latitude` or `OpenMeteo:Longitude` unset, the iteration logs and does not call the network. When both are set it requests `current=temperature_2m` and counts one processed item. `IWorkerIterationObserver` records the iteration span and the `worker.iterations`, `worker.iteration.duration`, and `worker.items.processed` metrics. `run` registers that observer, and so does a connector command that enables telemetry. The other commands keep the no-op. `check-vat` sets `EnableTelemetry`, so a direct lookup records traces when it runs.
+
+### Add a queue worker
+
+A queue connector subclasses `QueueWorker<T>` instead of writing its own loop. `PeriodicWorker` and `ForecastWorker` stay as they are. Core only defines the contract: `IWorkQueue<T>`, `WorkItem<T>`, `IWorkItemHandler<T>`, and `PermanentWorkItemException`. The skeleton does not reference RabbitMQ, Azure Service Bus, or any other broker. The outbound sample uses MQTTnet only inside `samples/Outbound`, which is not packed.
+
+Claim leases a batch. Complete runs only after the handler has stored its result. Release puts the item back, with an optional delay, on a transient error or on shutdown. Fail quarantines it. A lease that expires is claimed again, so delivery is at-least-once and the handler must be idempotent. Order is not guaranteed. Items that share a `PartitionKey` are not leased at the same time, which is what makes `MaxConcurrency` greater than 1 safe for that key.
+
+```csharp
+services.AddSingleton<IWorkQueue<MyPayload>, MyQueue>();
+services.AddQueueWorker<MyQueueWorker, MyPayload, MyHandler>(configuration, "my-queue");
+```
+
+`AddQueueWorker` registers named options from `Queue:{worker name}`, a scoped handler, and the hosted worker. The worker constructor takes `WorkerContext`, the queue, and `IOptionsMonitor<QueueWorkerOptions>`. `AddInMemoryQueueWorker` does the same and registers `InMemoryWorkQueue<T>` as `IWorkQueue<T>` and `IWorkQueueWriter<T>` (example only, not durable). `WorkerKit.Sql` includes `SqlWorkQueue<T>` for SQL Server, PostgreSQL, and local SQLite. SQLite is single-node local disk only. `InMemoryWorkQueue<T>` keeps quarantined items in `DeadLetters` and logs the reason through the worker.
+
+`Queue:vies-queue:Enabled` and `Queue:outbound-queue:Enabled` default to false, so `run` does not poll either sample queue. Set `vies-queue` to true and set `CountryCode` plus `VatNumber` to enqueue one VIES lookup at start (`ViesQueueWorker`). `Queue:vies-queue:Storage` is `InMemory` by default and can be `Sqlite`, `PostgreSql`, or `SqlServer`. `vies enqueue` and `vies stats` write and inspect that queue. Set `outbound-queue` to true and set `ExampleKind` (`mqtt` or `sms`), `ExampleDestination`, and `ExampleBody` to enqueue one outbound item (`OutboundQueueWorker`). An empty queue is still a successful heartbeat. A failed claim fails the iteration and shows up in readiness. Empty polls back off from `MinIdleDelay` to `MaxIdleDelay`. `MaxIdleDelay` has to stay inside the heartbeat grace period computed from `MinIdleDelay`, or an idle queue looks stuck.
+
+Shutdown stops new claims, waits for handlers that already started, and releases anything still leased so those items return to the queue. Handlers should honor the cancellation token.
+
+On `run`, each item is a child span of `{worker} iteration`, named `{worker} item`, with tags `work.item.id`, `work.item.attempt`, and `work.item.outcome`. A handler failure sets the span status to error. `worker.items.processed` counts those items with `outcome` of `done`, `retry`, or `failed`. `worker.queue.pending` is the number of items waiting to be claimed. `check-config` prints the remembered queue keys, including `Queue:vies-queue:Enabled` and `Queue:outbound-queue:Enabled`. A VIES lookup from the queue is a child span named `Vies checkVat`. An unknown outbound kind is a permanent failure and is dead-lettered.
+
+### Add a CLI command
+
+Commands and the host share one configuration stack and one DI container. The command tree is built from the static `Spec` before the host, so `help` and [doc/cli.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md) include connector commands without constructing the command or starting the host. `help` and `version` do not build the host. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `check-config` accepts `--telemetry` and ignores it. A short command flushes traces, metrics, and logs before it returns. Pass `--json` to write one JSON document on standard output. `ICommandOutput.WriteResult` supplies `data` without reflection. Text mode stays the default. `run` ignores `--json`. Console logs for every other command go to standard error.
+
+1. Implement `IWorkerCommand` from `WorkerKit.Abstractions`. Declare each option as a static `CommandOption<T>` and expose `static CommandSpec Spec`. The host reads `Spec` without calling the constructor, so `help` works before any dependency exists. `ExecuteAsync` receives `ICommandArgs`. The command itself is constructed from DI in a scope, so dependencies are constructor parameters. Leave the static `ValidateOptions` true unless the command reports configuration errors itself. Set the static `EnableTelemetry` to record traces and metrics on every invocation. Supported values are `string`, `bool` (a flag), `int`, `long`, `double`, `decimal`, `TimeSpan`, `DateOnly`, `DateTimeOffset`, `FileInfo`, `DirectoryInfo`, and arrays of those. Enums use `new EnumCommandOption<TEnum>` or `new EnumCommandArgument<TEnum>`, and enum arrays use `EnumArrayCommandOption<TEnum>` or `EnumArrayCommandArgument<TEnum>`. A flags enum accepts one named member; combined values such as `Read, Write` are rejected. Any other `T` fails when the command is registered, before the command runs. Agent exposure is opt-in and hidden by default. Call `ForAgents(CommandRisk.ReadOnly)` (or `Mutating` or `Destructive`) on the spec when an agent may call the command. `IsSensitive = true` on an option or argument masks that value in help, parse errors, and command output. `run`, a connector command, and `check-config` reject an agent-visible command that has no defined `CommandRisk`, and a read-only command that sets `SupportsDryRun`. `WorkerCommands.Catalog` lists connector commands plus the read-only diagnostics `version` and `check-config`. `run` and `help` stay on the CLI only.
+2. Register it on the builder: `app.Commands.Add<MyCommand>()` or `app.Commands.AddGroup("group", "Description.", group => group.Add<MyCommand>())`. A root name that matches `run`, `check-config`, `health`, `version`, or `help` fails at startup. This host adds the example from `AddExampleConnector`.
+3. `help` and [doc/cli.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md) pick the command up from the tree. Regenerate the markdown when the test says it is stale.
+
+```csharp
+public sealed class LookupCommand(IMyClient client) : IWorkerCommand
+{
+    static readonly CommandOption<string> Id = new("--id", "Record id to look up.") { Required = true };
+
+    public static CommandSpec Spec { get; } = new("lookup", "Look up one record.") { Id };
+
+    public async Task<int> ExecuteAsync(ICommandArgs args, CancellationToken cancellationToken)
+        => await client.GetAsync(args.Get(Id), cancellationToken) is null ? 1 : 0;
+}
+```
+
+`check-vat` is the sample. Exit 0 means VIES reported the number as valid. Exit 1 means the number is not valid, or the arguments failed to parse.
+
+```bash
+dotnet run --project samples/ExampleHost -- check-vat --country-code DE --vat-number 123456789
+```
+
+### MCP
+
+`WorkerKit.Mcp` exposes commands that called `ForAgents` as MCP tools over stdio. Hosting does not reference it. The example host opts in with `AddMcp()`, which adds `mcp serve`. The default ceiling is `ReadOnly`, so `version`, `check-config`, and `health` are tools and `check-vat` is not, because that sample does not call `ForAgents`. `Mcp:AllowedRisk` overrides the callback when the key is present. Mutating and destructive tools stay hidden until the ceiling allows them. A destructive call also requires `confirm: true`. When the command has `--dry-run`, the tool exposes it as `dry_run`. `IsSensitive` parameters are not tool inputs. `run` and `help` are never tools.
+
+Resources are opt-in on the same callback and are not enabled by configuration:
+
+```csharp
+app.Commands.AddMcp(mcp =>
+{
+    mcp.AllowedRisk = CommandRisk.ReadOnly;
+    mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail();
+});
+```
+
+`workerkit://health` reads `health.json`. A missing, stale, or unreadable file is status `Unknown`. `workerkit://config` is the effective configuration, with secret values masked. `workerkit://commands` is the tool list. `workerkit://logs/tail` is the last lines of the newest log file, redacted. It is omitted when `LogFile:Enabled` is false. `Mcp:LogTailLines` defaults to 200 and is capped at 1000. The checked-in list is [doc/mcp-tools.json](https://github.com/pkolasin/WorkerKit/blob/main/doc/mcp-tools.json).
+
+`mcp serve` keeps the host running. Each tool call uses its own scope and `CommandOutputScope`. The result text and the structured content are the same JSON envelope as `--json`. Failures set `isError` and include `error.code` and `error.message`. `IRedactor` is applied to that JSON and to exception text. The log line records the tool name, risk, outcome, and duration, and does not record argument values. The command always records telemetry. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `--json` is ignored. Logs stay on standard error, and protocol messages are the only bytes on standard output.
+
+Tool names follow the MCP guidance that allows letters, digits, `_`, `-`, and `.`. `check-vat` stays `check-vat`. A grouped path is joined with `_` because a tool name cannot contain a space. [doc/mcp-tools.json](https://github.com/pkolasin/WorkerKit/blob/main/doc/mcp-tools.json) is the example host's tool list.
+
+```bash
+dotnet run --project samples/ExampleHost -- mcp serve
+```
+
+A client launches that process. Over SSH, the client launches `ssh` and the remote command is the published executable plus `mcp serve`:
+
+```json
+{
+  "mcpServers": {
+    "workerkit": {
+      "command": "ssh",
+      "args": ["user@host", "/opt/workerkit/ExampleHost", "mcp", "serve"]
+    }
+  }
+}
+```
+
+Locally, `command` is `dotnet` and `args` are `["run", "--project", "samples/ExampleHost", "--", "mcp", "serve"]`. Streamable HTTP is not part of this package. `McpToolCatalog` and `McpResourceCatalog` provide the tool and resource lists a later transport can host.
+
+### Add a REST client
+
+1. Add an interface and options that extend `HttpClientEndpointOptions` in the connector (framework options live in `WorkerKit.Abstractions`).
+2. Implement the client with the `HttpClient` constructor parameter only. Do not call `new HttpClient()`.
+3. Register it:
+
+```csharp
+services.AddResilientJsonClient<IMyClient, MyClient, MyClientOptions>(
+    configuration.GetSection(MyClientOptions.SectionName));
+```
+
+`AddResilientJsonClient` binds the options section, validates it on start, and attaches `Microsoft.Extensions.Http.Resilience`'s standard handler. Retry uses exponential backoff with jitter. Per-attempt timeout, total timeout, and the circuit breaker come from the `Resilience` object on that client, so two clients can differ. `HttpClient.Timeout` is `InfiniteTimeSpan` because the resilience handler owns both timeouts; the default 100 second client timeout would race them.
+
+The Open-Meteo client (`GET https://api.open-meteo.com/v1/forecast?latitude=&longitude=&current=temperature_2m`) is the sample. It needs no API key. Latitude and longitude are optional; the worker skips the call when either is missing.
+
+### Add a SOAP client
+
+The checked-in proxy in `samples/Vies/Generated/CheckVatService.cs` was generated from `samples/Vies/wsdl/checkVatService.wsdl` (the European Commission VIES `checkVatService` WSDL). The project does not download the WSDL and does not need the service to build.
+
+Regenerate after you refresh the WSDL file:
+
+```bash
+dotnet tool install --global dotnet-svcutil --version 8.0.0
+./samples/Vies/regenerate-vies.sh
+```
+
+`dotnet-svcutil` 8.0.0 runs on the .NET 9 runtime. The script drops the net6-era `CloseAsync` block because `ClientBase<T>` already provides it.
+
+`ViesVatChecker` is registered as a singleton and constructs a `checkVatPortTypeClient` per call, then `CloseAsync` or `Abort` through `SoapChannel.AbortUnlessCompleted`. Do not cache `ClientBase<T>`: a faulted channel cannot be reused. Endpoint and timeouts come from `Vies`. The sample endpoint is `https://ec.europa.eu/taxation_customs/vies/services/checkVatService`. The checked-in WSDL `soap:address` is still `http://`, and WCF does not follow the redirect to HTTPS, so the options point at the HTTPS URL. The country code is two letters. The VAT number is 2 to 12 characters; a repeated country prefix and spaces are removed before the call. `check-vat` calls the service once. The call is a span named `Vies checkVat` and records `vies.client.duration` on the `WorkerKit.Samples.Vies` meter. A failed call sets the span status to error.
+
+`System.ServiceModel.Http` is the supported way to call an existing document/literal SOAP service on modern .NET. The generated contract stays in the sample. `WorkerKit.Soap` only builds the binding and aborts a channel that did not close.
+
+### Add a database
+
+The host does not reference a SQL client. `Data:Provider` `None` skips the probe. Set it to `Custom` and register `IDbConnectionFactory` from `ConfigureHost` when a connector supplies its own connection. Set it to `SqlServer`, `PostgreSQL`, or `Sqlite` and call `AddWorkerKitSqlServer`, `AddWorkerKitPostgreSql`, or `AddWorkerKitSqlite`. `check-config` masks the connection string. If the provider is not `None` and no factory is registered, the readiness check `data-store` is Unhealthy. A registered factory makes `/ready` run `SELECT 1`.
+
+Provider registration does not read `Data:Provider` while it registers services. The dialect, the connection factory, bulk copy, and the schema runner read `IOptionsMonitor<DataOptions>` when they are first resolved. When exactly one dialect is registered and the provider is unset, that dialect is selected. A test that calls `UseSetting` after `ConfigureHost` still selects the provider.
+
+`IWorkerKitSqlDialect` quotes identifiers and aliases. PostgreSQL and SQLite fold an unquoted alias to lower case. List predicates are `IN @values` on SQL Server, `= ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Boolean predicates bind a `bool`. `CountExpression` casts `COUNT` to `int`. Claim SQL uses `READPAST`/`UPDLOCK` and `OUTPUT` on SQL Server, `FOR UPDATE SKIP LOCKED` and `RETURNING` on PostgreSQL, and `UPDATE ... LIMIT @Max RETURNING` on SQLite. `BuildClaimByIdSql` reclaims an expired lease and increments the attempt. `BuildRenewLeaseSql` extends the current worker's lease and does not increment the attempt. SQLite is single-writer and belongs on a local disk.
+
+Cast counts with `CountExpression`. PostgreSQL returns `bigint` as `long` and `date` as `DateOnly`. SQL Server returns an uncast `COUNT` as `long` and `date` as `DateTime`.
+
+`IWorkerKitBulkCopy` loads a temporary table through the provider `IWorkerKitBulkStageWriter`, then inserts or upserts into the destination. Upsert inserts missing keys in key order inside a short transaction and re-selects after a unique violation or a deadlock.
+
+`SchemaMigrationRunner` applies numbered scripts while holding `sp_getapplock` (SQL Server, split on a `GO` line), `pg_advisory_xact_lock` (PostgreSQL), or a SQLite `BEGIN IMMEDIATE` write transaction. It does not downgrade.
+
+A daily schedule is `Window.DailyAt`. The property on `PeriodicWorker` hides the type name inside the worker class, so keep the window in a field typed with an alias:
+
+```csharp
+using ScheduleWindow = WorkerKit.Hosting.Workers.Window;
+
+private static readonly ScheduleWindow Nightly = ScheduleWindow.DailyAt(new TimeOnly(2, 30), TimeZoneInfo.Utc);
+
+protected override ScheduleWindow? Window => Nightly;
+```
+
+The hosted loop waits until the next occurrence before each iteration, including the first. `RunIterationAsync` does not wait. A spring-forward gap moves to the first valid minute. An ambiguous local time uses the earlier offset, then the later one.
+
+`AddStreamingClient` registers an `HttpClient` for a large download. It does not add the standard resilience handler, because that handler buffers the body. `HttpClient.Timeout` is infinite. `SendStreamingAsync` uses `HttpCompletionOption.ResponseHeadersRead`. An empty `BaseAddress` leaves `HttpClient.BaseAddress` unset so the caller can pass an absolute URL. `AutomaticDecompression` defaults to true; set it false to receive the raw compressed bytes. `AddResilientJsonClient` still requires `BaseAddress`.
+
+### Outbound MQTT and SMS
+
+`samples/Outbound` is an in-memory queue of `{ kind, destination, body }`. It is not a package.
+
+MQTT defaults to a local Mosquitto broker (`localhost:1883`, no TLS, topic `workerkit/samples/outbound`, client id `workerkit-sample`). Set `Mqtt:Provider` to `AzureIoTHub` and supply `Host` (the hub hostname), `Port` `8883`, `DeviceId`, and `DeviceSecret` (the device shared access key, base64). The sample builds the username `{host}/{deviceId}/?api-version=2021-04-12`, the SAS password, and the topic `devices/{deviceId}/messages/events/`. It does not reference the Azure IoT SDK. `Mqtt:Password` and `Mqtt:DeviceSecret` are masked by `check-config`.
+
+SMS uses `ISmsSender`. `Sms:Provider` defaults to `DryRun`, which logs the message. `Twilio` posts `application/x-www-form-urlencoded` `To`, `From`, and `Body` to `https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json` with HTTP basic auth. `Sms:AuthToken` is masked by `check-config`. No Twilio SDK is referenced.
+
+### Health
+
+`AddHealthChecks` registers four checks. `LoggingHealthCheckPublisher` still writes the report on `Health:PublisherPeriodSeconds`. `FileHealthCheckPublisher` writes the same cycle to `health.json` in the instance directory. The write is a temp file in that directory, flushed, then moved into place. Entries are the check name, status, description, and duration. Descriptions are redacted. Exception details and check data are omitted.
+
+| Check | Tag | Meaning |
+|---|---|---|
+| `self` | `live` | The process is running. |
+| `workers` | `live`, `ready` | Heartbeats from each `PeriodicWorker`. |
+| `instance-dirs` | `ready` | `data/` and `temp/` exist and accept a write. |
+| `data-store` | `ready` | `SELECT 1` when `Data:Provider` is not `None`. `None` stays Healthy and does not open a connection. |
+
+A worker's grace period is the larger of `interval * Health:HeartbeatStaleMultiplier` (default 3) and `interval + Health:HeartbeatGracePadding` (default 5 minutes). Before the first success, the worker stays Healthy for that grace period. After a success, further failures inside the grace window are Degraded. A success older than the grace period is Unhealthy, which is the stuck-loop signal. External APIs such as Open-Meteo and VIES are not their own liveness check: a failed iteration is only this heartbeat.
+
+Set `Health:ListenUrl` to an `http://` prefix that ends with `/` and listens on `127.0.0.1`, `localhost`, or `::1` (for example `http://127.0.0.1:5088/health/`). Leave it empty and the process does not bind a port. The listener answers:
+
+- `{prefix}` every check
+- `{prefix}live` liveness (`self` and heartbeats)
+- `{prefix}ready` readiness (heartbeats, directories, and the data store)
+
+The body is JSON: `status`, `instance`, `version`, and `entries` (`status`, `description`, `data`, `duration`). Liveness and the combined report return `200` for Healthy and Degraded, and `503` for Unhealthy, so a Degraded iteration does not look like a dead process. Readiness returns `503` for Degraded and Unhealthy. `check-config` prints the three URLs and the grace settings.
+
+On Windows the listener uses HTTP.sys. The URL namespace is closed until an administrator reserves a prefix, and that rule includes `http://127.0.0.1:port/` ([Namespace reservations](https://learn.microsoft.com/en-us/windows/win32/http/namespace-reservations-registrations-and-routing)). `install-service.ps1 -HealthListenUrl` stores the normalized prefix in that `Health:ListenUrl` for every account, including LocalSystem. The script adds the HTTP.sys reservation only when `-ServiceAccount` is an account other than LocalSystem, using that prefix. A virtual account is `NT SERVICE\<ServiceName>`. The commands are in [doc/deploy.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md). Linux and Docker do not use HTTP.sys.
+
+`LoggingHealthCheckPublisher` still logs each report. `MetricsHealthCheckPublisher` stores it for the `worker.health.status` gauge (0 unhealthy, 1 degraded, 2 healthy) so the same result is visible through OTLP without opening the listen port.
+
+`health` reads `health.json` and does not run the checks. It is read-only and agent-visible, and it accepts `--json`. Exit `0` is Healthy or Degraded, so a degraded process is not restarted. Exit `1` is Unhealthy, `2` means the file is missing, `3` means it is stale, and `4` means it cannot be read. A file is stale when its age is greater than the publisher period multiplied by `Health:FileStaleMultiplier` (default 3). The period stored in the file is used when it is positive. A container image can probe with the command and leave the instruction commented until the first publish has happened:
+
+```dockerfile
+# HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+#   CMD ["dotnet", "ExampleHost.dll", "health"]
+```
+
+### OpenTelemetry
+
+`run` always registers telemetry. A connector command registers the same pipeline when `EnableTelemetry` is true or the invocation passes `--telemetry`. `check-config` accepts `--telemetry` and ignores it. `version` and `help` do not build a host. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+The setup follows Aspire ServiceDefaults without ASP.NET Core and without service discovery: one `AddWorkerDefaults` call, an OTLP exporter, and no Prometheus scrape endpoint. Export stays off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set. When an Aspire-style host has already called `AddOpenTelemetry` and registered an OTLP exporter, `AddWorkerDefaults` leaves that exporter in place and does not add a second one. `OTEL_EXPORTER_OTLP_PROTOCOL` is `grpc` (the default, port 4317) or `http/protobuf` (port 4318). `OTEL_EXPORTER_OTLP_HEADERS` is `key=value` pairs separated by commas. Log export uses the `OTEL_EXPORTER_OTLP_LOGS_*` keys when they are set. `OTEL_SERVICE_NAME` sets the service name. When that variable is empty, `service.name` from `OTEL_RESOURCE_ATTRIBUTES` is used, then `Telemetry:ServiceName` (default `WorkerKitExample`). `OTEL_RESOURCE_ATTRIBUTES` adds `key=value` pairs, with values percent-decoded. It does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`.
+
+Resource attributes on traces, metrics, and logs:
+
+| Attribute | Value |
+|---|---|
+| `service.name` | `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application identity name (`WorkerKitExample` here) |
+| `service.version` | informational version of the entry assembly, with a `+` suffix removed |
+| `workerkit.version` | informational version of the WorkerKit.Hosting assembly |
+| `service.instance.id` | instance name (`default` for a single install) |
+| `host.name` | machine name |
+| `deployment.environment.name` | host environment |
+
+Traces cover `HttpClient` (Open-Meteo and, through `HttpClient`, the SOAP transport), each `PeriodicWorker` iteration (`{worker} iteration`), a SOAP span named `Vies checkVat`, and one span per queue item (`{worker} item`, a child of that iteration). `check-vat` and a VIES queue item place that SOAP span under the current activity. The library `ActivitySource` and `Meter` are named `WorkerKit`. Metrics cover those HTTP clients, the runtime, `worker.iterations` (`outcome` = `success` or `failure`), `worker.iteration.duration`, `worker.items.processed` (queue items add `outcome` = `done`, `retry`, or `failed`), `worker.last_success.time`, `worker.queue.pending`, and `worker.health.status`. The VIES sample records `vies.client.duration` on the `WorkerKit.Samples.Vies` meter and registers that name with `builder.AddTelemetrySource`.
+
+An Aspire AppHost can start the same process with no Aspire reference in WorkerKit. `run --instance <name>` is the argument list, and Aspire's `OTEL_EXPORTER_OTLP_*` and `OTEL_SERVICE_NAME` variables turn export on. `AddServiceDefaults` (`UseOtlpExporter`) belongs before `AddWorkerDefaults`. The sample and the registration order are in [doc/aspire.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md).
+
+Aspire Dashboard is enough for a local look. It keeps data in memory and does not authenticate OTLP, so it is not a production store.
+
+```bash
+docker run --rm -d -p 18888:18888 -p 4317:18889 -p 4318:18890 --name aspire-dashboard mcr.microsoft.com/aspire/dashboard:13
+```
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 OTEL_EXPORTER_OTLP_PROTOCOL=grpc dotnet run --project samples/ExampleHost -- check-vat --country-code DE --vat-number 123456789
+```
+
+The UI is at <http://localhost:18888>. Instances are distinguished by `service.instance.id`. A production collector and backend are outside this skeleton. `check-config` prints the service name, version, instance, and whether the OTLP endpoint is set.
+
+### Tests
+
+```bash
+dotnet test
+```
+
+The suite covers the stdio MCP tool list, risk ceiling, confirmation, redaction, and the shared CLI and JSON argument parse, plus options validation (including the shipped JSON and a command-line override), `check-config`, the version and `check-vat` commands, the Open-Meteo typed client through `IHttpClientFactory` with a stub `HttpMessageHandler`, VIES number normalization and a failed SOAP span, the VIES and outbound queues, MQTT SAS and topic building, the dry-run and Twilio SMS senders, heartbeat staleness, the `/live` and `/ready` status codes and JSON, OpenTelemetry (iteration spans and metrics, health gauge, OTLP enabled only for `run` when an endpoint is set, HttpClient spans), the in-memory queue (claim, partition lease, retry, dead-letter, shutdown, and the queue item span), SQL dialects, and the daily window. Sample tests live in `tests/WorkerKit.Samples.Tests` and use `WorkerKit.Testing`. They do not call VIES, Open-Meteo, Mosquitto, Azure IoT Hub, or Twilio.
+
+SQL Server and PostgreSQL integration tests are `Category=Integration` and skip unless `WORKERKIT_INTEGRATION` is `1`. They start `mcr.microsoft.com/mssql/server:2022-latest` and `postgres:17` through Testcontainers. The default command above does not start Docker.
+
+In Visual Studio, select **Test → Configure Run Settings → Select Solution Wide runsettings File** and choose [`integration.runsettings`](https://github.com/pkolasin/WorkerKit/blob/main/integration.runsettings) at the repository root. It sets `WORKERKIT_INTEGRATION=1` for the test run, so `SqlIntegrationTests` run in Test Explorer when Docker is available. Clear the selection to return to the default suite.
+
+```bat
+set WORKERKIT_INTEGRATION=1
+dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warnaserror --filter Category=Integration
+```
+
+### Design decisions
+
+- **One executable, four hosts.** `AddWindowsService` and `AddSystemd` are the current generic-host equivalents of `UseWindowsService` / `UseSystemd`. They no-op when the process is a console app or a container.
+- **Logging through `ILogger<T>`.** The host owns the console provider, the built-in file provider, and OpenTelemetry log export. Application projects do not reference a logging framework unless they opt into `WorkerKit.Logging.Serilog`.
+- **Reflection-free commands.** `IWorkerCommand.Spec` is static, so the command tree is built without constructing the command or reflecting over properties. Hosting maps each `CommandOption<T>` and `CommandArgument<T>` onto one System.CommandLine symbol. Handlers take `ICommandArgs` and can be called without the parser. `run` allows unmatched tokens so `--Section:Key value` still reaches configuration; `check-vat` does not, so a typo in `--country-code` is a parse error.
+- **Resilience per client, not one global policy.** The standard resilience handler is the supported Polly integration for `IHttpClientFactory`. Our options are a flat subset mapped onto `HttpStandardResilienceOptions`, which is easier to override from the environment than the full Polly graph.
+- **SOAP proxy is source, not a build step.** A build that downloads the VIES WSDL fails in any environment that cannot reach it. The generated client stays in `samples/Vies`.
+- **Samples are not packages.** `samples/Vies`, `samples/OpenMeteo`, `samples/Outbound`, `samples/SerilogLogging`, and `samples/ModularHost`, and `samples/AspNetCoreHost` are `IsPackable` false. The CI and release workflows pack all 12 packages: Abstractions, Hosting, Hosting.AspNetCore, Logging.Serilog, Mcp, Soap, Sql, Sql.PostgreSql, Sql.Sqlite, Sql.SqlServer, Testing, and Templates. MQTTnet is referenced from the outbound sample.
+- **Database is a connector concern.** The host does not reference a SQL client. `Data:Provider` `Custom` means the connector registered `IDbConnectionFactory`. `SqlServer`, `PostgreSQL`, and `Sqlite` mean the matching provider package registered the dialect, and the provider is read when that dialect is resolved.
+- **The default periodic worker does not call the network.** Open-Meteo runs only when latitude and longitude are set. Both queue samples stay off until `Enabled` is true. SMS defaults to dry-run. MQTT defaults to local Mosquitto.
+- **The queue contract is `IWorkQueue<T>` plus `IWorkQueueWriter<T>`.** `InMemoryWorkQueue<T>` is not durable. `WorkerKit.Sql` ships `SqlWorkQueue<T>` for SQL Server, PostgreSQL, and local SQLite. A RabbitMQ or Azure Service Bus implementation still belongs in its own project and is registered as `IWorkQueue<T>`.
+- **OpenTelemetry exports only OTLP, and only when telemetry is on.** `run`, `mcp serve`, and a connector command that opts in record traces, metrics, and logs. With no `OTEL_EXPORTER_OTLP_ENDPOINT`, the process still records traces and metrics and does not send them. Log export uses the same gate.
+
+### Review these choices
+
+- The VIES WSDL is published at `https://ec.europa.eu/taxation_customs/vies/checkVatService.wsdl`. Its `soap:address` is `http://ec.europa.eu/taxation_customs/vies/services/checkVatService`. The sample `Vies:Endpoint` is the HTTPS URL because WCF does not follow the redirect.
+- A VAT number is sent without the country prefix. The country code is a separate argument. The WSDL pattern is `[0-9A-Za-z+*.]{2,12}`.
+- `OpenMeteo:Resilience:CircuitBreakerMinimumThroughput` is `5` so a sample client can open the breaker. A busy connector should raise it.
+- Azure IoT Hub MQTT uses port 8883 and TLS. The sample computes the SAS token from `Mqtt:DeviceSecret`. It does not use the Azure IoT Hub SDK.
+- `System.ServiceModel.Http` brings `System.Security.Cryptography.Pkcs` and `System.Security.Cryptography.Xml` 10.0.0, which NuGet audit flags. The projects pin 10.0.13.
+- The image runs as uid 1654. Instance data belongs on `/instance`, not under `/app`.
+
+
+---
+
+<!-- source: doc/continuous-workers.md -->
+
+## Worker Hierarchy (`WorkerBase`), Continuous Supervision, and Worker Status
+
+All four WorkerKit worker base classes share a thin common foundation (`WorkerBase : BackgroundService`):
+
+```text
+BackgroundService
+  └── WorkerBase (identity, status/observer, IWorkerController, ShutdownPhase, ConfiguredWorkerHost)
+        ├── PeriodicWorker
+        │     └── QueueWorker<T>
+        ├── ScheduledWorker
+        └── ContinuousWorker (+ WorkerRestartPolicy, ActivityWatchdog)
+```
+
+`WorkerBase` provides unified worker identity, status/state-observer reporting, runtime control (`pause|resume|restart|stop|start`), two-phase pipeline shutdown (`ShutdownPhase`), and AOT-safe multi-instance configuration (`ConfiguredWorkerHost`) across all four worker kinds. `WorkerRestartPolicy` and `ActivityWatchdogOptions` remain exclusive to `ContinuousWorker`, because periodic/scheduled/queue workers already retry failed iterations on their own schedule and monitor iteration health via `IWorkerHeartbeat`.
+
+### Overview
+
+- **`ContinuousWorker`** (`WorkerKit.Hosting.Workers`): `WorkerBase` subclass for long-running loops (TCP listeners, serial/socket loops, stream consumers) with an isolated supervision loop. An unhandled exception in `RunAsync` transitions the worker to `Faulted` and restarts it according to `WorkerRestartPolicy` without crashing the host.
+- **`WorkerRestartPolicy`**: Exponential backoff with jitter (`InitialDelay`, `MaxDelay`, `BackoffMultiplier`, `JitterRatio`), stability reset window (`ResetAfter`), restart cap (`MaxRestarts`), terminal behavior (`KeepFaulted` or `StopHost`), and permanent failure classification (`PermanentWorkerException` or `IsPermanent`).
+- **`ActivityWatchdogOptions`**: Optional inactivity monitor that triggers `OnInactiveAsync`, emits `WorkerStateChangeKind.InactivityDetected`, marks the worker `Degraded` (auto-clearing on the next `ReportActivity()` / `ReportSuccess()`), and/or cancels the run token to recycle the loop.
+- **`IWorkerStatusRegistry` / `IWorkerStatusReporter`**: Unified lifecycle state model (`Disabled`, `Starting`, `Running`, `Degraded`, `Faulted`, `Paused`, `Stopping`, `Stopped`) populated by `ContinuousWorker` and additively by `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>` (keeping `IWorkerHeartbeat` unchanged).
+- **`IWorkerStateObserver`**: Asynchronous push notifications delivered through a bounded background channel so slow or throwing observers never block workers. Error messages, reasons, and detail values are redacted via `IRedactor`.
+- **AOT-safe Configured Multi-Instance Workers**: `WorkerTypeRegistry`, `ConfiguredWorkerHost`, and `AddConfiguredWorkers` instantiate multiple named `WorkerBase` instances (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, or `ContinuousWorker`) from `Workers:Instances` without reflection and validate them in `check-config` (including optional `ShutdownPhase`). Configuring `Restart` or `Watchdog` on a non-`ContinuousWorker` logs a warning and is ignored.
+- **Out-of-process Status**: `FileWorkerStatusPublisher` atomically writes `<instance>/workers.json` on the health publish cadence; `IWorkerStatusReader` (default `FileWorkerStatusReader`) backs the CLI `workers [--json]` command and the MCP `workerkit://workers` resource.
+
+### Static Continuous Worker
+
+```csharp
+public sealed class TcpIngestWorker : ContinuousWorker
+{
+    public TcpIngestWorker(WorkerContext context)
+        : base(context, "tcp-ingest")
+    {
+    }
+
+    protected override async Task RunAsync(CancellationToken cancellationToken)
+    {
+        SetDetail("port", "5000");
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            await WaitForPacketAsync(cancellationToken);
+            ReportSuccess();
+        }
+    }
+}
+
+// Registration
+builder.AddContinuousWorker<TcpIngestWorker>("tcp-ingest");
+```
+
+Normal return from `RunAsync` without cancellation transitions the worker to `Stopped` without restarting. Throwing `PermanentWorkerException` (or matching `RestartPolicy.IsPermanent`) transitions the worker to `Faulted` permanently without restarting.
+
+### Configuration-Driven Multi-Instance Workers (AOT-Safe)
+
+Register worker type factories once using `AddConfiguredWorkers`:
+
+```csharp
+builder.AddConfiguredWorkers(types =>
+{
+    types.Add(
+        "tcp-listener",
+        ctx => new TcpListenerWorker(ctx),
+        ValidateTcpConfig);
+});
+```
+
+Configure any number of named instances under `Workers:Instances`:
+
+```json
+{
+  "Workers": {
+    "Continuous": {
+      "maintenance": {
+        "Enabled": true,
+        "Restart": { "InitialDelay": "00:00:02", "MaxDelay": "00:01:00", "ResetAfter": "00:05:00" },
+        "Watchdog": { "InactivityTimeout": "00:10:00", "Action": "MarkDegraded" }
+      }
+    },
+    "Instances": {
+      "listener-a": {
+        "Type": "tcp-listener",
+        "Enabled": true,
+        "Restart": { "InitialDelay": "00:00:01", "MaxDelay": "00:00:30" },
+        "Watchdog": { "InactivityTimeout": "00:15:00", "Action": "MarkDegradedAndRecycle" },
+        "ListenAddress": "0.0.0.0",
+        "Port": 5000
+      },
+      "listener-b": {
+        "Type": "tcp-listener",
+        "Enabled": false,
+        "Port": 5001
+      }
+    }
+  }
+}
+```
+
+A module can list the configured worker type names it registers by implementing `IWorkerModule.WorkerTypes` or `IWebWorkerModule.WorkerTypes`. `AddModule` and `AddWebModule` copy that list into `WorkerModuleDescriptor.WorkerTypes`, and the `modules` command prints it as `Worker types:` and includes `workerTypes` in `--json` output. The line is omitted from text output when the list is null or empty.
+
+`check-config` validates missing or unknown `Type` values, duplicate instance names (case-insensitive), collisions with statically registered continuous workers, invalid `Restart`/`Watchdog` values or unknown keys, and type-specific validator errors.
+
+### State Observers
+
+```csharp
+builder.AddWorkerStateObserver<MyAlertObserver>();
+```
+
+Observers receive `WorkerStateChangedEvent` (`StateChanged`, `RestartScheduled`, `Restarted`, `PermanentlyFaulted`, `InactivityDetected`) asynchronously with redacted `Reason` and `Error` fields.
+
+### Health, `/status`, CLI, ASP.NET Core, and MCP
+
+- **Health check `worker-status`** (tags `live`, `ready`): `Running`/`Starting`/`Disabled`/`Stopping`/`Stopped` → `Healthy`; `Degraded`/`Paused` → `Degraded`; `Faulted` → `Unhealthy`.
+- **Portless HTTP listener (`Health:ListenUrl`)**: serves live `/status` (200 for Healthy/Degraded, 503 for Unhealthy).
+- **ASP.NET Core**: call `app.MapWorkerKitStatus()` (or set `options.MapStatus = true` in `MapWorkerKitHealth`). Defaults to `HealthDetailMode.SummaryOnly`.
+- **CLI**: run `workers` or `workers --json` (exit codes: 0 Healthy/Degraded, 1 Unhealthy, 2 missing, 3 stale, 4 unreadable).
+- **MCP**: opt in with `mcp.Resources.AddWorkers()` to expose `workerkit://workers`.
+
+### Related
+
+- [Unified Pipeline, Ordered Shutdown, and Local IPC Control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md)
+
+
+---
+
+<!-- source: doc/pipeline-and-control.md -->
+
+## Unified Pipeline, Ordered Shutdown, and Local IPC Control
+
+WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and runtime worker control stack that integrates cleanly across in-memory bounded queues and durable SQL queues (`SqlWorkQueue<T>` on SQLite, PostgreSQL, and SQL Server).
+
+### 1. Unified Pipeline (`WorkerKit.Hosting.Pipeline`)
+
+#### Bounded In-Memory Queue (`BoundedMemoryQueue<T>`)
+- Implements `IBatchMessageQueue<T>` (`IBoundedMessageQueue<T>`) and `IWorkQueueWriter<T>`.
+- Backpressure modes via `BoundedQueueOptions.FullMode`:
+  - `Wait` (optional `EnqueueTimeout` returning `DroppedWrite` on expiry)
+  - `DropNewest`
+  - `DropOldest` (evicts only the oldest *unpeeked* item so pinned batches are never corrupted)
+  - `DropWrite`
+- **Pinned batch partial acknowledgment** (single active batch consumer; concurrent `PeekBatchAsync` throws `InvalidOperationException`):
+  - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order.
+  - `AcknowledgeAsync(count)` completes the first `count` items and unpins any remainder at the head.
+  - `DeadLetterAsync(count, reason)` moves poison items out to `IMessageDeadLetterSink<T>` (default: bounded `InMemoryDeadLetterSink<T>`).
+  - `ReleaseBatchAsync()` unpins the batch for at-least-once redelivery.
+
+#### Durable SQL Queues (`WorkerKit.Sql`)
+- `SqlQueueOptions.MaxPendingItems` (default `null` = unlimited, zero overhead): atomically enforces a cap on active (`pending` + `processing`) rows inside the enqueue transaction and throws `WorkQueueFullException` when exceeded.
+- `SqlWorkQueue<T>` overrides `CompleteBatchAsync` and `ReleaseBatchAsync` to execute batch completions and releases in a single database transaction.
+- `WorkQueueBatch.ClaimAsync(queue, max, leaseDuration)` provides the same prefix partial acknowledgment (`AcknowledgeAsync`), per-item quarantine (`FailItemAsync`), and release (`ReleaseRemainingAsync`) pattern over any `IWorkQueue<T>`.
+
+#### Fan-Out Router (`MessageRouter<T>`)
+- `MessageRoute<T>` targets any `IWorkQueueWriter<T>` — `BoundedMemoryQueue<T>`, `InMemoryWorkQueue<T>`, or `SqlWorkQueue<T>`.
+- Supports optional `Predicate`, `Clone` (to isolate mutable payloads across routes), and `DeliveryMode` (`Required` vs `BestEffort`).
+- `WorkQueueFullException` thrown by a target maps cleanly to `MessageEnqueueResult.DroppedWrite` (`Delivered: false`).
+
+### 2. Two-Phase Ordered Shutdown (`IWorkerShutdownCoordinator`)
+
+Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `Workers:Shutdown`):
+
+```json
+{
+  "Workers": {
+    "Shutdown": {
+      "InputStopTimeout": "00:00:10",
+      "ShutdownDrainTimeout": "00:00:15"
+    }
+  }
+}
+```
+
+- Override `ShutdownPhase` on any `WorkerBase` subclass (`ContinuousWorker`, `PeriodicWorker`, `ScheduledWorker`, or `QueueWorker<T>`) or configure `ShutdownPhase` (`None`, `Input`, or `Output`) in `Workers:Instances:<name>`.
+- Register queues with `coordinator.RegisterQueue(boundedQueue)` or `coordinator.RegisterQueue(workQueue)`.
+- Works even when `HostOptions.ServicesStopConcurrently = true`: stops `Input` workers first, calls `Complete()` on bounded queues and waits for all queues to drain, and only then cancels `Output` workers.
+
+### 3. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
+
+- Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
+- Supported actions: `RestartAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `StartAsync`.
+- **Cooperative pause:** `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>` pause automatically between iterations/batches (waking immediately from interval/cron sleeps, suppressing false stale-heartbeat alerts in `WorkerHeartbeatHealthCheck` while `Paused` or `Stopped`, and refreshing heartbeat grace on `Resume`/`Start`). In `ContinuousWorker`, call `await WaitIfPausedAsync(cancellationToken)` inside `RunAsync`; `ActivityWatchdog` pauses automatically while in `WorkerState.Paused`. All four worker types support `OnPausedAsync` / `OnResumedAsync`.
+- **Local IPC transport (NDJSON over source-gen `System.Text.Json`, max 1 MiB/line, redacted via `IRedactor`):**
+  - **Windows:** `NamedPipeServerStream` with `PipeOptions.CurrentUserOnly` (`WorkerKit.<sha256-of-instance-dir>`).
+  - **Linux / macOS:** Unix domain socket `<instance>/control.sock` with `0600` permissions and automatic stale-socket cleanup.
+  - `IpcWorkerStatusReader` is the default `IWorkerStatusReader`: queries live status over IPC first and seamlessly falls back to `workers.json` when the service is stopped or IPC is disabled.
+- **CLI subcommands:**
+  - `workers [--json]`
+  - `workers restart|pause|resume|stop|start <name> [--json]` (exit 0 on Applied/Accepted, 1 on failure, 2 when service is unreachable over IPC)
+- **MCP control tools:** `workers_restart`, `workers_pause`, `workers_resume`, `workers_stop`, `workers_start` (`CommandRisk.Destructive`, requiring `confirm: true`). Hidden by default; opt in with `Ipc:ExposeControlToAgents = true` and `Mcp:AllowedRisk = Destructive`.
+
+### Reference Sample
+
+See [samples/IngestGateway](https://github.com/pkolasin/WorkerKit/blob/main/samples/IngestGateway/README.md) for a complete end-to-end host combining configured TCP listeners, fan-out routing, batch partial acknowledgment, dead-lettering, two-phase shutdown drain, and local IPC control.
+
+
+---
+
+<!-- source: doc/cli.md -->
+
+<!-- Generated by `dotnet run --no-launch-profile -- help --markdown`. The command tree is produced from the root command. Edit HostConfigurationNotes for the overrides section. -->
+
+## ExampleHost
+
+Worker host for data connectors. With no command, starts the host.
+
+#### Options
+
+##### `--instance-dir`
+
+Instance directory (configuration, logs, and data). Overrides WORKERKITEXAMPLE_INSTANCE_DIR.
+
+- Aliases: (none)
+- Required: no
+- Default: (none)
+- Recursive: yes
+
+##### `--instance`
+
+Instance name. With no --instance-dir, the directory is WORKERKITEXAMPLE_INSTANCES_ROOT/<name>.
+
+- Aliases: (none)
+- Required: no
+- Default: (none)
+- Recursive: yes
+
+##### `--telemetry`
+
+Record traces and metrics for this connector command. Ignored by run, check-config, health, help, and version.
+
+- Aliases: (none)
+- Required: no
+- Default: False
+- Flag: yes
+- Recursive: yes
+
+##### `--json`
+
+Write one JSON document to standard output. Ignored by run.
+
+- Aliases: (none)
+- Required: no
+- Default: False
+- Flag: yes
+- Recursive: yes
+
+### `ExampleHost run`
+
+Start the worker host and block until shutdown.
+
+### `ExampleHost check-config`
+
+Validate options and print a redacted configuration summary.
+
+### `ExampleHost health`
+
+Read health.json from the instance directory and print the status. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when the file is missing, 3 when it is stale, and 4 when it cannot be read.
+
+### `ExampleHost workers`
+
+Read live worker status over IPC (falling back to workers.json) or control a running worker. Exit 0 when Healthy or Degraded, 1 when Unhealthy, 2 when missing/unreachable, 3 when stale, and 4 when unreadable.
+
+### `ExampleHost workers restart`
+
+Restart a running, paused, or faulted worker over local IPC.
+
+#### Arguments
+
+##### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+### `ExampleHost workers pause`
+
+Request a cooperative pause for a running worker over local IPC.
+
+#### Arguments
+
+##### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+### `ExampleHost workers resume`
+
+Resume a paused worker over local IPC.
+
+#### Arguments
+
+##### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+### `ExampleHost workers stop`
+
+Stop a worker while keeping it registered so it can be started again.
+
+#### Arguments
+
+##### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+### `ExampleHost workers start`
+
+Start a stopped or faulted worker over local IPC.
+
+#### Arguments
+
+##### `<name>`
+
+Registered worker name.
+
+- Arity: `1..1`
+- Default: (none)
+
+### `ExampleHost modules`
+
+List the modules registered with the host.
+
+### `ExampleHost version`
+
+Print the host version.
+
+### `ExampleHost check-vat`
+
+Check one EU VAT number through the VIES SOAP service.
+
+#### Options
+
+##### `--country-code`
+
+ISO 3166-1 alpha-2 country code, for example DE.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+##### `--vat-number`
+
+VAT number without the country prefix. Spaces are removed. A repeated country prefix is stripped.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+### `ExampleHost vies`
+
+Enqueue VIES VAT lookups and inspect the queue.
+
+### `ExampleHost vies enqueue`
+
+Enqueue one VAT id, or a batch of VAT ids, onto the VIES queue.
+
+#### Arguments
+
+##### `<vat-ids>`
+
+One or more VAT ids, for example DE123456789. Optional when --file is set.
+
+- Arity: `0..*`
+- Default: (none)
+
+#### Options
+
+##### `--file`
+
+Path of a text file with one VAT id per line. Blank lines are skipped.
+
+- Aliases: (none)
+- Required: no
+- Default: (none)
+
+### `ExampleHost vies stats`
+
+Show VIES queue depth.
+
+### `ExampleHost outbound`
+
+Enqueue outbound MQTT or SMS items and inspect the queue.
+
+### `ExampleHost outbound enqueue`
+
+Enqueue one outbound MQTT or SMS item.
+
+#### Options
+
+##### `--kind`
+
+mqtt or sms.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+##### `--destination`
+
+MQTT topic or SMS recipient.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+##### `--body`
+
+Payload body.
+
+- Aliases: (none)
+- Required: yes
+- Default: (none)
+
+### `ExampleHost outbound stats`
+
+Show outbound queue depth.
+
+### `ExampleHost mcp`
+
+Model Context Protocol server for agent-visible commands.
+
+### `ExampleHost mcp serve`
+
+Serve agent-visible commands as MCP tools on standard input and output. Logs stay on standard error. --json is ignored.
+
+### `ExampleHost help`
+
+Show help for a command, or list all commands with their options.
+
+#### Arguments
+
+##### `<command>`
+
+Command path, for example: <command>. Empty lists all commands.
+
+- Arity: `0..*`
+- Default: (none)
+
+#### Options
+
+##### `--markdown`
+
+Print the full CLI reference as Markdown.
+
+- Aliases: (none)
+- Required: no
+- Default: False
+- Flag: yes
+
+### Host configuration overrides
+
+`run` and `check-config` leave unmatched tokens in place (`TreatUnmatchedTokensAsErrors` is false) and pass the original arguments to the generic host. Those overrides are not options in the tree above.
+
+- `--Section:Key value` sets a configuration key. Example: `--Worker:PollIntervalSeconds 30`.
+- `Section__Key` is the environment-variable form. Example: `Worker__PollIntervalSeconds=30`.
+- `--environment <name>` selects the host environment. `DOTNET_ENVIRONMENT` (and `ASPNETCORE_ENVIRONMENT` for ASP.NET Core hosts) is the same setting. An instance `appsettings.json` cannot set it.
+- `OTEL_SERVICE_NAME` sets the OpenTelemetry service name. When it is empty, `service.name` from `OTEL_RESOURCE_ATTRIBUTES` is used, then `Telemetry:ServiceName`. The default is `WorkerKitExample`. `service.instance.id` stays the instance name. `OTEL_RESOURCE_ATTRIBUTES` is a comma-separated list of `key=value` pairs, with values percent-decoded. It adds attributes and does not replace `service.version`, `service.instance.id`, `host.name`, `deployment.environment.name`, or `workerkit.version`.
+- `OTEL_EXPORTER_OTLP_ENDPOINT` turns on the OTLP exporter. With it unset, telemetry still records traces and metrics in process and does not export them. `OTEL_EXPORTER_OTLP_PROTOCOL` is `grpc` (the default) or `http/protobuf`. `OTEL_EXPORTER_OTLP_HEADERS` is a comma-separated list of `key=value` pairs. Log export uses `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` when those are set.
+- `--telemetry` records traces and metrics for one connector command. The default is off. A command can turn the same pipeline on for every invocation with `EnableTelemetry`. `run` always records telemetry and ignores this flag. `check-config` and `health` accept the flag and ignore it. `help` and `version` accept the flag, ignore it, and still do not build a host. A short command flushes traces, metrics, and logs before it returns.
+- `--json` writes one JSON document to standard output for `check-config`, `health`, `version`, `help`, and connector commands. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. `run` accepts the flag and ignores it, and its logs stay on standard output. A command that owns standard output, such as `mcp serve`, accepts the flag and ignores it. Every other command sends console logs to standard error so standard output stays the command result.
+- `Logging:LogLevel` sets Microsoft.Extensions.Logging levels. The built-in rolling file is `LogFile`. `LogFile:Path` defaults to `logs/worker-.json` under the instance directory. `check-config` prints the active log writer.
+- `health` reads `health.json` from the instance directory. The host rewrites that file on each health publish (`Health:PublisherPeriodSeconds`, default 60). Exit 0 is Healthy or Degraded, 1 is Unhealthy, 2 means the file is missing, 3 means it is stale, and 4 means it cannot be read. A file is stale when its age is greater than the publisher period multiplied by `Health:FileStaleMultiplier` (default 3). The period stored in the file is used when it is positive.
+
+Instance options, `--telemetry`, and `--json` are recursive on the root command, so every command accepts them. Built-in help (`<command> --help`) shows `--instance-dir`, `--instance`, `--telemetry`, and `--json`. A subcommand's `Options` collection does not include those recursive ancestors, so the tree above lists them on the root only.
+
+- `--instance-dir <path>`, or `WORKERKITEXAMPLE_INSTANCE_DIR`.
+- `--instance <name>`, or `WORKERKITEXAMPLE_INSTANCE`. With no directory, the directory is `WORKERKITEXAMPLE_INSTANCES_ROOT/<name>`.
+- `WORKERKITEXAMPLE_INSTANCES_ROOT` defaults to `%ProgramData%\WorkerKitExample\instances` on Windows and `/var/lib/worker-kit-example` on Linux.
+- With nothing set, the instance is `default` and its directory is the install directory.
+
+
+---
+
+<!-- source: doc/http-client.md -->
+
+## HTTP and AOT REST Clients
+
+`WorkerKit.Hosting.Http` provides an AOT-compatible REST client (`WorkerRestClient`) alongside declarative authentication (`Auth`), TLS/mTLS (`Tls`), and resilience (`Resilience`) configuration on `HttpClientEndpointOptions`.
+
+### Native AOT registration (`AddRestClient`)
+
+`AddRestClient` binds `HttpClientEndpointOptions` without reflection, validates it on startup and in `check-config`, configures `SocketsHttpHandler` (TLS, mTLS, automatic decompression, pooled connection lifetime), attaches an `IOptionsMonitor`-backed auth handler, and adds `Microsoft.Extensions.Http.Resilience`.
+
+#### 1. Define a source-generated `JsonSerializerContext`
+
+```csharp
+using System.Text.Json.Serialization;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(WeatherRequest))]
+[JsonSerializable(typeof(WeatherResponse))]
+[JsonSerializable(typeof(ApiProblem))]
+internal sealed partial class WeatherJsonContext : JsonSerializerContext;
+```
+
+#### 2. Register a typed or named client
+
+```csharp
+// Typed client (injects WorkerRestClient)
+builder.Services.AddRestClient<IWeatherClient, WeatherClient>(
+    builder.Configuration.GetSection("WeatherApi"),
+    WeatherJsonContext.Default);
+
+// Named client (resolve via IWorkerRestClientFactory or [FromKeyedServices("weather")])
+builder.Services.AddRestClient(
+    "weather",
+    builder.Configuration.GetSection("WeatherApi"),
+    WeatherJsonContext.Default);
+```
+
+### Calling endpoints with `WorkerRestClient`
+
+`WorkerRestClient` supports both **explicit `JsonTypeInfo<T>`** overloads (compile-time verified for AOT) and **context-backed** convenience overloads (when registered with a `JsonSerializerContext`):
+
+```csharp
+// Explicit JsonTypeInfo<T> with structured query parameters
+KeyValuePair<string, string?>[] query =
+[
+    new("latitude", "50.08"),
+    new("longitude", "14.43"),
+    new("optional", null), // omitted automatically
+];
+
+var forecast = await restClient.GetAsync(
+    "forecast",
+    WeatherJsonContext.Default.WeatherResponse,
+    query,
+    cancellationToken);
+
+// Context-backed convenience overload
+var created = await restClient.PostAsync<WeatherRequest, WeatherResponse>(
+    "alerts",
+    request,
+    cancellationToken);
+
+// application/x-www-form-urlencoded POST (e.g. OAuth token endpoints, Twilio SMS)
+await restClient.PostFormAsync(
+    "messages",
+    [
+        new KeyValuePair<string, string>("To", "+420123456789"),
+        new KeyValuePair<string, string>("Body", "Hello"),
+    ],
+    cancellationToken);
+```
+
+Use `RestUri.AppendQuery(path, query)` whenever you need the same escaping and null-filtering rules manually. For custom per-request headers (such as idempotency keys or webhook/CloudEvents headers), construct an `HttpRequestMessage` and call `SendAsync`.
+
+### PATCH: JSON Merge Patch, JSON Patch, and `If-Match`
+
+`WorkerRestClient` supports three PATCH styles. Every PATCH method accepts an optional `If-Match` value for optimistic concurrency; pass it after the `CancellationToken`. The header is sent only when the value is not null or white space, and the value is sent exactly as supplied (include quotes for a strong ETag, for example `"\"v1\""`).
+
+| Method | Body | `Content-Type` |
+| --- | --- | --- |
+| `PatchAsync` | JSON DTO serialized with `JsonTypeInfo<TRequest>` or the registered context | `application/json` |
+| `PatchMergeAsync` | `JsonMergePatch` | `application/merge-patch+json` |
+| `PatchJsonAsync` | `JsonPatch` | `application/json-patch+json` |
+
+Each style has a no-body overload, a `<TResponse>` overload, and a `<TResponse, TError>` overload that returns `RestResult<TResponse, TError>`. Response and error types can be passed as explicit `JsonTypeInfo<T>` arguments or resolved from the registered `JsonSerializerContext`.
+
+#### JSON Merge Patch (RFC 7396)
+
+`JsonMergePatch` is a reflection-free builder. A property that is not mentioned stays unchanged, `Clear` writes JSON `null` so the server removes the property, and `Set` writes a new value. Setting the same property twice keeps the last value.
+
+```csharp
+var patch = JsonMergePatch.Create()
+    .Set("name", "Renamed")
+    .Set("retries", 3)
+    .Clear("description")                                   // "description": null
+    .Set("address", JsonMergePatch.Create().Set("city", "Praha"))
+    .Set("tags", new[] { "a", "b" }, AppJsonContext.Default.StringArray);
+
+await restClient.PatchMergeAsync("items/42", patch, cancellationToken, "\"v7\"");
+```
+
+#### JSON Patch (RFC 6902)
+
+`JsonPatch` builds an ordered array of operations: `Add`, `Remove`, `Replace`, `Move`, `Copy`, and `Test`. Use `AddNull`, `ReplaceNull`, and `TestNull` to use JSON `null` as the value. Paths and `from` values are JSON Pointers (RFC 6901): the empty string addresses the whole document, and any other pointer must start with `/`. Invalid pointers throw `ArgumentException` when the operation is added.
+
+```csharp
+var patch = JsonPatch.Create()
+    .Test("/version", 7)
+    .Replace("/name", "Renamed")
+    .Add("/tags/-", "new")
+    .Remove("/obsolete")
+    .Move("/draft", "/published")
+    .Copy("/published", "/backup");
+
+var result = await restClient.PatchJsonAsync<Item, ApiProblem>(
+    "items/42",
+    patch,
+    cancellationToken,
+    "\"v7\"");
+```
+
+### Error handling: `RestClientException` and `RestResult<TValue, TError>`
+
+- **Default overloads** throw `RestClientException : HttpRequestException` on non-2xx responses. `RestClientException` carries:
+  - `StatusCode`
+  - `RequestUri` (sanitized: query string, fragment, and user info removed)
+  - `ResponseBodySnippet` (truncated to 500 characters and redacted via `IRedactor` when available)
+- **Typed error overloads** return `RestResult<TValue, TError>`:
+  - `2xx` -> `IsSuccess == true`, `Value` populated.
+  - Non-`2xx` with a JSON `Content-Type` (`application/json`, `text/json`, or `*+json` such as `application/problem+json`) that deserializes into `TError` -> `IsSuccess == false`, `StatusCode`, `Error` populated without throwing.
+  - Non-`2xx` with a non-JSON body (such as an HTML `502 Bad Gateway` from a reverse proxy) or invalid JSON -> throws `RestClientException` with the redacted snippet.
+
+```csharp
+var result = await restClient.PostAsync<OrderRequest, OrderResponse, ApiProblem>(
+    "orders",
+    order,
+    cancellationToken);
+
+if (!result.IsSuccess)
+{
+    logger.LogWarning("Order rejected ({Status}): {Code}", result.StatusCode, result.Error.Code);
+    return;
+}
+
+var created = result.Value;
+```
+
+### Declarative authentication (`Auth`)
+
+Configure `Auth` under the endpoint section. The auth `DelegatingHandler` reads `IOptionsMonitor<HttpClientEndpointOptions>` on every request, so secret rotation via configuration reload takes effect without restarting the process. Per-request headers set explicitly on `HttpRequestMessage` take precedence.
+
+```json
+{
+  "PartnerApi": {
+    "BaseAddress": "https://api.partner.example/v1/",
+    "Auth": {
+      "Scheme": "Bearer",
+      "Token": "set-via-env-or-secret-store",
+      "DefaultHeaders": {
+        "X-Tenant-Id": "acme"
+      }
+    }
+  }
+}
+```
+
+Supported `Auth:Scheme` values:
+
+| Scheme | Required properties | Outgoing header |
+| --- | --- | --- |
+| `None` (default) | — | None |
+| `Bearer` | `Token` | `Authorization: Bearer <Token>` |
+| `Basic` | `Username`, `Password` | `Authorization: Basic <base64(Username:Password)>` |
+| `ApiKey` | `HeaderName`, `ApiKey` | `<HeaderName>: <ApiKey>` |
+
+Secret fields (`Auth:Token`, `Auth:Password`, `Auth:ApiKey`, `Tls:ClientCertificatePassword`) match WorkerKit's secret key rules and are masked by `check-config` and redacted by `IRedactor`.
+
+### TLS, custom CA, pinning, and mTLS (`Tls`)
+
+Configure `Tls` under the same endpoint section:
+
+```json
+{
+  "PartnerApi": {
+    "BaseAddress": "https://edge.internal.example/",
+    "Tls": {
+      "CaCertificatePath": "/etc/workerkit/certs/corp-ca.pem",
+      "ClientCertificatePath": "/etc/workerkit/certs/client.pem",
+      "ClientCertificateKeyPath": "/etc/workerkit/certs/client.key",
+      "ClientCertificatePassword": "",
+      "PinnedServerThumbprints": [
+        "AA:BB:CC:..."
+      ],
+      "AllowUntrustedServerCertificate": false
+    }
+  }
+}
+```
+
+- **Custom CA (`CaCertificatePath`):** Validates the server chain against the PEM CA bundle using `X509ChainTrustMode.CustomRootTrust`. Hostname mismatches (`RemoteCertificateNameMismatch`) are still rejected unless `AllowUntrustedServerCertificate` is `true`.
+- **Mutual TLS (`ClientCertificatePath`):** Supports PEM certificates (combined or with `ClientCertificateKeyPath`, optionally encrypted with `ClientCertificatePassword`) and PKCS#12 (`.pfx`/`.p12`).
+- **SHA-256 pinning (`PinnedServerThumbprints`):** Case-insensitive 64-character hex SHA-256 thumbprints (colons, hyphens, and spaces ignored). Works standalone or combined with a custom CA.
+- **`AllowUntrustedServerCertificate`:** Defaults to `false`. When `true`, logs a warning and skips server trust validation (for local development or controlled appliances only).
+
+### Validation (`check-config`) and resilience
+
+`HttpClientEndpointOptionsValidator` runs both on startup and during `check-config`:
+
+- Verifies `BaseAddress` (required for `AddRestClient` and `AddResilientJsonClient`, optional for `AddStreamingClient`).
+- Verifies required `Auth` credential pairs for the selected scheme and rejects empty `DefaultHeaders` names.
+- Verifies that configured `CaCertificatePath` and `ClientCertificatePath` files exist and load cleanly (including private key presence for mTLS), and that every entry in `PinnedServerThumbprints` is a valid 64-character SHA-256 hex string.
+- Verifies `Resilience` bounds (`MaxRetryAttempts`, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings).
+
+### Samples
+
+- `samples/OpenMeteo`: typed AOT REST client (`OpenMeteoClient`) using `OpenMeteoJsonContext`, `AddRestClient`, and structured query parameters.
+- `samples/Outbound`: `TwilioSmsSender` using `AddRestClient`, `Auth` (`Basic`), and `WorkerRestClient.PostFormAsync`, with `Sms:Http` `Auth` and `Tls` configuration in `appsettings.json`.
+
+
+---
+
+<!-- source: doc/logging.md -->
+
+## Logging
+
+Application code logs through `Microsoft.Extensions.Logging.ILogger<T>`. `WorkerKit.Hosting` owns the console provider, the built-in rolling file provider, and OpenTelemetry log export. The optional `WorkerKit.Logging.Serilog` package replaces only the console writer and the built-in file writer.
+
+### Built-in pipeline
+
+`WorkerApp` builds a generic host. That host already registers the Microsoft.Extensions.Logging console provider. Levels come from `Logging:LogLevel`. `run` leaves the console on standard output. Every other command, including `mcp serve`, sets `ConsoleLoggerOptions.LogToStandardErrorThreshold` to `Trace`, so standard output stays the command result or the MCP protocol.
+
+A `Serilog` configuration section is not read by the built-in pipeline and does not produce a warning. Levels for that pipeline stay on `Logging:LogLevel`.
+
+`check-config` prints the resolved log path and the active writer. The built-in writer is `built-in`. When file logging is off, the writer is `none`.
+
+#### Suppressing console logs for interactive commands
+
+In an interactive terminal, `stdout` and `stderr` share the same screen buffer, so console log lines written to `stderr` corrupt live terminal UIs (such as `Spectre.Console` `AnsiConsole.Live(...)`). WorkerKit provides two ways to suppress console log output without affecting file logging (`LogFile`) or OpenTelemetry (`OTLP`) log export:
+
+- **Runtime scope (`IConsoleLogControl.Suppress()`):** inject `IConsoleLogControl` from `WorkerKit.Hosting.Cli` and wrap only the interactive section in `using (consoleLogControl.Suppress())`. Suppression is per-host and reference-counted across threads, so background workers and `HttpClient` logs are silenced while `--once`, `--json`, startup, and shutdown logs still reach `stderr`.
+- **Declarative command shortcut (`IWorkerCommand.SuppressConsoleLogging`):** override `static bool IWorkerCommand.SuppressConsoleLogging => true;` on a command to suppress console logging for the entire invocation (exposed via `ConsoleLogRouting.SuppressConsole`).
+
+Both mechanisms work identically with the built-in Microsoft.Extensions.Logging console provider and with the default console sink in `WorkerKit.Logging.Serilog`.
+
+#### Rolling file
+
+The provider alias is `WorkerKitFile`. It writes compact JSON (CLEF) to a daily file. With the default path `logs/worker-.json`, the current file is `worker-YYYYMMDD.json`. A relative `LogFile:Path` is rooted at the instance directory, not the content root or the process working directory, so a Windows service does not write under System32.
+
+Each line is one JSON object:
+
+| Field | Meaning |
+| --- | --- |
+| `@t` | UTC timestamp |
+| `@m` | Rendered message |
+| `@mt` | Message template |
+| `@i` | Event id derived from the template |
+| `@l` | Level, omitted when the level is Information |
+| `@x` | Exception text, when present |
+| `@tr`, `@sp` | Trace id and span id from `Activity.Current`, when present |
+| `SourceContext` | Logger category |
+| `Application` | Host application name |
+| `Instance` | Instance name |
+| other properties | Structured state and key/value scopes |
+
+`run`, CLI commands, and `mcp serve` can append to the same file. The writer opens the file with shared read, write, and delete, and holds a `.lock` file only around each batch, so each line stays intact. A write error is reported once on standard error and retried. It does not stop the process.
+
+Logging does not block the caller. Lines wait in a bounded queue. A full queue drops the new line and counts the drop. When the queue accepts another write, one warning line records how many entries were dropped.
+
+Retention counts files that match this provider's own pattern, including size-roll parts such as `worker-YYYYMMDD_001.json`. The file currently being written is kept.
+
+#### `LogFile` keys
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `Enabled` | `true` | When `false`, the host does not write a rolling file and `workerkit://logs/tail` is omitted. |
+| `Path` | `logs/worker-.json` | Rolling path. Relative paths resolve against the instance directory. |
+| `RetainedFileCount` | `14` | Number of matching files to keep. Range 1 through 365. |
+| `FlushIntervalSeconds` | `1` | How often the file is flushed. Range 1 through 3600. |
+| `Scope` | `All` | `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. The comparison ignores case. |
+| `Redact` | `false` | When `true`, each line passes through `IRedactor` before it is queued. The MCP tail redacts again on read. |
+| `FileSizeLimitMB` | `0` | Maximum size of one file, in megabytes. `0` disables the limit. A file that reaches the limit rolls to `_001`, `_002`, and so on. |
+| `DirectorySizeLimitMB` | `0` | Maximum total size of this provider's files, in megabytes. `0` disables the limit. Oldest matching files are deleted first. The current file is kept. |
+| `QueueCapacity` | `10000` | Maximum number of lines waiting to be written. Range 1 through 1000000. |
+
+`Scope` `Run` follows `ConsoleLogRouting.UseStandardError`: a command that sends console logs to standard error does not write the file. `mcp serve` still tails files that `run` wrote.
+
+#### OpenTelemetry logs
+
+`run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `mcp serve` always records it. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+When that endpoint is set, the host adds the OpenTelemetry logs exporter beside traces and metrics. Log export uses `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` when those keys are set. Aspire sets the shared `OTEL_EXPORTER_OTLP_*` variables and `OTEL_SERVICE_NAME` for each resource. That path, and coexistence with `UseOtlpExporter`, is described in [aspire.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md). Service-name precedence is `OTEL_SERVICE_NAME`, then `service.name` from `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the instance name. The same resource attributes are on traces, metrics, and logs.
+
+A short command flushes traces, metrics, and logs before it returns. Host shutdown force-flushes the OpenTelemetry log provider.
+
+#### Log tail and flush
+
+`ILogFileLocation` tells `check-config` and `workerkit://logs/tail` where the active writer stores files. The built-in provider registers one implementation. `IsEnabled` follows `LogFile:Enabled`. `Directory` is the resolved log directory. `FilePattern` matches `worker-YYYYMMDD.json` and size-roll parts for the configured path. `Writer` is `built-in`.
+
+`workerkit://logs/tail` is listed when that location is enabled. It reads the last lines of the newest matching file and redacts the text. `Mcp:LogTailLines` defaults to 200 and is capped at 1000.
+
+`ILogFlusher` flushes one writer. The host resolves every registration and calls `Flush` before a short command returns. The file provider also drains its queue on dispose, which covers `run` and every command when the host shuts down.
+
+### Optional Serilog package
+
+Install `WorkerKit.Logging.Serilog` when the connector needs custom Serilog sinks, enrichers, or an existing `Serilog` configuration section. The default host does not need this package.
+
+```csharp
+app.AddWorkerSerilog();
+```
+
+`AddWorkerSerilog` can also be called on the `IHostApplicationBuilder` passed to `ConfigureHost`. That callback runs before the built-in file provider, so registering Serilog there keeps `WorkerKitFile` out. If the built-in provider is already registered, `RemoveWorkerFileLogging` drops it.
+
+The package replaces only the Microsoft.Extensions.Logging console provider and the built-in file provider. OpenTelemetry log export stays owned by the host. `AddSerilog` is called with `writeToProviders: true`, so the host logger provider still receives each event. Each log entry is exported over OTLP once. The package does not reference `Serilog.Sinks.OpenTelemetry`.
+
+When the `Serilog` configuration section is absent, the package attaches the default console sink and uses Information as the minimum level. When the section is present, `MinimumLevel`, `Override`, and the configured sinks are honored. `run` writes the console to standard output. Every other command writes it to standard error, including a console sink declared in `appsettings.json`.
+
+The rolling file follows `LogFile:Enabled`, `Path`, `RetainedFileCount`, `FlushIntervalSeconds`, and `Scope`. The file is compact JSON (`RenderedCompactJsonFormatter`), rolled daily, shared across processes, and flushed on `FlushIntervalSeconds`. Events carry `Application` and `Instance`. `check-config` prints the writer `serilog`. `ILogFileLocation` points `workerkit://logs/tail` at those files. `ILogFlusher` flushes Serilog before a short command returns.
+
+`LogFile:Redact`, `FileSizeLimitMB`, `DirectorySizeLimitMB`, and `QueueCapacity` apply to the built-in provider. The Serilog file sink uses Serilog's own rolling, retention, and shared-write behavior.
+
+#### Adding Serilog sinks in code
+
+Use the callback overloads on `WorkerAppBuilder` or `IHostApplicationBuilder` when you want to attach extra sinks or enrichers directly in code (AOT-friendly, with no reflection-based assembly scanning):
+
+```csharp
+app.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(new MyCustomSink()));
+
+app.AddWorkerSerilog((services, cfg) =>
+{
+    var seq = services.GetRequiredService<IOptions<SeqOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(seq.ServerUrl))
+    {
+        cfg.WriteTo.Seq(seq.ServerUrl, apiKey: string.IsNullOrWhiteSpace(seq.ApiKey) ? null : seq.ApiKey);
+    }
+});
+```
+
+- The callback runs after WorkerKit's default enrichers (`FromLogContext`, `Application`, `Instance`), default console and rolling CLEF file sinks, `ReadFrom.Configuration`, and `ReadFrom.Services`.
+- Calling `AddWorkerSerilog` more than once on the same builder is idempotent: Serilog and the default sinks are registered once, while every non-null callback runs in registration order.
+- If a callback adds its own console sink, check `ConsoleLogRouting.UseStandardError` so non-`run` commands (such as `--json` commands and `mcp serve`) keep `stdout` clean.
+- Use the same callback pattern to wire external or database sinks in your application project (for example `Serilog.Sinks.Seq`, `Serilog.Sinks.PostgreSQL`, `Serilog.Sinks.MSSqlServer`, or `Serilog.Sinks.SQLite`) without adding those dependencies to `WorkerKit.Logging.Serilog`.
+- See [samples/SerilogLogging/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/SerilogLogging/README.md) for a complete standalone reference host demonstrating both a custom `ILogEventSink` and an optional Seq sink.
+
+### Migration from a `Serilog` section
+
+A connector that still has a `Serilog` section in `appsettings.json` has two paths.
+
+Stay on the built-in pipeline when console logging and the rolling compact JSON file are enough:
+
+1. Move `Serilog:MinimumLevel:Default` and `Serilog:MinimumLevel:Override` to `Logging:LogLevel`.
+2. Keep `LogFile` for the rolling file.
+3. Remove the `Serilog` section. The built-in host ignores it.
+
+Install `WorkerKit.Logging.Serilog` and call `AddWorkerSerilog` when the connector still needs Serilog sinks or enrichers:
+
+1. Add the package and call `AddWorkerSerilog` on the application builder or from `ConfigureHost`.
+2. Keep the `Serilog` section for `MinimumLevel`, `Override`, and sinks.
+3. Leave OpenTelemetry log export to the host. Do not add `Serilog.Sinks.OpenTelemetry`.
+4. Keep `LogFile` for the rolling file path, retention, flush interval, and scope.
+
+### Custom logging package
+
+A replacement writer uses the public Hosting hooks. `WorkerKit.Hosting` does not grant `InternalsVisibleTo` to another production library.
+
+1. From `ConfigureHost`, or on a builder returned by `WorkerHostBuilder`, call `RemoveWorkerFileLogging` if the built-in provider may already be registered. `ConfigureHost` runs before `AddWorkerFileLogging`, so registering `ILogFileLocation` there also keeps the built-in provider out.
+2. Register your own `ILogFileLocation` so `check-config` and `workerkit://logs/tail` read the replacement files. `Writer` is the name `check-config` prints.
+3. Register `ILogFlusher` so a short command flushes the replacement writer before it returns. Dispose should flush as well.
+4. Read `ConsoleLogRouting.UseStandardError` for console stream and for `LogFile:Scope` `Run`. `run` leaves it false. CLI commands and `mcp serve` set it for the duration of the command.
+5. Leave OpenTelemetry log export to the host. A replacement writer that also exports OTLP logs would duplicate each entry.
+
+`AddWorkerFileLogging` is the built-in registration. A host that already has an `ILogFileLocation` skips that registration.
+
+
+---
+
+<!-- source: doc/deploy.md -->
+
+## Deploy a connector
+
+`dotnet publish` of a project that references `WorkerKit.Hosting` copies the service scripts to `<publish>/deploy/` and writes `<publish>/workerkit.app.json`. The scripts read every name from that file. `-p:WorkerKitDeployScripts=false` skips both.
+
+The manifest is derived the same way as `WorkerAppIdentity`: `WorkerKitAppName` if set, otherwise the `Product` attribute, otherwise the assembly name with a trailing `.Host` removed. `WorkerKitServiceName` defaults to that name. `WorkerKitEnvPrefix` defaults to the name's letters and digits, uppercased. `WorkerKitDisplayName` defaults to the service name. This repo sets `Product` to `WorkerKit` in `Directory.Build.props`, so a connector overrides `Product` or `WorkerKitAppName`.
+
+| Field | Example (`ExampleHost`, product `WorkerKitExample`) |
+|---|---|
+| `name`, `serviceName`, `displayName` | `WorkerKitExample` |
+| `envPrefix` | `WORKERKITEXAMPLE` |
+| `version` | informational version, `+` suffix removed |
+| `assemblyName`, `linuxExecutable` | `ExampleHost` |
+| `windowsExecutable` | `ExampleHost.exe` |
+| `assemblyFile` | `ExampleHost.dll` |
+| `kebabName` | `worker-kit-example` |
+| `windowsInstallPath` | `C:\Program Files\WorkerKitExample` |
+| `linuxInstallPath` | `/opt/worker-kit-example` |
+| `windowsInstancesRoot` | `%ProgramData%\WorkerKitExample\instances` |
+| `linuxInstancesRoot` | `/var/lib/worker-kit-example` |
+
+`install-service.ps1`, `update.ps1`, and `uninstall-service.ps1` share that Windows install path and instance root when the parameters are omitted.
+
+### Windows
+
+Publish the example (self-contained is optional; `-r win-x64` produces `ExampleHost.exe`). Two ways to install:
+
+Publish straight into the install directory, then run the script that landed there:
+
+```powershell
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o "C:\Program Files\WorkerKitExample"
+cd "C:\Program Files\WorkerKitExample"
+.\deploy\windows\install-service.ps1 -HealthListenUrl "http://127.0.0.1:5088/health/"
+```
+
+Or publish to a temporary folder and copy once with `-PublishDir`. That first install is the default instance: it starts immediately, so a later `-PublishDir` is refused while that service (or any other service from the same install directory) is running. `appsettings*.json` files already in the install directory are left as they are.
+
+```powershell
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r win-x64 -o C:\publish\WorkerKitExample
+cd C:\publish\WorkerKitExample
+.\deploy\windows\install-service.ps1 -PublishDir C:\publish\WorkerKitExample -HealthListenUrl "http://127.0.0.1:5088/health/"
+```
+
+The default service is `WorkerKitExample`. It runs as LocalSystem. Configuration lives in the install directory. `-HealthListenUrl` is written into `Health:ListenUrl` of that `appsettings.json` as UTF-8 without a BOM (`ConvertTo-Json -Depth 100`, then re-indented with 2 spaces). LocalSystem does not get an HTTP.sys reservation. The service restarts twice, 60 seconds apart, and the failure count resets after one day. Named instances use the same failure actions.
+
+Named instances share that install directory. Install them from the install directory and omit `-PublishDir`, because the copy already happened and the default service is running. Each service is `WorkerKitExample-<instance>`. The script creates the instance directory from `appsettings.instance.template.json` when `appsettings.json` is missing, writes `-HealthListenUrl` there, and does not start the service.
+
+```powershell
+cd "C:\Program Files\WorkerKitExample"
+.\deploy\windows\install-service.ps1 -Instance ares -HealthListenUrl "http://127.0.0.1:5089/health/"
+.\deploy\windows\install-service.ps1 -Instance brno -HealthListenUrl "http://127.0.0.1:5090/health/"
+Start-Service WorkerKitExample-ares
+Start-Service WorkerKitExample-brno
+Get-Service WorkerKitExample*
+```
+
+`-ServiceAccount "NT SERVICE"` (no password) configures `NT SERVICE\WorkerKitExample-ares` and reserves the prefix for that account. A domain account takes `-ServiceAccount DOMAIN\svc -ServicePassword '...'`. If another account already holds the prefix, the script warns and leaves the reservation. Omit `-ServiceAccount` to keep LocalSystem.
+
+Update from a new publish directory. The script stops every service whose binary path points at the install, copies files, runs `version`, and starts only the services that were running. It refuses while instance `default` is in use (a service without `--instance`, a live `instance.pid` for this executable that was not started with `--instance-dir`, a `.lock`, or `logs` / `data` / `temp` in the install directory, or an empty instances root). A pid file whose process is gone, whose executable is not this install, or whose command line contains `--instance-dir`, is ignored with a warning. A clean shutdown deletes `instance.pid` before releasing the lock, and only when the file still contains this process's id. `-DefaultInstance` copies binaries only and keeps `appsettings*.json`, `logs`, `data`, and `temp`.
+
+```powershell
+.\deploy\windows\update.ps1 -PublishDir C:\publish\WorkerKitExample -DefaultInstance
+```
+
+Uninstall removes the service entry and the URL reservation when that account is the only user. Instance files stay.
+
+```powershell
+.\deploy\windows\uninstall-service.ps1 -Instance ares
+.\deploy\windows\uninstall-service.ps1 -Instance brno
+.\deploy\windows\uninstall-service.ps1
+```
+
+### Linux
+
+Publish into the install directory, or publish elsewhere and pass `--publish-dir` (existing `appsettings*.json` files are kept; the copy is refused while the unit is active):
+
+```bash
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -o /tmp/workerkit-example
+sudo /tmp/workerkit-example/deploy/systemd/install.sh --publish-dir /tmp/workerkit-example
+```
+
+`install.sh` without `--publish-dir` expects the binaries to already be in the install directory (`/opt/worker-kit-example` for this example). The unit user is the service name.
+
+`install.sh` enables `WorkerKitExample.service` only. The template `worker-kit-example@.service` is generated beside it. For named instances, create the kebab user once and enable the template:
+
+```bash
+sudo useradd --system --home /var/lib/worker-kit-example --shell /usr/sbin/nologin worker-kit-example
+sudo install -m 0644 /opt/worker-kit-example/deploy/systemd/worker-kit-example@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now worker-kit-example@ares
+sudo systemctl enable --now worker-kit-example@brno
+```
+
+`StateDirectory=worker-kit-example/%i` creates `/var/lib/worker-kit-example/%i`. `ExecStart` runs `ExampleHost` with `--instance-dir` and `--instance`.
+
+Update follows the same default-instance rule as Windows. `--default-instance` keeps `appsettings*.json` and instance data. `--dry-run` prints the `rsync` and version command and does not call systemd.
+
+```bash
+sudo /opt/worker-kit-example/deploy/systemd/update.sh /tmp/workerkit-example --default-instance
+```
+
+Uninstall disables the units and leaves instance data:
+
+```bash
+sudo systemctl disable --now worker-kit-example@ares worker-kit-example@brno WorkerKitExample.service
+sudo rm -f /etc/systemd/system/worker-kit-example@.service /etc/systemd/system/WorkerKitExample.service
+sudo systemctl daemon-reload
+```
+
+`--install-dir` on `install.sh` and `update.sh` overrides the manifest path. `install.sh --dry-run` prints the `useradd` and `systemctl` steps.
+
+
+---
+
+<!-- source: doc/aspnetcore.md -->
+
+## ASP.NET Core Hosting
+
+`WorkerKit.Hosting.AspNetCore` runs a WorkerKit host inside ASP.NET Core. The same executable serves HTTP through Kestrel and answers the WorkerKit CLI (`run`, `check-config`, `health`, `modules`, `version`, `help`, and application commands). CLI commands run against the built `WebApplication` without starting Kestrel or acquiring the instance lock. The package targets `net8.0` and `net10.0`, references `WorkerKit.Hosting`, and uses the `Microsoft.AspNetCore.App` framework reference.
+
+The reference sample is [samples/AspNetCoreHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspNetCoreHost).
+
+### Install and wire the web host
+
+```powershell
+dotnet add package WorkerKit.Hosting.AspNetCore
+```
+
+There are two supported entry points. Both end with `app.RunWorkerKitAsync()`.
+
+#### `WorkerWebHost.CreateBuilder(args)`
+
+```csharp
+var builder = WorkerWebHost.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args, static options =>
+{
+    options.Identity = WorkerAppIdentity.Create(
+        typeof(Program).Assembly,
+        name: "MyWebHost",
+        serviceName: "MyWebHost",
+        envPrefix: "MYWEBHOST");
+});
+
+var app = builder.Build();
+app.MapWorkerKitHealth();
+
+return await app.RunWorkerKitAsync();
+```
+
+`WorkerWebHost.CreateBuilder` calls `WebApplication.CreateBuilder` with `ContentRootPath` set to `AppContext.BaseDirectory` unless a content root is specified explicitly: by `WebApplicationOptions.ContentRootPath`, by a `--contentRoot` argument (case-insensitive, `--` or `/` prefix), or by a non-empty `ASPNETCORE_CONTENTROOT` or `DOTNET_CONTENTROOT` environment variable. In those cases ASP.NET Core resolves the content root itself, so `WebApplicationFactory<TEntryPoint>` and `UseContentRoot` load files from the directory they choose. Static assets, `appsettings*.json`, and instance files then resolve the same way under a Windows Service, systemd, and Docker, independent of the process working directory. `ASPNETCORE_ENVIRONMENT` is preserved. The `WebApplicationOptions` overload applies the same rule. Because the content root is the output directory, copy `appsettings*.json` next to the assembly (`CopyToOutputDirectory`) when the project does not use the web SDK.
+
+#### `builder.AddWorkerKitWebHost(args)` on an existing builder
+
+Use this when the application already creates its builder, for example with `WebApplication.CreateBuilder(args)` or an Aspire `DistributedApplication` service defaults setup:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args);
+```
+
+`AddWorkerKitWebHost` applies the normal WorkerKit host setup (identity, instances, layered configuration, console and file logging, health publishers, telemetry) through `AddWorkerKit`. It always sets `HttpHealthListener = false`, even when the callback sets it to `true`, because Kestrel serves health through `MapWorkerKitHealth` and the built-in `HttpListener` would compete for a port.
+
+Other helpers on `WebApplicationBuilder`:
+
+- `builder.GetWorkerCommands()` returns the `WorkerCommands` tree, for registering application commands and groups. It throws when `AddWorkerKitWebHost` has not been called.
+- `builder.ConfigureWorkerCommands(configure)` runs the callback on the command tree. It can be called before `AddWorkerKitWebHost`; the callback is then deferred until WorkerKit is added.
+
+### CLI before Kestrel
+
+`await app.RunWorkerKitAsync()` parses the arguments and dispatches the selected command:
+
+The application builds the `WebApplication` with `builder.Build()` before it calls `RunWorkerKitAsync()`. Every command that goes through `RunWorkerKitAsync()` therefore runs after `builder.Build()`, including `version` and `help`. If application code in `Program.cs` fails before that point, for example while loading certificates, those commands fail too. `WorkerWebHost.TryRunEarlyCommandAsync` avoids this for `version` and `health`; see below.
+
+| Invocation | Behavior in `RunWorkerKitAsync()` |
+|---|---|
+| `run`, or no command | Validates startup options, acquires `InstanceLock` (unless `Instance:RequireLock` is `false`), starts Kestrel, and runs the web host until shutdown. On `Microsoft.AspNetCore.TestHost.TestServer` (`WebApplicationFactory<TEntryPoint>`), the instance lock is not acquired. |
+| `check-config`, `health`, `modules`, application commands, `mcp serve` | Runs the command against the built host. Kestrel does not start and `InstanceLock` is not acquired. |
+| `version`, `help` | Runs the command against the built host without starting Kestrel or acquiring `InstanceLock`. Unlike `WorkerApp`, the host has already been built by `builder.Build()`. |
+
+#### Early `version` and `health` before `builder.Build()`
+
+```csharp
+if (await WorkerWebHost.TryRunEarlyCommandAsync(args, identity) is { } earlyExit)
+{
+    return earlyExit;
+}
+
+var builder = WorkerWebHost.CreateBuilder(args);
+builder.AddWorkerKitWebHost(args, options => options.Identity = identity);
+// ...
+```
+
+`TryRunEarlyCommandAsync(args, identity, cancellationToken)` returns the exit code when the arguments select `version`, `--version`, or `health`, and `null` otherwise. It never creates a `WebApplicationBuilder`, builds a host, starts Kestrel, acquires the instance lock, or creates instance directories. `health` resolves the instance directory from `--instance-dir`, `--instance`, and the identity environment variables, reads `health.json`, and returns the usual `health` exit codes. This suits a container `HEALTHCHECK CMD dotnet <app>.dll health` even when certificates or a database are not configured. Pass the same identity that `AddWorkerKitWebHost` uses, so instance environment variables resolve the same way.
+
+`help`, `--help`, `modules`, `check-config`, and application commands return `null`, because listing or running them needs the application command tree. They keep running through `app.RunWorkerKitAsync()` after `builder.Build()`.
+
+#### Console logs and `LogFile:Scope` for CLI commands
+
+`AddWorkerKitWebHost` classifies the arguments before the host is built. For every command other than `run`, console logs go to standard error, the same as `WorkerApp`. When `--json` is present, console log output is suppressed, so standard output contains only the JSON document. File logging and OTLP log export are not affected. With `LogFile:Scope=Run`, CLI commands do not write `logs/worker-*.json` or create `logs/worker-.lock`.
+
+#### `WebApplicationFactory<TEntryPoint>`
+
+Integration tests that use `WebApplicationFactory<TEntryPoint>` work with an entry point that ends with `app.RunWorkerKitAsync()`. The factory passes `--environment`, `--contentRoot`, and `--applicationName` to the entry point; the CLI parser accepts these ASP.NET Core host settings case-insensitively, including the uppercase `--ENVIRONMENT=<value>` that the factory passes when `ASPNETCORE_ENVIRONMENT` is set. On the root command and `run`, configuration overrides such as `--Section:Key=value` are accepted, and on `TestServer` any other `--Key=value` setting from `UseSetting(...)` is accepted as well; the original arguments still reach `IConfiguration`. Other commands still reject unknown options. When host startup fails on `TestServer`, including a startup validation failure from `ValidateOnStart()`, the original exception propagates out of `RunWorkerKitAsync()` to the factory instead of being turned into exit code 1. The `HostAbortedException` that the factory uses to capture the started host propagates out of `RunWorkerKitAsync()`, and the application is not disposed in that case. Hosts on `TestServer` do not take the instance lock, so parallel test factories in one process do not fail on it.
+
+For CLI commands other than `run`, `version`, and `help`, `RunWorkerKitAsync` attaches the endpoints mapped on the `WebApplication` to the DI `EndpointDataSource`. A command can inject `EndpointDataSource` and inspect the mapped routes, for example to export an OpenAPI document or list routes, without binding a port. `samples/AspNetCoreHost` shows this with `catalog routes`.
+
+`RunWorkerKitAsync` disposes the `WebApplication` before it returns and returns the command exit code. Return it from `Main`. The only exception is `HostAbortedException` from `WebApplicationFactory<TEntryPoint>`, which propagates without disposing the application.
+
+Exit codes follow the WorkerKit CLI: `0` on success and `1` on error, including invalid configuration or arguments. The `health` command, which reads `health.json`, uses `0` for Healthy or Degraded, `1` for Unhealthy, `2` when the file is missing, `3` when it is stale, and `4` when it cannot be read.
+
+### Kestrel health endpoints
+
+`app.MapWorkerKitHealth()` maps health endpoints on Kestrel:
+
+| Endpoint | Checks | Healthy | Degraded | Unhealthy |
+|---|---|---|---|---|
+| `/health` | All checks | 200 | 200 | 503 |
+| `/health/live` | Tag `live` | 200 | 200 | 503 |
+| `/health/ready` | Tag `ready` | 200 | 503 | 503 |
+| `/health/startup` | Tag `startup`, opt-in | 200 | 503 | 503 |
+
+WorkerKit's built-in checks already carry these tags: `self` (`live`), `workers` (`live`, `ready`), `instance-dirs` (`ready`), and `data-store` (`ready`). Tag application checks the same way.
+
+The options are `WorkerWebHealthOptions`, bound from the `Health` configuration section by `AddWorkerKitWebHost`. The optional callback of `MapWorkerKitHealth(configure)` is applied on top of the bound options.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `BasePath` | `/health` | Prefix for all health endpoints. |
+| `MapLiveness` | `true` | Map `{BasePath}/live`. |
+| `MapReadiness` | `true` | Map `{BasePath}/ready`. |
+| `MapStartup` | `false` | Map `{BasePath}/startup`. |
+| `DetailMode` | `SummaryOnly` | `SummaryOnly` or `Detailed`. |
+| `AllowDetailed` | `null` | Per-request `Func<HttpContext, bool>` that allows details while `DetailMode` is `SummaryOnly`. |
+| `RequireHosts` | `null` | Host patterns passed to `RequireHost`, for example to limit probes to a management host or port. |
+
+#### Detail mode
+
+- `SummaryOnly` (default) returns `{ "status", "instance", "version" }` and the status code. Load balancers, Docker, and Kubernetes need nothing more, and check names, descriptions, and data do not leave the public port.
+- `Detailed` adds `entries`: each check's status, description, `duration`, and `data`. Descriptions and data values pass through `IRedactor`, so configured secrets are masked.
+
+The library does not switch to `Detailed` automatically in Development. The response shape does not depend on `ASPNETCORE_ENVIRONMENT`, so tests and deployments without a configured environment behave the same. Turn details on explicitly:
+
+```json
+{
+  "Health": {
+    "DetailMode": "Detailed"
+  }
+}
+```
+
+`samples/AspNetCoreHost/appsettings.Development.json` does this for local development. `AllowDetailed` can allow details per request, for example only for an authenticated administrator or only on an internal management port, while the public port stays `SummaryOnly`. Because the options come from `IOptions<WorkerWebHealthOptions>`, a configuration source added late, such as database configuration, can still set `Health:DetailMode`.
+
+Responses set `Content-Type: application/json; charset=utf-8` and `Cache-Control: no-store`. Every mapped health endpoint calls `AllowAnonymous()`, so applications with `UseAuthorization()` or a fallback authorization policy do not return `401` to probes. Use `RequireHosts` to restrict who can reach them.
+
+#### `health.json` and the `health` command
+
+The Kestrel endpoints do not replace `health.json`. While `run` is active, the health publishers still write `health.json` in the instance directory, and the `health` CLI command reads that file with the exit codes listed above. Operators and container `HEALTHCHECK` instructions can use either the HTTP endpoints or `health`. The `health` command output includes `entries`, so it is a local way to see per-check details even when the HTTP endpoints use `SummaryOnly`.
+
+### Modules
+
+WorkerKit keeps a module registry (variant B): modules are described, listed, and registered idempotently, but each module still registers its services and commands explicitly.
+
+- `WorkerModuleDescriptor(Name, Description, Version, CommandGroups, HealthCheckPrefixes)` describes one module. Names are compared ignoring case.
+- `IWorkerModuleCatalog` exposes `Modules` and `Contains(name)`. It is registered in DI, and the same catalog instance is shared by the application builder and every host that its commands build.
+- The built-in `modules` command lists the catalog. `modules --json` writes `{"ok":true,"data":{"modules":[...]}}`. Logs go to standard error.
+
+Two registration styles write into the same catalog:
+
+| Style | API | Where |
+|---|---|---|
+| Descriptor or extension method | `builder.RegisterWorkerModule(descriptor)`, `builder.RegisterWorkerModule(name, description)`, `builder.TryRegisterWorkerModule(descriptor)`; on `WorkerAppBuilder`: `app.RegisterModule(...)` | `WorkerKit.Hosting`, on any `IHostApplicationBuilder` |
+| Class-based | `IWorkerModule` with `app.AddModule<T>()` / `app.AddModule(module)` | `WorkerKit.Hosting`, on `WorkerAppBuilder` |
+| Class-based web module | `IWebWorkerModule` with `builder.AddWebModule<T>()` / `builder.AddWebModule(module)`, mapped by `app.MapWebModules()` | `WorkerKit.Hosting.AspNetCore` |
+
+`IWorkerModule` has `Name`, optional `Description`, and `Configure(WorkerAppBuilder app)`. `IWebWorkerModule` has `Name`, optional `Description`, `Configure(WebApplicationBuilder builder, WorkerCommands commands)`, and `MapEndpoints(IEndpointRouteBuilder endpoints)`. Both interfaces also have optional `Version`, `CommandGroups`, and `HealthCheckPrefixes` (default `null`); `AddModule` and `AddWebModule` copy them into the `WorkerModuleDescriptor`, so `modules --json` lists them for class-based modules. `MapWebModules()` calls `MapEndpoints` for every web module that was added.
+
+All `AddModule` and `AddWebModule` calls are idempotent by module name: when a module with the same name is already registered, the second call is skipped and `Configure` is not called again. `RegisterWorkerModule` can be called before or after WorkerKit is added to the builder; modules registered earlier are kept.
+
+`samples/ModularHost` uses `IWorkerModule` with `AddModule<T>()`. `samples/AspNetCoreHost` combines an extension-method module (`AddCatalogModule`, which calls `RegisterWorkerModule`) with a class-based web module (`DiagnosticsWebModule`).
+
+#### Additive `AddGroup`
+
+`AddGroup` merges when a group with the same name already exists instead of failing. The first non-empty description wins. Separate modules, or one module split across calls, can therefore contribute commands to the same group. `samples/ModularHost` reopens the `audit` group to add `audit purge`. A name that is already used by a command or alias in the same group is still an error.
+
+#### Duplicate health check names
+
+Two modules can accidentally register health checks with the same name. WorkerKit validates `HealthCheckServiceOptions` on start and fails fast when check names collide (comparison ignores case). The failure happens during `run` and during `check-config`, before the host starts serving. Give each module its own check name prefix, and record it in `WorkerModuleDescriptor.HealthCheckPrefixes`.
+
+### Configuration layering and late configuration sources
+
+An ASP.NET Core host keeps the WorkerKit configuration order. Later sources win:
+
+1. `appsettings.json`
+2. `appsettings.{Environment}.json`
+3. Instance `appsettings.json` and `appsettings.{Environment}.json` for a named instance
+4. User secrets in Development
+5. Environment variables
+6. Command line
+
+WorkerKit inserts its instance files right after the other `appsettings*.json` files and inserts user secrets just before environment variables. It never clears or replaces `builder.Configuration.Sources`. An application can therefore append its own `IConfigurationSource`, for example configuration stored in an encrypted database:
+
+```csharp
+var builder = WorkerWebHost.CreateBuilder(args);
+((IConfigurationBuilder)builder.Configuration).Add(new DatabaseConfigurationSource(connectionString));
+builder.AddWorkerKitWebHost(args);
+```
+
+- A source added at the end overrides files, user secrets, environment variables, and the command line.
+- Add the source before `AddWorkerKitWebHost` when the database should also override bootstrap values that WorkerKit reads while it sets up the host, such as the instance environment, `LogFile:*`, and `Telemetry:*` / `OTEL_*`. Everything resolved later, including `IOptions<T>`, `IOptionsMonitor<T>`, `IConfiguration` from DI, and `WorkerWebHealthOptions`, sees the source wherever it was added, as long as it is added before `builder.Build()`.
+- CLI commands build the same host, so they load the database source too. `check-config` therefore verifies access to the database configuration. Make sure the source tolerates `version` and `--help` in an environment without the database, or add it only when its bootstrap connection string is present.
+
+#### Redaction and live reload
+
+`ConfigurationRedactor` is the `IRedactor` built from configuration. It is created from DI after `builder.Build()`, so secrets loaded from a late source are captured and redacted in logs, `health.json`, and detailed health responses. It subscribes to `configuration.GetReloadToken()`, so secrets that appear or change after a reload, for example after rotation in the database, are redacted from then on. Values captured earlier stay known, so older log lines that contain a previous secret are still masked. The redactor is disposed with the host.
+
+### OpenTelemetry for ASP.NET Core
+
+`AddWorkerKitWebHost` enables telemetry by default (`WorkerHostOptions.EnableTelemetry = true`, unlike `WorkerApp` and `AddWorkerKit`, where the default is `false`) and adds ASP.NET Core instrumentation to traces and metrics. Opt out with `options.EnableTelemetry = false`.
+
+- Trace instrumentation filters out requests to the health base path and its sub-paths (`/health`, `/health/live`, `/health/ready`, `/health/startup`, and any custom `BasePath` passed to `MapWorkerKitHealth`), so probe traffic does not flood traces.
+- The instrumentation keeps its default behavior for request headers, so sensitive headers such as `Authorization` and `Cookie` are not recorded.
+- Export still follows the WorkerKit rule: export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+Modules add their own sources with `builder.AddActivitySource(name)` and `builder.AddMeter(name)`. Use `builder.ConfigureWorkerTracing(tracing => ...)` and `ConfigureWorkerMetrics` to add more instrumentation or processors.
+
+```csharp
+builder.AddCatalogModule(); // calls builder.AddActivitySource(...) and builder.AddMeter(...)
+builder.ConfigureWorkerTracing(static tracing => tracing.AddSource("MyApp.Custom"));
+```
+
+
+---
+
+<!-- source: doc/aspire.md -->
+
+## Aspire
+
+WorkerKit hosts run under [.NET Aspire](https://aspire.dev/) without an Aspire package reference. Aspire starts the process and sets the standard OpenTelemetry environment variables. The host already reads those variables.
+
+The sample AppHost is [samples/AspireAppHost](https://github.com/pkolasin/WorkerKit/tree/main/samples/AspireAppHost). It runs ExampleHost and the outbound worker:
+
+```bash
+dotnet run --project samples/AspireAppHost
+```
+
+.NET SDK 10 is enough. The sample does not start a container. Aspire 13.6.5 restores the dashboard and the developer control plane (DCP) as NuGet packages for the current platform (`linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`). A separate Aspire CLI install is not required for this sample. Aspire 17 marks `Aspire.AppHost.Sdk` obsolete (`ASPIRE012`) and expects the CLI bundle; this repository stays on 13.6.5 so `dotnet test` does not need that CLI. The AppHost suppresses `ASPIRE010`, which is the diagnostic for using the NuGet orchestrator packages instead of the CLI bundle.
+
+### Zero-code integration
+
+Add the WorkerKit executable from an AppHost. `WithArgs` is the process arguments, in the same order as the CLI:
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+builder.AddProject<Projects.MyWorker>("my-worker")
+    .WithArgs("run", "--instance", "dev");
+
+builder.Build().Run();
+```
+
+`run` is required so the host records telemetry. `--instance` is a recursive option and is accepted after the command. Aspire then sets, among others:
+
+| Variable | Effect |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Turns export on. Empty or unset keeps traces and metrics in process and does not export logs. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` (Aspire dashboard) or `grpc`. Omitted means `grpc`. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Comma-separated `key=value` pairs. |
+| `OTEL_SERVICE_NAME` | Resource attribute `service.name`. |
+
+The generic host loads those variables into configuration. `AddWorkerDefaults` reads the same keys. `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL`, and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` override the shared values for logs when they are set. No WorkerKit package references `Aspire.*`.
+
+`OTEL_SERVICE_NAME` wins over `service.name` in `OTEL_RESOURCE_ATTRIBUTES`, then `Telemetry:ServiceName`, then the application name. `service.instance.id` stays the WorkerKit instance name (`dev` in the snippet above), not the Aspire resource name.
+
+On Linux the default instances root is `/var/lib/<kebab-name>`, which a normal user cannot create. The sample sets `{PREFIX}_INSTANCES_ROOT` to a directory under the local application data folder. Set the same variable, or pass `--instance-dir`, when the default root is not writable. ExampleHost's prefix is `WORKERKITEXAMPLE`. The outbound sample's product is `WorkerKitOutbound`, so its prefix is `WORKERKITOUTBOUND`.
+
+### ServiceDefaults
+
+Aspire's `AddServiceDefaults` calls `AddOpenTelemetry().UseOtlpExporter()` when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `UseOtlpExporter` registers one exporter for every enabled signal. A later `AddOtlpExporter` throws.
+
+Register that pipeline before WorkerKit adds its own exporter:
+
+```csharp
+var app = WorkerApp.CreateBuilder<Program>(args);
+app.ConfigureHost(builder =>
+{
+    builder.AddServiceDefaults();
+    builder.AddMyConnector();
+});
+return await app.RunAsync();
+```
+
+`ConfigureHost` runs before `AddWorkerDefaults`. `AddWorkerDefaults` sees the existing `UseOtlpExporter` registration and does not add a second traces, metrics, or logs exporter. Logs, traces, and metrics still leave the process once, through the exporter Aspire registered.
+
+Call `AddServiceDefaults` before `AddWorkerKit` when the host is built with `IHostApplicationBuilder` directly. Calling `UseOtlpExporter` after `AddWorkerDefaults` hits the exporter WorkerKit already added.
+
+`AddActivitySource` and `AddMeter` subscribe when the tracer and meter providers are built, including when the call is after `AddWorkerDefaults`. Names registered that way are exported by whichever OTLP exporter is active: WorkerKit's, or the one from `UseOtlpExporter`. The built-in source and meter are both named `WorkerKit`. A connector source added with `AddTelemetrySource` is included the same way. The VIES sample registers `WorkerKit.Samples.Vies`.
+
+### Instances and health
+
+`--instance` selects the instance directory and the lock file. Two AppHost resources need two instance names. They cannot share one directory: `run` holds `{instance}/.lock`.
+
+`run` rewrites `{instance}/health.json` on each health publish. `health` reads that file and does not open a port. Leave `Health:ListenUrl` empty and the process does not bind. Set it to an `http://127.0.0.1:<port>/` prefix, ending in `/`, only when something must probe HTTP. On Windows that prefix needs an HTTP.sys reservation unless the process is elevated. Two resources that both set `ListenUrl` need different ports. The sample leaves the listener off and uses `health.json`.
+
+Aspire's dashboard shows the resource name from `OTEL_SERVICE_NAME` and the WorkerKit instance on `service.instance.id`. Structured logs, `WorkerKit` spans, and the `WorkerKit` meter (`worker.iterations`, `worker.iteration.duration`, `worker.health.status`) are the first things to check. Custom meters and activity sources appear under the names passed to `AddMeter` and `AddActivitySource`.
+
+
+---
+
+<!-- source: doc/spectre.md -->
+
+## Spectre.Console Integration
+
+WorkerKit works cleanly with [Spectre.Console](https://spectreconsole.net/) for rich terminal UI (live dashboards, tables, panels, bar charts) while keeping WorkerKit's CLI, logging, JSON, and MCP contracts intact.
+
+### Why `Spectre.Console` — and why not `Spectre.Console.Cli`
+
+- **Use `Spectre.Console` as a rendering library** inside an `IWorkerCommand` (for example, `samples/SpectreDashboard`).
+- **Do not add `Spectre.Console.Cli`.** WorkerKit already owns the `System.CommandLine` command tree, global options (`--instance`, `--json`, `--telemetry`), `IWorkerCommand` / `CommandSpec` metadata, startup validation, and MCP tool projection. Replacing or layering a second CLI parser breaks those guarantees.
+- **Keep `Spectre.Console` out of `src/WorkerKit.*`.** Production WorkerKit packages stay free of terminal UI dependencies. Reference `Spectre.Console` only in your host or sample project.
+
+### Console Contract (stdout, stderr, JSON, MCP, and CI)
+
+WorkerKit's `CommandPipeline` enforces strict stream separation for every `IWorkerCommand` with `OwnsStandardOutput => false`:
+
+1. **`ILogger` always writes to `stderr`.** Background workers and command diagnostics never corrupt live terminal output or structured `stdout`.
+2. **`--json` writes one valid JSON envelope to `stdout`** (`{"ok":true,"data":...}` or `{"ok":false,"error":...}`) through `ICommandOutput.WriteResult` and a source-generated `JsonSerializerContext`, with zero ANSI escape sequences.
+3. **Non-interactive environments degrade automatically.** When `Console.IsOutputRedirected` is true, `NO_COLOR` is set, `TERM=dumb`, `!console.Profile.Capabilities.Interactive`, or `--once` is passed, the command skips `AnsiConsole.Live(...)` and writes a single plain-text snapshot without ANSI codes.
+4. **Responsive layout.** Compact visual widgets such as `BarChart` are omitted when the console is narrower than 80 columns or shorter than 30 rows, so the live view fits standard PowerShell and Visual Studio terminals.
+5. **Suppress console logging while `Live` is active.** In an interactive terminal `stdout` and `stderr` share the same screen buffer. Any log line written to `stderr` between `AnsiConsole.Live(...)` frames moves the cursor and breaks in-place redrawing, so the tables scroll instead. Inject `IConsoleLogControl` and wrap the interactive `Live` block in `using (consoleLogControl.Suppress())` (as `samples/SpectreDashboard` does, along with calling `console.Clear()` before `console.Live(...)`). Console logging is silenced across all threads — including background workers and `HttpClient` — while file logging (`LogFile`) and OpenTelemetry (`OTLP`) log export stay active. Commands that never want console logs in any mode can instead override `static bool IWorkerCommand.SuppressConsoleLogging => true;`.
+6. **Clean shutdown on `Ctrl+C`.** Passing the command's `CancellationToken` into the live loop lets Spectre.Console exit `Live` cleanly (restoring the cursor), stop any in-process demo workers, and return exit code `0`.
+7. **MCP stdio isolation.** Because MCP runs over `mcp serve` with `OwnsStandardOutput => true` and never invokes live terminal loops, adding `Spectre.Console` to an interactive command does not interfere with MCP tools.
+
+### Reference Sample: `samples/SpectreDashboard`
+
+The standalone sample registers a `dashboard` command (`EnableTelemetry => true`, `OwnsStandardOutput => false`) with two modes:
+
+#### `--mode demo` (default)
+
+Starts two lightweight in-process `PeriodicWorker` instances (`ingest-worker` implementing `IQueuePendingSource` via `DemoQueueState`, and `sync-worker`), subscribes to `WorkerTelemetry.MeterName` (`"WorkerKit"`) with `System.Diagnostics.Metrics.MeterListener`, executes `HealthCheckService.CheckHealthAsync` + `WorkerTelemetry.RecordHealth`, and reads `IWorkerHeartbeat.Snapshot()`.
+
+Metrics collected in-process:
+
+- `worker.iterations`
+- `worker.iteration.duration`
+- `worker.items.processed`
+- `worker.queue.pending`
+- `worker.last_success.time`
+- `worker.health.status`
+
+#### `--mode inspect`
+
+Evaluates an external worker's `health.json` via `HealthReportFile.Evaluate` (reporting `Kind`, `Age`, `StaleAfter`, and `HealthExitCodes`: `0` Healthy/Degraded, `1` Unhealthy, `2` Missing, `3` Stale, `4` Unreadable), or queries an optional loopback HTTP/HTTPS health endpoint via `--url`.
+
+### PowerShell Examples
+
+```powershell
+# Interactive live dashboard in demo mode (Ctrl+C to exit)
+dotnet run --project samples/SpectreDashboard -- dashboard
+
+# Single plain-text snapshot (no ANSI, CI-safe)
+dotnet run --project samples/SpectreDashboard -- dashboard --once
+
+# Structured JSON envelope on stdout (logs stay on stderr)
+dotnet run --project samples/SpectreDashboard -- dashboard --once --json
+
+# Force plain text via NO_COLOR
+$env:NO_COLOR="1"
+dotnet run --project samples/SpectreDashboard -- dashboard
+Remove-Item Env:NO_COLOR
+
+# Inspect an external worker's health.json
+dotnet run --project samples/SpectreDashboard -- dashboard --mode inspect --once --health-file C:\path\to\health.json
+
+# Inspect a loopback HTTP health endpoint
+dotnet run --project samples/SpectreDashboard -- dashboard --mode inspect --once --url http://127.0.0.1:8080/health
+```
+
+### Deterministic Testing
+
+Inject an `IAnsiConsole` factory via `AddSpectreDashboardSample(...)` so tests can verify redirected output, `NO_COLOR`, narrow terminals (60 columns), `--json`, `health.json` exit codes, and live cancellation without relying on an attached TTY. See `tests/WorkerKit.Spectre.Tests/SpectreDashboardTests.cs`.
+
+
+---
+
+<!-- source: src/WorkerKit.Hosting/README.md -->
+
+## Package WorkerKit.Hosting
+
+WorkerKit.Hosting is a host for standalone .NET connector and worker processes that run as a console app, in Docker, as a Windows Service, or under systemd.
+
+> **Preview:** WorkerKit is a preview release. Public APIs can still change before 1.0; see [CHANGELOG.md](https://github.com/pkolasin/WorkerKit/blob/main/CHANGELOG.md).
+
+### Which library should I use?
+
+| Your need | Use |
+| --- | --- |
+| A standalone process that collects, processes, or forwards data and must run the same way as a console app, in Docker, as a Windows Service, and under systemd, with a CLI (`run`, `check-config`, `health`, `version`), layered configuration, named instances, a single-instance lock, health probes, structured file logs, deploy scripts, and optional MCP diagnostics | **WorkerKit** |
+| A background loop inside an application that you already host and deploy yourself, where you do not need the CLI, instance directories, service install scripts, or health file | **Raw `BackgroundService` / the .NET Worker Service template** (`dotnet new worker`) |
+| Cron or calendar scheduling with a persistent job store, clustered schedulers, automatic retries, or a job dashboard | **Quartz.NET** or **Hangfire** (both can run inside a WorkerKit host if you need both) |
+| Message-broker topologies, sagas, or distributed workflows across many services (RabbitMQ, Azure Service Bus, Kafka, ...) | **Wolverine** or **MassTransit** (WorkerKit can compose with an existing host builder through `WorkerAppBuilder.UseHostBuilder`) |
+
+WorkerKit's queue contract is `IWorkQueue<T>` (claim, complete, release, fail) with an in-memory implementation and a durable `SqlWorkQueue<T>` in `WorkerKit.Sql`. It does not include a broker, a scheduler cluster, or a web dashboard.
+
+### Install
+
+```bash
+dotnet add package WorkerKit.Hosting --prerelease
+```
+
+Or start from the template:
+
+```bash
+dotnet new install WorkerKit.Templates --prerelease
+dotnet new workerkit-connector -n Contoso.Billing
+```
+
+### Minimal Program.cs
+
+`Program.cs`:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using WorkerKit.Hosting;
+
+var app = WorkerApp.CreateBuilder<Program>(args, options =>
+{
+    options.Name = "Contoso";
+    options.EnvPrefix = "CONTOSO";
+});
+app.ConfigureHost(builder => builder.Services.AddHostedService<HeartbeatWorker>());
+return await app.RunAsync();
+```
+
+`HeartbeatWorker.cs`:
+
+```csharp
+using Microsoft.Extensions.Logging;
+using WorkerKit.Hosting.Workers;
+
+public sealed class HeartbeatWorker(WorkerContext context) : PeriodicWorker(context)
+{
+    protected override string WorkerName => "heartbeat";
+
+    protected override TimeSpan Interval => TimeSpan.FromMinutes(1);
+
+    protected override Task<int> RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        Logger.LogInformation("heartbeat");
+        return Task.FromResult(1);
+    }
+}
+```
+
+```bash
+dotnet run -- run            # start the host (console, Docker, Windows Service, or systemd)
+dotnet run -- check-config   # print the resolved configuration without starting workers
+dotnet run -- health         # read the last health report
+```
+
+The same shape is used by the samples in the repository, for example [samples/ExampleHost/Program.cs](https://github.com/pkolasin/WorkerKit/blob/main/samples/ExampleHost/Program.cs) and the generated [template Program.cs](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/content/workerkit-connector/src/Contoso.Billing.Host/Program.cs). Both are built in CI.
+
+### What the package provides
+
+- **Application builder:** `WorkerApp.CreateBuilder<TProgram>` records commands and `ConfigureHost` delegates and builds a host only for the command that runs. `UseHostBuilder` composes WorkerKit with a custom `IHostApplicationBuilder`. `IHostApplicationBuilder.AddWorkerKit` applies the same instance, configuration, and framework registration as `WorkerHostBuilder.Create`.
+- **Workers on one base:** `PeriodicWorker`, `ScheduledWorker` (cron through `CronSchedule`), `QueueWorker<T>`, and `ContinuousWorker` all inherit from `WorkerBase`, which provides identity, status reporting (`IWorkerStatusRegistry`, `IWorkerStateObserver`), runtime control, and two-phase shutdown (`ShutdownPhase`). `WorkerRestartPolicy` and `ActivityWatchdogOptions` are specific to `ContinuousWorker`.
+- **Configured instances:** `AddConfiguredWorkers` and `ConfiguredWorkerHost` create any number of named `WorkerBase` instances from `Workers:Instances` without reflection. `check-config` validates them.
+- **Runtime control and local IPC:** every `WorkerBase` registers with `IWorkerController` (`pause`, `resume`, `restart`, `stop`, `start`). The local IPC channel is a current-user named pipe on Windows and a `0600` Unix socket on Linux and macOS. The CLI exposes `workers` and `workers restart|pause|resume|stop|start <name>`.
+- **Pipeline:** `BoundedMemoryQueue<T>` (bounded in-memory queue with backpressure and pinned-batch partial acknowledgment), `MessageRouter<T>` (fan-out to any `IWorkQueueWriter<T>`), `WorkQueueBatch<T>` (batch consumption over any `IWorkQueue<T>`), and `IWorkerShutdownCoordinator` (stop input workers, drain queues, then stop output workers).
+- **Queues:** `InMemoryWorkQueue<T>` implements `IWorkQueue<T>` and `IWorkQueueWriter<T>`. `AddQueueWorker` and `AddInMemoryQueueWorker` register queue workers.
+- **CLI:** built-in `run`, `check-config`, `health`, `modules`, `workers`, `version`, and `help`. Commands implement `IWorkerCommand` with a static `CommandSpec`, which is mapped to System.CommandLine without reflection. `--json` writes one document to standard output. Agent exposure is opt-in through `CommandSpec.ForAgents`.
+- **Hosting and operations:** instance directories, single-instance lock, Windows Service and systemd integration, health checks, the loopback health endpoint and `/status`, and `health.json` / `workers.json` in the instance directory.
+- **Logging and telemetry:** Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`), and OpenTelemetry traces, metrics, and logs. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Optional Serilog writers are in `WorkerKit.Logging.Serilog`.
+- **HTTP:** `AddResilientJsonClient`, `AddStreamingClient`, and the AOT-compatible `AddRestClient` (`WorkerRestClient`).
+- **Options:** `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project. This package sets `IsAotCompatible`.
+- **Deploy:** `dotnet publish` of a connector copies `deploy/` scripts and writes `workerkit.app.json` (opt out with `-p:WorkerKitDeployScripts=false`).
+
+### Target frameworks
+
+`net10.0` and `net8.0`. A project that targets `net9.0` uses the `net8.0` assets.
+
+### Documentation
+
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+- [README](https://github.com/pkolasin/WorkerKit/blob/main/README.md)
+- [Worker hierarchy and continuous workers](https://github.com/pkolasin/WorkerKit/blob/main/doc/continuous-workers.md)
+- [Pipeline, shutdown, and IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md)
+- [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md)
+- Template: [`dotnet new workerkit-connector`](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Templates/README.md) (`WorkerKit.Templates`)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Abstractions/README.md -->
+
+## Package WorkerKit.Abstractions
+
+WorkerKit.Abstractions defines the contracts shared by a WorkerKit connector and its host: commands, queues, pipeline messages, worker status and control, identity, options, and secret redaction.
+
+- queues (`IWorkQueue<T>`, `IWorkQueueWriter<T>`, `WorkItem<T>`, `WorkItemEnqueueOptions`, `IWorkItemHandler<T>`, `PermanentWorkItemException`, `WorkQueueFullException`)
+- pipeline contracts (`BoundedQueueFullMode`, `MessageDeliveryMode`, `MessageEnqueueResult`, `DeadLetterEntry<T>`, `IMessageDeadLetterSink<T>`, `WorkerPipelinePhase`)
+- worker status and runtime control (`IWorkerController`, `WorkerControlAction`, `WorkerControlOutcome`, `WorkerControlResult`), plus worker heartbeats and iteration observers
+- `IInstanceContext`
+- `WorkerAppIdentity`
+- `IDbConnectionFactory` (no database implementation in this package; `WorkerKit.Sql` registers one for `SqlServer`, `PostgreSQL`, and `Sqlite`)
+- framework option types (`Health`, `Data`, `Instance`, `LogFile`, `Queue`, HTTP client endpoints, including optional streaming `BaseAddress` and `AutomaticDecompression`)
+- reflection-free commands (`IWorkerCommand`, `CommandSpec`, `CommandOption<T>`, `CommandArgument<T>`, `EnumCommandOption<TEnum>`, `EnumCommandArgument<TEnum>`, `ICommandArgs`, `ICommandOutput`, `CommandOutputScope`). `CommandSpec.Parameters` exposes each parameter's `ValueType`, `IsRequired`, `AllowedValues`, and `IsSensitive`. Agent exposure is opt-in: `ForAgents(CommandRisk)` sets `AgentVisible` and a `CommandRisk` of `ReadOnly`, `Mutating`, or `Destructive`. The default is hidden
+- secret redaction (`IRedactor`, `SecretKeyRules`, `SecretMask`)
+
+This package does not reference the generic host, a logging provider, OpenTelemetry, or System.CommandLine.
+A command declares a static `CommandSpec`. `WorkerKit.Hosting` turns that spec into System.CommandLine and resolves the command from DI when it runs.
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Hosting.AspNetCore/README.md -->
+
+## Package WorkerKit.Hosting.AspNetCore
+
+WorkerKit.Hosting.AspNetCore adds WorkerKit instance resolution, configuration, CLI commands, health, and modules to an ASP.NET Core web application while Kestrel keeps serving HTTP.
+
+### Features
+
+- `WorkerWebHost.CreateBuilder(args)` sets `ContentRootPath = AppContext.BaseDirectory` for Windows Service and systemd deployments while preserving `ASPNETCORE_ENVIRONMENT`.
+- `builder.AddWorkerKitWebHost(args)` registers WorkerKit instance resolution, configuration layering, OS integration, file logging, redaction, module catalog, `health.json` publishing, CLI commands, and optional OpenTelemetry ASP.NET Core instrumentation while keeping Kestrel in charge of HTTP health (`HttpHealthListener = false`).
+- `app.RunWorkerKitAsync()` dispatches CLI commands (`version`, `help`, `check-config`, `health`, `modules`, `workers`, and application commands) against the built `WebApplication` without starting Kestrel or acquiring `InstanceLock`, and runs Kestrel under `InstanceLock` for `run` (or empty args).
+- `app.MapWorkerKitHealth()` maps `/health`, `/health/live`, `/health/ready`, and opt-in `/health/startup` on Kestrel with safe `SummaryOnly` default and secret redaction when detailed output is enabled. `app.MapWorkerKitStatus()` maps `/status` with the state of every `WorkerBase` worker.
+- `IWebWorkerModule` (`AddWebModule<T>()` / `MapWebModules()`) provides modular service, CLI, and endpoint registration backed by `IWorkerModuleCatalog`.
+- Workers registered in the web host are `WorkerBase` subclasses (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `ContinuousWorker`) and share status reporting and `IWorkerController` control.
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Logging.Serilog/README.md -->
+
+## Package WorkerKit.Logging.Serilog
+
+WorkerKit.Logging.Serilog adds optional Serilog console and rolling-file logging to a WorkerKit host. The package references `WorkerKit.Hosting`. `WorkerKit.Hosting` does not reference Serilog.
+
+### Registration
+
+```csharp
+app.AddWorkerSerilog();
+```
+
+To register additional Serilog sinks or enrichers in code (without reflection-based configuration scanning), pass a configuration callback:
+
+```csharp
+app.AddWorkerSerilog(cfg => cfg.WriteTo.Sink(new MyCustomSink()));
+
+app.AddWorkerSerilog((services, cfg) =>
+{
+    var options = services.GetRequiredService<IOptions<MySinkOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(options.Endpoint))
+    {
+        cfg.WriteTo.Sink(services.GetRequiredService<MyCustomSink>());
+    }
+});
+```
+
+Matching overloads (`AddWorkerSerilog()`, `AddWorkerSerilog(Action<LoggerConfiguration>?)`, and `AddWorkerSerilog(Action<IServiceProvider, LoggerConfiguration>?)`) are also available on the `IHostApplicationBuilder` passed to `ConfigureHost`. Calling `AddWorkerSerilog` more than once on the same builder is idempotent: Serilog, the file sink, and the default console sink are registered once, and each non-null callback runs in registration order after WorkerKit's default enrichers (`FromLogContext`, `Application`, `Instance`), console/file sinks, `ReadFrom.Configuration`, and `ReadFrom.Services`.
+
+> **Console sink note:** WorkerKit's default Serilog console sink automatically honors `ConsoleLogRouting.UseStandardError`, `IWorkerCommand.SuppressConsoleLogging`, and `IConsoleLogControl.Suppress()` (while keeping file and OTLP logging active). Any user-added console sink inside the callback must also respect `ConsoleLogRouting.UseStandardError` and `IConsoleLogControl.IsSuppressed` so non-`run` and interactive commands keep `stdout` and terminal redraws clean.
+
+The package replaces only the console writer and the built-in file writer. OpenTelemetry log export stays owned by the host. Each log entry is exported over OTLP once. This package does not reference `Serilog.Sinks.OpenTelemetry`.
+
+### Console, file, and configuration
+
+When the `Serilog` configuration section is absent, the default console sink is attached. When the section is present, `MinimumLevel`, `Override`, and the configured sinks are honored. `run` writes the console to standard output. Every other command writes it to standard error, including a console sink declared in `appsettings.json`.
+
+The rolling file follows `LogFile`. A relative `Path` is rooted at the instance directory. `Enabled` turns the file off. `Scope` `All` writes from `run`, commands, and `mcp serve`. `Run` writes only from `run`. The file is compact JSON (`RenderedCompactJsonFormatter`), rolled daily, shared across processes, retained by `RetainedFileCount`, and flushed on `FlushIntervalSeconds`. Every event carries `Application` and `Instance`.
+
+`ILogFileLocation` points `workerkit://logs/tail` at the Serilog files. `ILogFlusher` flushes Serilog before a short command returns.
+
+### Sample and further documentation
+
+- Standalone reference sample (custom `ILogEventSink` + optional `Serilog.Sinks.Seq`): [samples/SerilogLogging/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/SerilogLogging/README.md)
+- Built-in pipeline, `LogFile` keys, additional sinks, and migration from a `Serilog` section: [doc/logging.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Mcp/README.md -->
+
+## Package WorkerKit.Mcp
+
+WorkerKit.Mcp adds a stdio MCP server that exposes agent-visible WorkerKit CLI commands as tools, opt-in diagnostic resources, and opt-in worker control tools. The package references WorkerKit.Hosting and the official C# MCP SDK. WorkerKit.Hosting does not reference this package. WorkerKit.Abstractions stays free of NuGet dependencies.
+
+### Registration
+
+```csharp
+app.Commands.AddMcp(mcp =>
+{
+    mcp.AllowedRisk = CommandRisk.ReadOnly;
+    mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail();
+});
+```
+
+`AddMcp` adds the `mcp` group and the `mcp serve` command. `mcp serve` runs one long-lived host. Each tool call uses its own DI scope and writes through `CommandOutputScope` into a per-call buffer. Protocol messages are the only bytes on standard output. Logs stay on standard error. The command records traces and metrics on every run. Export still happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `--json` is ignored.
+
+`Mcp:AllowedRisk` replaces the callback value when that key is present. The default is `ReadOnly`. A tool is listed only when its risk is defined and at or below that ceiling. `run` and `help` are never tools. A command without `ForAgents` is never a tool. `IsSensitive` parameters are omitted from the input schema. A required sensitive parameter cannot be supplied, and the call fails before the command runs.
+
+### Tools
+
+One `McpServerTool` per catalog entry, built from `CommandSpec` and registered with `WithTools(IEnumerable<McpServerTool>)`. The input schema comes from `Parameters` (`ValueType`, `IsRequired`, `AllowedValues`). Annotations set `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` explicitly.
+
+| Risk | Hints | Exposure |
+| --- | --- | --- |
+| ReadOnly | `readOnlyHint` true, `destructiveHint` false | Listed by default |
+| Mutating | `readOnlyHint` false, `destructiveHint` false | Listed only when the ceiling allows it |
+| Destructive | `destructiveHint` true, `readOnlyHint` false | Listed only when the ceiling allows it, and a call must pass `confirm: true` |
+
+When `SupportsDryRun` is true, the schema includes `dry_run`. That value binds to a bool option named `--dry-run` when the command declares one. Without that option, `dry_run: true` is rejected and the command is not run.
+
+Tool names keep the command name. The MCP tool-name guidance allows ASCII letters, digits, `_`, `-`, and `.`, up to 128 characters, so `check-vat` stays `check-vat`. A grouped command joins its path with `_` (`registry_probe`) because a tool name cannot contain a space. Any other character becomes `_`.
+
+The tool text and the structured content are the same JSON envelope `--json` writes. `data` is the command's `WriteResult<T>` JSON. A failure sets `isError` and carries `error.code` and `error.message`. `IRedactor` is applied to that JSON and to exception text. Each call is logged with the tool name, risk, outcome, and duration. Argument values are not logged.
+
+### Resources
+
+Resources are opt-in on the `AddMcp` callback through `mcp.Resources` (`McpResourceList`). Configuration cannot turn a resource on. Each resource read runs in its own DI scope and applies `IRedactor` where noted.
+
+| URI | Name | MIME type | Registration | Description |
+| --- | --- | --- | --- | --- |
+| `workerkit://health` | `health` | `application/json` | `AddHealth()` | The latest `health.json` report (redacted). A missing, stale, or unreadable file returns status `Unknown`. |
+| `workerkit://config` | `config` | `application/json` | `AddConfig()` | Effective configuration with secret values masked. Sections come from `OptionsSectionCatalog` when it has entries. |
+| `workerkit://commands` | `commands` | `application/json` | `AddCommandCatalog()` | Agent-visible commands with their risk annotations and input schemas. |
+| `workerkit://logs/tail` | `logs` | `text/plain` | `AddLogTail()` | The last lines of the newest log file (redacted). Omitted when file logging is disabled (`LogFile:Enabled` is false or no `ILogFileLocation` is registered). |
+
+`Mcp:LogTailLines` replaces `McpCommandOptions.LogTailLines` when that key is present. The default is `200`, and values are clamped to `1..1000`. `McpResourceCatalog.Describe(options)` writes the registered resource list as indented JSON.
+
+### Workers
+
+`mcp.Resources.AddWorkers()` exposes `workerkit://workers`, the status of every `WorkerBase` worker (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`). The control tools `workers_restart`, `workers_pause`, `workers_resume`, `workers_stop`, and `workers_start` call `IWorkerController` through the local IPC channel. They are `Destructive` (a call must pass `confirm: true`) and hidden by default; opt in with `Ipc:ExposeControlToAgents = true` and `Mcp:AllowedRisk = Destructive`. See [pipeline and control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md).
+
+### Run
+
+```powershell
+dotnet run --project src/YourHost -- mcp serve
+```
+
+A client launches that command. Over SSH, the client launches `ssh` and the remote command is the published executable followed by `mcp serve`.
+
+Streamable HTTP is not in this package. `McpToolCatalog` and `McpResourceCatalog` provide the tool and resource lists a later transport can host.
+
+### Sample
+
+For a complete end-to-end MCP host example — including `UseHostBuilder`, modular `ReadOnly` / `Mutating` (`dry_run`) / `Destructive` (`confirm: true`) commands, built-in resources, Cursor / Claude Desktop `mcp.json`, and an LLM agent prompt — see [samples/ModularHost/README.md](https://github.com/pkolasin/WorkerKit/blob/main/samples/ModularHost/README.md).
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Sql/README.md -->
+
+## Package WorkerKit.Sql
+
+WorkerKit.Sql provides provider-neutral SQL helpers and a durable SQL work queue for a WorkerKit connector on SQL Server, PostgreSQL, or SQLite. The host does not reference a SQL client. Reference this package plus one provider package, then call `AddWorkerKitPostgreSql`, `AddWorkerKitSqlite`, or `AddWorkerKitSqlServer`.
+
+`Data:Provider` is `SqlServer`, `PostgreSQL` (alias `Postgres`), or `Sqlite` (alias `SQLite`). The dialect and `IDbConnectionFactory` read that value when they are first resolved, not when `AddWorkerKitSql` runs. When exactly one dialect is registered and `Data:Provider` is unset, empty, or `None`, that dialect is selected. When several dialects are registered, `Data:Provider` selects one. A test can call `UseSetting("Data:Provider", ...)` after `ConfigureHost` and still select the provider. `Data:ConnectionString` is required to open a connection. `None` skips the database probe. `Custom` means the connector registers its own `IDbConnectionFactory`.
+
+```csharp
+builder.Services.AddWorkerKitPostgreSql();
+```
+
+```json
+{
+  "Data": {
+    "Provider": "PostgreSQL",
+    "ConnectionString": "Host=localhost;Database=register"
+  }
+}
+```
+
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible. WorkerKit.Sql.SqlServer is not, because it depends on Microsoft.Data.SqlClient.
+
+### Dialect
+
+`IWorkerKitSqlDialect` quotes identifiers. PostgreSQL and SQLite aliases are quoted because an unquoted alias is folded to lower case. List predicates are `column IN @values` on SQL Server, `column = ANY(@values)` on PostgreSQL, and `json_each` on SQLite. Raw-expression and `NOT IN` forms are also available. Boolean predicates bind a `bool` (`bit`, `boolean`, or SQLite integer). Do not embed `1`/`0` or `true`/`false`.
+
+`CountExpression` casts `COUNT` to a 32-bit integer. `ListPredicate` quotes a column. `ListPredicateExpression` accepts a raw expression such as `RTRIM(code)`. `NotInPredicate` and `NotInPredicateExpression` are the negative forms. `GetErrorCode` returns the SQL Server or SQLite integer. `GetErrorCodeText` returns that integer as text, or the PostgreSQL SQLSTATE such as `40P01`.
+
+Claim SQL takes available rows whose lease is null or expired. Candidate selection aliases the queue table as `target` on every provider. `WorkLeaseSql` can add `ExtraPredicate`, `ExtraAssignments`, `OrderBy`, status-column filters, nullable `AvailableAt`, a bound `LeaseUntilParameter`, same-worker reclaim, and returning aliases. SQL Server uses `READPAST` and `UPDLOCK` and returns rows with `OUTPUT`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` and `RETURNING`. SQLite uses `UPDATE ... WHERE Id IN (SELECT ... LIMIT @Max) RETURNING`. SQLite is single-writer.
+
+### SQL work queue
+
+`SqlWorkQueue<T>` in `WorkerKit.Sql.Queues` is a durable `IWorkQueue<T>`, `IWorkQueueWriter<T>`, and `IQueuePendingSource`. Register a provider, then call `AddSqlWorkQueue<T>(jsonTypeInfo, configure)`. Payloads use `JsonWorkItemSerializer<T>` and a `JsonTypeInfo<T>` so Native AOT does not need reflection. Several logical queues share `worker_kit_queue_item` through `queue_name`. Claim SQL reuses `WorkLeaseSql` and reclaims expired `processing` rows together with `pending` rows. Complete, release, fail, and renew fence on id, queue name, worker, and attempt.
+
+`SqliteDatabasePath` such as `queue.db` resolves under `{instance}/data`. A `Provider`, `ConnectionString`, or `SqliteDatabasePath` override opens connections directly and does not register a second `IDbConnectionFactory`, so `DataStoreHealthCheck` still sees one factory when `Data:Provider` is `None` or when the application database is PostgreSQL or SQL Server. SQLite is single-node local disk only. Do not put the file on shared network storage used by more than one replica.
+
+`SqlQueueOptions.MaxPendingItems` (default `null`, unlimited) caps active (`pending` + `processing`) rows inside the enqueue transaction and throws `WorkQueueFullException` when the cap is exceeded. `SqlWorkQueue<T>` overrides `CompleteBatchAsync` and `ReleaseBatchAsync` so a batch is completed or released in one database transaction. `WorkQueueBatch.ClaimAsync` in `WorkerKit.Hosting` adds prefix partial acknowledgment over any `IWorkQueue<T>`.
+
+`GetStatsAsync`, `GetDeadLettersAsync`, `RequeueDeadLetterAsync`, `RequeueAllDeadLettersAsync`, and `PruneAsync` are explicit. The queue does not start a background prune timer.
+
+`WorkerKitInsert.InsertIfMissingAsync` inserts a row when its key is missing. Parameters are `IReadOnlyList<KeyValuePair<string, object?>>`. Enum values are bound as their underlying integer. PostgreSQL and SQLite use `ON CONFLICT DO NOTHING` and re-read the id. SQL Server inserts with `OUTPUT inserted.<id column>` and re-reads the id on errors 2601 or 2627. Inside a caller transaction, SQL Server uses `WHERE NOT EXISTS` with `UPDLOCK, HOLDLOCK`. `TryInsertIfMissingAsync` returns whether a row was inserted and does not require `IdColumn`.
+
+### Bulk copy
+
+`IWorkerKitBulkCopy` stages rows into a temporary table through `IWorkerKitBulkStageWriter`. SQL Server uses `SqlBulkCopy`. PostgreSQL uses binary `COPY`. SQLite uses a prepared `INSERT` loop. An empty row list does not touch the database. Caller transactions are honored: the copy never begins a nested transaction when one is supplied. `BulkInsertCountAsync` returns the inserted row count. `BulkUpsertMode.UpdateMatched` updates matched rows. `BulkUpsertReturningKeyIdsAsync` returns key and id pairs. `BulkColumn` can set SQL type, length, nullability, and stage primary-key columns. A bare variable-length `SqlType` such as `nvarchar`, `nchar`, `char`, `varbinary`, or `binary` requires `Length` or a `(...)` suffix. SQL Server also requires a length for bare `varchar`. `BulkCopyOptions` sets `KeepNulls`, `TableLock`, and command timeout. PostgreSQL binary `COPY` honors `SqlType` and `CommandTimeoutSeconds`.
+
+### Schema migrations
+
+`SchemaMigrationRunner` applies `SchemaMigration` scripts in version order and records each applied script in `worker_kit_schema_migration` with a SHA-256 checksum of the normalized SQL. A checksum mismatch throws `SchemaMigrationChecksumException`. A legacy `worker_kit_schema_version` row is backfilled into the history table. `GetPendingMigrationsAsync` lists pending scripts without mutating the database. `SchemaMigrationOptions` sets the history table name and lock timeout. `Transactional = false` runs a script outside a transaction in runner-owned mode. The caller-transaction overload does not open, close, or commit. SQL Server takes `sp_getapplock` and splits the script on a line whose trimmed text is `GO`. PostgreSQL takes `pg_advisory_xact_lock` and rejects `GO`. SQLite takes a `BEGIN IMMEDIATE` write transaction and rejects `GO`. The version table remains `worker_kit_schema_version`.
+
+### Tests
+
+Unit tests cover all three dialects and do not need Docker. SQLite end-to-end tests, including a concurrent edge-queue stress test, run in the default `dotnet test` suite. Integration tests use Testcontainers against `mcr.microsoft.com/mssql/server:2022-latest` and `postgres:17`. They are marked `Category=Integration` and skip unless `WORKERKIT_INTEGRATION` is `1`.
+
+```bash
+dotnet test WorkerKit.sln --nologo -warnaserror
+```
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Sql.PostgreSql/README.md -->
+
+## Package WorkerKit.Sql.PostgreSql
+
+WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible and uses Npgsql 10.0.3.
+
+`PostgreSqlOptions.Timezone` defaults to `UTC` and is applied when the connection string does not already set `Timezone`.
+
+Claims use `FOR UPDATE SKIP LOCKED` and alias the candidate table as `target`. Schema migrations take `pg_advisory_xact_lock`, or poll `pg_try_advisory_xact_lock` when `SchemaMigrationOptions.LockTimeout` is set. Bulk staging uses binary `COPY` and honors `BulkColumn.SqlType`, including `timestamptz`, `date`, `jsonb`, and `char(N)`. `GetErrorCodeText` returns the PostgreSQL SQLSTATE. Upserts use `ON CONFLICT DO NOTHING` or `DO UPDATE`.
+
+```csharp
+builder.Services.AddWorkerKitPostgreSql();
+```
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Sql.Sqlite/README.md -->
+
+## Package WorkerKit.Sql.Sqlite
+
+WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
+
+SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive. Claim SQL aliases the queue table as `target`. Insert-if-missing and bulk upserts use `ON CONFLICT`.
+
+`SqliteOptions` defaults:
+
+- `EnableWal = true` (`PRAGMA journal_mode = WAL`)
+- `SynchronousMode = "NORMAL"`
+- `BusyTimeoutMs = 5000`
+- `ForeignKeys = true`
+- `SerializeInProcessWrites = true`
+
+Each operation opens its own pooled connection. Write transactions start `BEGIN IMMEDIATE`. When `SerializeInProcessWrites` is true, writers take an in-process `SemaphoreSlim(1, 1)` so concurrent producers wait asynchronously. Readers still run concurrently in WAL mode. Multi-process access remains protected by WAL, `BEGIN IMMEDIATE`, and `busy_timeout`.
+
+```csharp
+builder.Services.AddWorkerKitSqlite();
+```
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Sql.SqlServer/README.md -->
+
+## Package WorkerKit.Sql.SqlServer
+
+WorkerKit.Sql.SqlServer is the SQL Server provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitSqlServer` from the connector. This package is not AOT-compatible because it depends on Microsoft.Data.SqlClient 7.1.1.
+
+Claims use `READPAST` and `UPDLOCK` and alias the candidate table as `target`. Insert-if-missing inside a caller transaction uses `WHERE NOT EXISTS` with `UPDLOCK, HOLDLOCK`. Schema migrations take `sp_getapplock`, honor `SchemaMigrationOptions.LockTimeout`, and split scripts on a `GO` line. Bulk staging uses `SqlBulkCopy`. Upserts use `MERGE`, and a caller transaction uses `SAVE TRANSACTION` around retryable steps.
+
+```csharp
+builder.Services.AddWorkerKitSqlServer();
+```
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Soap/README.md -->
+
+## Package WorkerKit.Soap
+
+WorkerKit.Soap provides small WCF client helpers for a WorkerKit connector that calls a SOAP service:
+
+- `SoapChannel.CreateBasicHttpBinding` builds a `BasicHttpBinding` from an absolute endpoint and a timeout
+- `SoapChannel.AbortUnlessCompleted` aborts a channel that was not closed
+
+Generated service contracts stay in the connector. This package does not contain a generated client. The [VIES sample](https://github.com/pkolasin/WorkerKit/tree/main/samples/Vies) shows a SOAP client inside a WorkerKit host.
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Testing/README.md -->
+
+## Package WorkerKit.Testing
+
+WorkerKit.Testing provides in-process test helpers for a connector built on `WorkerKit.Hosting`: the same host as production, one worker iteration or queue batch at a time, and CLI capture. The package does not reference xUnit, NUnit, or MSTest. A failed check throws `WorkerKitAssertException`.
+
+`WorkerAppTester` builds the host from the same `ConfigureHost` delegates as production:
+
+- in-memory configuration overrides
+- a temporary instance directory, deleted on dispose
+- `FakeTimeProvider` registered as `TimeProvider` (`PeriodicWorker` delays use `WorkerContext.Time`). `WorkerAppTester.Time` returns that type, and `Microsoft.Extensions.TimeProvider.Testing` flows to consumers as a normal dependency
+- a `ConfigureServices` hook that runs after the connector, so replacements win
+- no OpenTelemetry export unless `EnableTelemetry` is set, and then only when an OTLP endpoint is configured
+- no Windows Service or systemd lifetime
+
+The host is not started. `RunIterationAsync` runs one `PeriodicWorker` or `ScheduledWorker` pass and does not sleep. `RunBatchAsync` runs one queue batch. Those methods call a public seam on the workers (`IWorkerIterations`, `IQueueBatches`), not `InternalsVisibleTo`. They ignore `IsEnabled`, so a disabled worker still runs one pass. `OnStartingAsync` runs on the first call for that worker and not again. The hosted loop does honor `IsEnabled`: start `tester.Host` and a disabled worker logs once, does not iterate, and does not register a heartbeat.
+
+`RunCommandAsync` invokes the command tree in-process and returns the exit code, stdout, and stderr. `CommandCapture.ReadJson` parses a `--json` envelope (`ok`, `data`, `error.code`, `error.message`) and throws `WorkerKitAssertException` when the text is not that document. `help` and `version` do not build a host. Connector commands build one from the same catalog, including the in-memory overrides, and skip Windows Service and systemd registration.
+
+`CliReference.AssertUpToDate` compares rendered `help --markdown` with a file. Line endings are normalized to `\n`. The exception tells you how to regenerate. Set `WORKERKIT_UPDATE_CLI_DOC=1` to rewrite the file instead.
+
+```csharp
+await using var tester = WorkerAppTester.Create<Program>(options =>
+        options.ApplicationAssembly = typeof(Program).Assembly)
+    .ConfigureApp(app => app.AddExampleConnector())
+    .UseSetting("OpenMeteo:Enabled", "true")
+    .UseSetting("OpenMeteo:Latitude", "52.52")
+    .UseSetting("OpenMeteo:Longitude", "13.41")
+    .Build();
+
+var iteration = await tester.RunIterationAsync<ForecastWorker>();
+var help = await tester.RunCommandAsync("help");
+var markdown = await tester.RunCommandAsync("help", "--markdown");
+CliReference.AssertUpToDate(
+    "doc/cli.md",
+    markdown.StandardOutput,
+    "dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md");
+```
+
+`TestCommandArgs` builds an `ICommandArgs` for a command exercised without the parser. `InMemoryQueue` reads pending count and dead letters from `InMemoryWorkQueue<T>`.
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: src/WorkerKit.Templates/README.md -->
+
+## Package WorkerKit.Templates
+
+WorkerKit.Templates is the `dotnet new` template package that generates a WorkerKit connector project with a host, tests, CLI reference, and optional Docker files. Install the nupkg, then generate a project:
+
+```bash
+dotnet new install WorkerKit.Templates.<version>.nupkg
+dotnet new workerkit-connector -n Contoso.Billing
+```
+
+`-n` is the product name and the C# namespace. It must match `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$`. The host project is `src/<Name>.Host`, and the environment prefix is derived from that name (`Contoso.Billing` becomes `CONTOSOBILLING`).
+
+```text
+--env-prefix <prefix>       letters, digits, and single underscores between them (no leading, trailing, or consecutive `_`); empty derives the prefix from the name
+--framework net10.0|net8.0  host and test target framework (default net10.0)
+--workerkit-version <ver>   WorkerKit package version (default is this template package's version)
+--queue                     add a sample in-memory queue worker (default off)
+--docker                    include Dockerfile and .dockerignore (default on)
+```
+
+`dotnet publish` of the generated host writes `deploy/` and `workerkit.app.json` from the WorkerKit.Hosting package. Build against a local WorkerKit checkout with `-p:UseLocalWorkerKit=<path>`.
+
+### Agent skill
+
+Coding agents can use the `workerkit-connector` Agent Skill. Copy [`.agents/skills/workerkit-connector`](https://github.com/pkolasin/WorkerKit/tree/main/.agents/skills/workerkit-connector) (identical to [`skills/workerkit-connector`](https://github.com/pkolasin/WorkerKit/tree/main/skills/workerkit-connector)) into the `.agents/skills/` directory of the connector repository, or into `~/.agents/skills/` for the current user.
+
+### Documentation
+
+- Host package: [WorkerKit.Hosting](https://github.com/pkolasin/WorkerKit/blob/main/src/WorkerKit.Hosting/README.md)
+- Agent index: [llms.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms.txt), full reference: [llms-full.txt](https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
+
+Repository: https://github.com/pkolasin/WorkerKit
+
+
+---
+
+<!-- source: skills/workerkit-connector/SKILL.md -->
+
+## Connector Agent Skill
+
+## WorkerKit connector
+
+Create the app with the template package, then follow the generated `AGENTS.md`. That file has the project name, environment prefix, and target framework already substituted.
+
+```bash
+dotnet new install WorkerKit.Templates --prerelease
+dotnet new workerkit-connector -n Contoso.Billing -o ../Contoso.Billing
+```
+
+`-n` is the namespace and product name (`^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$`). Optional: `--framework net8.0`, `--env-prefix`, `--queue`, `--docker false`, `--workerkit-version`.
+
+Packages: Hosting (host, workers, CLI, pipeline, IPC), Abstractions (command, queue, pipeline, and control contracts), Mcp (stdio tools for commands that call `ForAgents`), Testing (tests only), Soap (WCF binding helpers only), Sql plus WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, or WorkerKit.Sql.SqlServer (optional dialects, leases, bulk copy, migrations, and the durable `SqlWorkQueue<T>`), Hosting.AspNetCore (WorkerKit inside an ASP.NET Core web host). They multi-target `net8.0` and `net10.0`. A `net9.0` app uses the `net8.0` assets. Call `AddWorkerKitPostgreSql`, `AddWorkerKitSqlite`, or `AddWorkerKitSqlServer` for `Data:Provider` `PostgreSQL`, `Sqlite`, or `SqlServer`. That value is read when the dialect is resolved. A large download uses `AddStreamingClient`. That client accepts an empty `BaseAddress` and an absolute URL. `app.Commands.AddMcp()` adds `mcp serve`. Resources are opt-in: `mcp.Resources.AddHealth().AddConfig().AddCommandCatalog().AddLogTail().AddWorkers()`.
+
+Rules that are easy to get wrong:
+
+- Register commands with `app.Commands.Add<T>()` and a static `CommandSpec`. Do not reflect over options. Root names `run`, `check-config`, `health`, `modules`, `workers`, `version`, and `help` are reserved. Agent exposure is opt-in: call `CommandSpec.ForAgents` only when an agent should run the command.
+- `--json` writes one JSON document to standard output. Success is `{"ok":true,"data":...}`. Failure is `{"ok":false,"error":{"code":"...","message":"..."}}`. Exit codes stay `0` and `1`, except `health`: `0` is Healthy or Degraded, `1` is Unhealthy, `2` means `health.json` is missing, `3` means it is stale, and `4` means it cannot be read. `run` accepts the flag and ignores it. Text mode stays the default.
+- Write a structured result with `output.WriteResult(value, typeInfo, text: ...)`. `typeInfo` is a source-generated `JsonTypeInfo<T>` from a `JsonSerializerContext`, as in `SampleCommand`. JSON mode serializes `value` into `data` and does not reflect. Text mode writes the `text` delegate. `WriteLine` alone becomes a string `data` value.
+- Commands other than `run` keep standard output for the result. Console logs go to standard error. Mask sensitive values with `IRedactor`: `Mask` for one field, `Redact` for free text, and `MarkKey` or `MarkValue` to opt a key or value in. The host uses that redactor on `--json` output and on exception text.
+- All workers derive from `WorkerBase`: subclass `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, or `ContinuousWorker` (long-running loops with `WorkerRestartPolicy` and `ActivityWatchdogOptions`, which only `ContinuousWorker` has). Take scoped services from the iteration's `IServiceProvider`, not the constructor. Every `WorkerBase` reports status and registers with `IWorkerController`, so `workers`, `workers pause|resume|restart|stop|start <name>`, and local IPC work for all four kinds.
+- For several named instances from configuration, register factories with `AddConfiguredWorkers` (the factory returns a `WorkerBase`) and list them under `Workers:Instances`. A module can list its type names in `IWorkerModule.WorkerTypes`.
+- For an in-process pipeline use `BoundedMemoryQueue<T>` (single active batch consumer) with `MessageRouter<T>` for fan-out; for competing consumers use `InMemoryWorkQueue<T>` or `SqlWorkQueue<T>`.
+- Bind a concrete options type by hand for Native AOT. Serialize a command result with `JsonTypeInfo<T>`.
+- After a command change, regenerate `doc/cli.md` and keep `CliReference.AssertUpToDate` green.
+- `run` records telemetry. Export happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+Index of the package docs: https://github.com/pkolasin/WorkerKit/blob/main/llms.txt (full reference: https://github.com/pkolasin/WorkerKit/blob/main/llms-full.txt)
