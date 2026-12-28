@@ -21,7 +21,7 @@ dotnet new workerkit-connector -n Contoso.Billing
 
 ## Agent skill
 
-Coding agents can use the `workerkit-connector` Agent Skill. Copy [`.agents/skills/workerkit-connector`](https://github.com/pkolasin/WorkerKit/tree/main/.agents/skills/workerkit-connector) (identical to [`skills/workerkit-connector`](https://github.com/pkolasin/WorkerKit/tree/main/skills/workerkit-connector)) into the `.agents/skills/` directory of the connector repository, or into `~/.agents/skills/` for the current user.
+A generated connector includes the `workerkit-connector` Agent Skill at `.agents/skills/workerkit-connector/SKILL.md`, identical to [`skills/workerkit-connector/SKILL.md`](https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md). Coding agents that look for skills in `.agents/skills` load it when asked to change the connector.
 
 ## Documentation
 

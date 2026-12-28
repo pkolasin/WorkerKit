@@ -26,4 +26,4 @@ The name is `Contoso.Billing`. The environment prefix is `CONTOSOBILLING` (`CONT
 
 ## Agent skill
 
-Coding agents can use the `workerkit-connector` Agent Skill from the WorkerKit repository. Copy `.agents/skills/workerkit-connector` (https://github.com/pkolasin/WorkerKit/tree/main/.agents/skills/workerkit-connector) into this repository's `.agents/skills/` directory, or into `~/.agents/skills/` for the current user.
+This connector includes the `workerkit-connector` Agent Skill at `.agents/skills/workerkit-connector/SKILL.md`. Coding agents that look for skills in `.agents/skills` load it when asked to change this connector. The latest version is at https://github.com/pkolasin/WorkerKit/blob/main/skills/workerkit-connector/SKILL.md.

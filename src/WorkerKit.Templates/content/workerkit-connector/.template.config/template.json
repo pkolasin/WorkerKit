@@ -192,6 +192,11 @@
     {
       "modifiers": [
         {
+          "copyOnly": [
+            ".agents/**"
+          ]
+        },
+        {
           "condition": "(queue == false)",
           "exclude": [
             "**/Queue/**"
