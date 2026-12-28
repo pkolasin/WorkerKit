@@ -17,7 +17,7 @@ Use it when one install should run as a console app and as a service, when sever
 | Cron or calendar scheduling with a persistent job store, clustered schedulers, automatic retries, or a job dashboard | **Quartz.NET** or **Hangfire** |
 | Message-broker topologies, sagas, or distributed workflows across many services | **Wolverine** or **MassTransit** |
 
-Choose a raw `BackgroundService` or the .NET Worker Service template when a hosted loop inside your own application is enough. Choose Hangfire, Quartz, Wolverine, or MassTransit when the problem is a distributed workflow, a job dashboard, or a message-broker topology across many services. WorkerKit's queue contract is `IWorkQueue<T>` with claim, complete, release, and fail. The skeleton does not include a broker, a scheduler cluster, or a web dashboard.
+WorkerKit's queue contract is `IWorkQueue<T>` with claim, complete, release, and fail. The skeleton does not include a broker, a scheduler cluster, or a web dashboard.
 
 ## Layout
 
@@ -99,14 +99,25 @@ dotnet new workerkit-connector -n Contoso.Billing -o ../Contoso.Billing
 
 ### Agent skill
 
-Coding agents can use the `workerkit-connector` Agent Skill, which summarizes how to scaffold and extend a connector. It lives in [`.agents/skills/workerkit-connector/SKILL.md`](.agents/skills/workerkit-connector/SKILL.md) and is mirrored in [`skills/workerkit-connector/SKILL.md`](skills/workerkit-connector/SKILL.md). To install it, copy that folder into the connector repository:
+Coding agents can use the `workerkit-connector` Agent Skill, which summarizes how to scaffold and extend a connector. A project created with `dotnet new workerkit-connector` already contains it at `.agents/skills/workerkit-connector/SKILL.md`. The same file is kept in this repository at [`skills/workerkit-connector/SKILL.md`](skills/workerkit-connector/SKILL.md) and [`.agents/skills/workerkit-connector/SKILL.md`](.agents/skills/workerkit-connector/SKILL.md).
 
-```bash
-mkdir -p .agents/skills
-cp -r /path/to/WorkerKit/.agents/skills/workerkit-connector .agents/skills/
+To add the skill to an existing project, download it from GitHub into the project's `.agents/skills` directory.
+
+PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force .agents/skills/workerkit-connector | Out-Null
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/pkolasin/WorkerKit/main/skills/workerkit-connector/SKILL.md -OutFile .agents/skills/workerkit-connector/SKILL.md
 ```
 
-Copy it to `~/.agents/skills/` instead to make it available to the current user in every repository. Agents that look for skills in `.agents/skills` then load it when asked to create or change a WorkerKit connector.
+bash:
+
+```bash
+mkdir -p .agents/skills/workerkit-connector
+curl -fsSL https://raw.githubusercontent.com/pkolasin/WorkerKit/main/skills/workerkit-connector/SKILL.md -o .agents/skills/workerkit-connector/SKILL.md
+```
+
+Download it to `~/.agents/skills/workerkit-connector/` instead to make it available to the current user in every repository. Agents that look for skills in `.agents/skills` then load it when asked to create or change a WorkerKit connector.
 
 To compile the connector against this checkout instead of the packages, build it with `-p:UseLocalWorkerKit=<path-to-this-repo>`. That swaps `PackageReference` for `ProjectReference`, so the cached-package guard in this repo still applies only to NuGet restores.
 
