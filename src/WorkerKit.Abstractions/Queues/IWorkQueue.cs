@@ -95,6 +95,12 @@ public interface IWorkQueue<T>
     Task<long?> GetPendingCountAsync(CancellationToken cancellationToken) => Task.FromResult<long?>(null);
 
     /// <summary>
+    /// Indicates whether this queue implements lease renewal via <see cref="RenewLeaseAsync"/> and <see cref="RenewLeaseBatchAsync"/>.
+    /// The default is <see langword="false"/>.
+    /// </summary>
+    bool SupportsLeaseRenewal => false;
+
+    /// <summary>
     /// Extends the lease on <paramref name="item"/> when this caller still holds it.
     /// The default implementation does not renew and returns <see langword="null"/>.
     /// </summary>
@@ -104,4 +110,45 @@ public interface IWorkQueue<T>
     /// <returns>The new lease end, or <see langword="null"/> when this queue does not renew leases or the lease is no longer current.</returns>
     Task<DateTimeOffset?> RenewLeaseAsync(WorkItem<T> item, TimeSpan leaseDuration, CancellationToken cancellationToken) =>
         Task.FromResult<DateTimeOffset?>(null);
+
+    /// <summary>
+    /// Extends the lease on every item in <paramref name="items"/> that this caller still holds.
+    /// The default implementation calls <see cref="RenewLeaseAsync"/> for each item in order.
+    /// </summary>
+    /// <param name="items">Items returned by <see cref="ClaimAsync"/>.</param>
+    /// <param name="leaseDuration">How long each renewed lease lasts from the current clock time.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the renewal.</param>
+    /// <returns>
+    /// A dictionary mapping each renewed item's <see cref="WorkItem{T}.Id"/> to its new lease end.
+    /// Items whose lease is no longer current or could not be renewed are omitted.
+    /// </returns>
+    async Task<IReadOnlyDictionary<string, DateTimeOffset>> RenewLeaseBatchAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        TimeSpan leaseDuration,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (leaseDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
+        }
+
+        if (items.Count == 0)
+        {
+            return new Dictionary<string, DateTimeOffset>(0, StringComparer.Ordinal);
+        }
+
+        var renewed = new Dictionary<string, DateTimeOffset>(items.Count, StringComparer.Ordinal);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
+            var until = await RenewLeaseAsync(item, leaseDuration, cancellationToken).ConfigureAwait(false);
+            if (until is { } newLeaseUntil)
+            {
+                renewed[item.Id] = newLeaseUntil;
+            }
+        }
+
+        return renewed;
+    }
 }

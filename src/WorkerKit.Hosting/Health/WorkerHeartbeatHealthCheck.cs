@@ -61,7 +61,11 @@ public sealed class WorkerHeartbeatHealthCheck : IHealthCheck
             }
             else
             {
-                status = WorkerHeartbeatRules.Evaluate(worker, now);
+                DateTimeOffset? lastAlive = _heartbeat is IWorkerHeartbeatLiveness liveness
+                    && liveness.TryGetLastAlive(worker.Name, out var alive)
+                    ? alive
+                    : null;
+                status = WorkerHeartbeatRules.EvaluateWithLiveness(worker, now, lastAlive);
             }
 
             data[worker.Name] = WorkerData(worker, status);

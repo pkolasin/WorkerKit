@@ -479,3 +479,5 @@ WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.get -> long?
 WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.set -> void
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.RenewLeaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>!>!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.SupportsLeaseRenewal.get -> bool

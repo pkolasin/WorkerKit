@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using WorkerKit.Abstractions.Queues;
 using WorkerKit.Hosting.Workers;
 
@@ -132,6 +133,8 @@ public static class WorkQueueBatch
 public sealed class WorkQueueBatch<T>
 {
     private readonly IWorkQueue<T> _queue;
+    private readonly WorkItem<T>[] _items;
+    private readonly ReadOnlyCollection<WorkItem<T>> _itemsView;
     private readonly bool[] _handled;
 
     /// <summary>Creates a batch handle for items already claimed from <paramref name="queue"/>.</summary>
@@ -142,12 +145,18 @@ public sealed class WorkQueueBatch<T>
         ArgumentNullException.ThrowIfNull(queue);
         ArgumentNullException.ThrowIfNull(items);
         _queue = queue;
-        Items = items;
+        _items = new WorkItem<T>[items.Count];
+        for (var i = 0; i < items.Count; i++)
+        {
+            _items[i] = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
+        }
+
+        _itemsView = new ReadOnlyCollection<WorkItem<T>>(_items);
         _handled = new bool[items.Count];
     }
 
-    /// <summary>Claimed items in this batch.</summary>
-    public IReadOnlyList<WorkItem<T>> Items { get; }
+    /// <summary>Claimed items in this batch. Updated in place when <see cref="RenewLeaseAsync"/> succeeds.</summary>
+    public IReadOnlyList<WorkItem<T>> Items => _itemsView;
 
     /// <summary>Number of items in this batch not yet completed, failed, or released.</summary>
     public int RemainingCount
@@ -279,5 +288,54 @@ public sealed class WorkQueueBatch<T>
         {
             _handled[indices[i]] = true;
         }
+    }
+
+    /// <summary>
+    /// Renews leases for all remaining unhandled items in this batch via <see cref="IWorkQueue{T}.RenewLeaseBatchAsync"/>
+    /// and updates the internal <see cref="WorkItem{T}"/> copies (and <see cref="Items"/>) with the new lease expiration times.
+    /// </summary>
+    /// <param name="leaseDuration">How long each renewed lease lasts from the current clock time.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the renewal.</param>
+    /// <returns>
+    /// A dictionary mapping each renewed item's <see cref="WorkItem{T}.Id"/> to its new lease end.
+    /// Items whose lease was lost or could not be renewed are omitted.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="leaseDuration"/> is zero or negative.</exception>
+    public async Task<IReadOnlyDictionary<string, DateTimeOffset>> RenewLeaseAsync(
+        TimeSpan leaseDuration,
+        CancellationToken cancellationToken = default)
+    {
+        if (leaseDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
+        }
+
+        var toRenew = new List<WorkItem<T>>();
+        var indices = new List<int>();
+        for (var i = 0; i < _items.Length; i++)
+        {
+            if (!_handled[i])
+            {
+                toRenew.Add(_items[i]);
+                indices.Add(i);
+            }
+        }
+
+        if (toRenew.Count == 0)
+        {
+            return new Dictionary<string, DateTimeOffset>(0, StringComparer.Ordinal);
+        }
+
+        var renewed = await _queue.RenewLeaseBatchAsync(toRenew, leaseDuration, cancellationToken).ConfigureAwait(false);
+        for (var i = 0; i < indices.Count; i++)
+        {
+            var index = indices[i];
+            if (renewed.TryGetValue(_items[index].Id, out var newLeaseUntil))
+            {
+                _items[index] = _items[index] with { LeaseUntil = newLeaseUntil };
+            }
+        }
+
+        return renewed;
     }
 }

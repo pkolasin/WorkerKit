@@ -8,6 +8,9 @@ namespace WorkerKit.Hosting.Validation;
 /// <param name="health">Health options used to bound <see cref="QueueWorkerOptions.MaxIdleDelay"/>.</param>
 public sealed class QueueWorkerOptionsValidator(IOptionsMonitor<HealthOptions> health) : IValidateOptions<QueueWorkerOptions>
 {
+    /// <summary>Minimum <see cref="QueueWorkerOptions.LeaseDuration"/> allowed when <see cref="QueueWorkerOptions.AutoRenewLease"/> is enabled.</summary>
+    internal static readonly TimeSpan MinimumAutoRenewLeaseDuration = TimeSpan.FromSeconds(3);
+
     /// <summary>
     /// Requires batch size, concurrency, and attempts in the annotated ranges,
     /// a positive lease of at most one day, a retry delay from zero through one hour,
@@ -87,6 +90,26 @@ public sealed class QueueWorkerOptionsValidator(IOptionsMonitor<HealthOptions> h
         if (!Enum.IsDefined(options.IdleMode))
         {
             errors.Add($"{prefix}:IdleMode '{options.IdleMode}' is not a valid QueueIdleMode.");
+        }
+
+        if (options.MaxRenewalDuration <= TimeSpan.Zero)
+        {
+            errors.Add($"{prefix}:MaxRenewalDuration must be positive.");
+        }
+
+        if (options.AutoRenewLease)
+        {
+            if (options.LeaseDuration < MinimumAutoRenewLeaseDuration)
+            {
+                errors.Add(
+                    $"{prefix}:LeaseDuration ({options.LeaseDuration}) must be at least {MinimumAutoRenewLeaseDuration} when AutoRenewLease is enabled.");
+            }
+
+            if (options.MaxRenewalDuration <= options.LeaseDuration)
+            {
+                errors.Add(
+                    $"{prefix}:MaxRenewalDuration ({options.MaxRenewalDuration}) must be greater than LeaseDuration ({options.LeaseDuration}) when AutoRenewLease is enabled.");
+            }
         }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);

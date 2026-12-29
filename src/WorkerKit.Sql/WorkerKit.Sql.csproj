@@ -10,6 +10,9 @@
     <PackageTags>workerkit;sql;aot</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="WorkerKit.Sql.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\WorkerKit.Abstractions\WorkerKit.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>

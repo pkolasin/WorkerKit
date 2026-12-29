@@ -7,7 +7,7 @@ namespace WorkerKit.Hosting.Health;
 /// In-memory <see cref="IWorkerHeartbeat"/>. Timestamps come from <see cref="TimeProvider.GetUtcNow"/>.
 /// Registering a name that already exists clears its success, failure count, and last error.
 /// </summary>
-public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat
+public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat, IWorkerHeartbeatLiveness
 {
     private readonly IOptionsMonitor<HealthOptions> _options;
     private readonly TimeProvider _time;
@@ -81,6 +81,35 @@ public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat
         Update(workerName, (registration, now) => registration.Failure(now, error));
     }
 
+    void IWorkerHeartbeatLiveness.Touch(string workerName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workerName);
+        var now = _time.GetUtcNow();
+        lock (_gate)
+        {
+            if (_workers.TryGetValue(workerName, out var registration))
+            {
+                registration.Touch(now);
+            }
+        }
+    }
+
+    bool IWorkerHeartbeatLiveness.TryGetLastAlive(string workerName, out DateTimeOffset lastAlive)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workerName);
+        lock (_gate)
+        {
+            if (_workers.TryGetValue(workerName, out var registration) && registration.LastAlive is { } alive)
+            {
+                lastAlive = alive;
+                return true;
+            }
+        }
+
+        lastAlive = default;
+        return false;
+    }
+
     /// <summary>
     /// Copies each registration. Grace is <see cref="HealthOptions.HeartbeatGraceFor"/> of that worker's interval.
     /// </summary>
@@ -133,6 +162,8 @@ public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat
 
         public DateTimeOffset? LastSuccess { get; private set; }
 
+        public DateTimeOffset? LastAlive { get; private set; }
+
         public int ConsecutiveFailures { get; private set; }
 
         public string? LastError { get; private set; }
@@ -142,6 +173,7 @@ public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat
             Registered = registered;
             Interval = interval;
             LastSuccess = null;
+            LastAlive = null;
             ConsecutiveFailures = 0;
             LastError = null;
         }
@@ -149,8 +181,14 @@ public sealed class WorkerHeartbeatRegistry : IWorkerHeartbeat
         public void Success(DateTimeOffset now)
         {
             LastSuccess = now;
+            LastAlive = now;
             ConsecutiveFailures = 0;
             LastError = null;
+        }
+
+        public void Touch(DateTimeOffset now)
+        {
+            LastAlive = now;
         }
 
         public void Failure(DateTimeOffset now, string error)

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using WorkerKit.Abstractions.Options;
 using WorkerKit.Abstractions.Queues;
 using WorkerKit.Hosting.Pipeline;
@@ -14,23 +15,37 @@ public sealed class QueueBatchContext<T>
 {
     private readonly IWorkQueue<T>? _workQueue;
     private readonly IBatchMessageQueue<T>? _batchQueue;
+    private readonly WorkItem<T>[]? _workItems;
+    private readonly ReadOnlyCollection<WorkItem<T>>? _workItemsView;
+    private readonly bool[]? _lost;
+    private readonly SemaphoreSlim _settlementGate = new(1, 1);
+    private readonly CancellationToken _batchCancellationToken;
+    private volatile bool _leaseLost;
     private int _headIndex;
     private int _remaining;
     private int _completedCount;
     private int _deferredBatchAckCount;
 
-    internal QueueBatchContext(IWorkQueue<T> workQueue, IReadOnlyList<WorkItem<T>> workItems)
+    internal QueueBatchContext(
+        IWorkQueue<T> workQueue,
+        IReadOnlyList<WorkItem<T>> workItems,
+        CancellationToken batchCancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(workQueue);
         ArgumentNullException.ThrowIfNull(workItems);
         _workQueue = workQueue;
-        WorkItems = workItems;
+        _batchCancellationToken = batchCancellationToken;
+        _workItems = new WorkItem<T>[workItems.Count];
+        _lost = new bool[workItems.Count];
         var payloads = new T[workItems.Count];
         for (var i = 0; i < workItems.Count; i++)
         {
-            payloads[i] = workItems[i].Payload;
+            var item = workItems[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(workItems));
+            _workItems[i] = item;
+            payloads[i] = item.Payload;
         }
 
+        _workItemsView = new ReadOnlyCollection<WorkItem<T>>(_workItems);
         Items = payloads;
         _remaining = workItems.Count;
     }
@@ -51,8 +66,9 @@ public sealed class QueueBatchContext<T>
     /// <summary>
     /// Underlying claimed <see cref="WorkItem{T}"/> entries (including IDs, attempts, partition keys, leases, and headers)
     /// when backed by <see cref="IWorkQueue{T}"/>, or <see langword="null"/> when backed by <see cref="IBatchMessageQueue{T}"/>.
+    /// Updated in place when automatic lease renewal extends leases.
     /// </summary>
-    public IReadOnlyList<WorkItem<T>>? WorkItems { get; }
+    public IReadOnlyList<WorkItem<T>>? WorkItems => _workItemsView;
 
     /// <summary>Total number of items originally in this batch.</summary>
     public int Count => Items.Count;
@@ -74,6 +90,8 @@ public sealed class QueueBatchContext<T>
 
     internal TimeSpan? RequestedReleaseDelay { get; private set; }
 
+    internal bool IsLeaseLost => _leaseLost;
+
     /// <summary>
     /// Completes the next <paramref name="count"/> remaining items from the head of the batch and leaves any remaining items
     /// open in the batch for subsequent <see cref="AcknowledgeAsync"/>, <see cref="DeadLetterAsync"/>, <see cref="ReleaseRemainingAsync"/>,
@@ -85,51 +103,65 @@ public sealed class QueueBatchContext<T>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative or greater than <see cref="RemainingCount"/>.</exception>
     /// <remarks>
     /// On <see cref="IWorkQueue{T}"/> and <see cref="BoundedMemoryQueue{T}"/>, the acknowledged prefix is completed and removed immediately
-    /// while the remainder stays claimed or pinned. On custom <see cref="IBatchMessageQueue{T}"/> implementations that only expose
-    /// batch-ending <see cref="IBatchMessageQueue{T}.AcknowledgeAsync"/>, partial prefix acknowledgments are deferred until the batch finishes
-    /// or releases so the remaining items stay pinned without being released and re-peeked.
+    /// while the remainder stays claimed or pinned (and when automatic lease renewal is active on <see cref="IWorkQueue{T}"/>, acknowledged
+    /// prefixes stop being renewed while unsettled remainders keep renewing). On custom <see cref="IBatchMessageQueue{T}"/> implementations
+    /// that only expose batch-ending <see cref="IBatchMessageQueue{T}.AcknowledgeAsync"/>, partial prefix acknowledgments are deferred until
+    /// the batch finishes or releases so the remaining items stay pinned without being released and re-peeked.
     /// </remarks>
     public async Task AcknowledgeAsync(int count, CancellationToken cancellationToken = default)
     {
-        if (count < 0 || count > _remaining)
+        await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(count),
-                $"Acknowledge count {count} must be between 0 and RemainingCount ({_remaining}).");
-        }
-
-        if (count == 0)
-        {
-            return;
-        }
-
-        if (_batchQueue is not null)
-        {
-            if (_batchQueue is BoundedMemoryQueue<T> bounded)
+            if (_leaseLost)
             {
-                await bounded.AcknowledgePrefixAsync(count, cancellationToken).ConfigureAwait(false);
+                throw new OperationCanceledException("Batch lease was lost.", _batchCancellationToken);
             }
-            else if (count == _remaining)
+
+            if (count < 0 || count > _remaining)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount + count, cancellationToken).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
+                throw new ArgumentOutOfRangeException(
+                    nameof(count),
+                    $"Acknowledge count {count} must be between 0 and RemainingCount ({_remaining}).");
+            }
+
+            if (count == 0)
+            {
+                return;
+            }
+
+            if (_batchQueue is not null)
+            {
+                if (_batchQueue is BoundedMemoryQueue<T> bounded)
+                {
+                    await bounded.AcknowledgePrefixAsync(count, cancellationToken).ConfigureAwait(false);
+                }
+                else if (count == _remaining)
+                {
+                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount + count, cancellationToken).ConfigureAwait(false);
+                    _deferredBatchAckCount = 0;
+                }
+                else
+                {
+                    // Custom IBatchMessageQueue<T>.AcknowledgeAsync unpins the remainder; defer until batch end or release.
+                    _deferredBatchAckCount += count;
+                }
             }
             else
             {
-                // Custom IBatchMessageQueue<T>.AcknowledgeAsync unpins the remainder; defer until batch end or release.
-                _deferredBatchAckCount += count;
+                var toComplete = SliceWorkItems(_headIndex, count);
+                await _workQueue!.CompleteBatchAsync(toComplete, cancellationToken).ConfigureAwait(false);
             }
-        }
-        else
-        {
-            var toComplete = SliceWorkItems(_headIndex, count);
-            await _workQueue!.CompleteBatchAsync(toComplete, cancellationToken).ConfigureAwait(false);
-        }
 
-        _completedCount += count;
-        HasAcknowledgedOrDeadLettered = true;
-        _headIndex += count;
-        _remaining -= count;
+            _completedCount += count;
+            HasAcknowledgedOrDeadLettered = true;
+            _headIndex += count;
+            _remaining -= count;
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
     }
 
     /// <summary>
@@ -148,36 +180,49 @@ public sealed class QueueBatchContext<T>
     /// </exception>
     public async Task DeadLetterAsync(int count, string reason, CancellationToken cancellationToken = default)
     {
-        if (count < 1 || count > _remaining)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(count),
-                $"DeadLetter count {count} must be between 1 and RemainingCount ({_remaining}).");
-        }
-
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
-        if (_batchQueue is not null)
+        await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            if (_deferredBatchAckCount > 0)
+            if (_leaseLost)
             {
-                throw new NotSupportedException(
-                    "DeadLetterAsync cannot follow a partial AcknowledgeAsync in the same batch on a custom IBatchMessageQueue<T> implementation that does not support in-place prefix acknowledgment. Use BoundedMemoryQueue<T> or IWorkQueue<T>.");
+                throw new OperationCanceledException("Batch lease was lost.", _batchCancellationToken);
             }
 
-            await _batchQueue.DeadLetterAsync(count, reason, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            for (var i = 0; i < count; i++)
+            if (count < 1 || count > _remaining)
             {
-                await _workQueue!.FailAsync(WorkItems![_headIndex + i], reason, cancellationToken).ConfigureAwait(false);
+                throw new ArgumentOutOfRangeException(
+                    nameof(count),
+                    $"DeadLetter count {count} must be between 1 and RemainingCount ({_remaining}).");
             }
-        }
 
-        HasAcknowledgedOrDeadLettered = true;
-        _headIndex += count;
-        _remaining -= count;
+            if (_batchQueue is not null)
+            {
+                if (_deferredBatchAckCount > 0)
+                {
+                    throw new NotSupportedException(
+                        "DeadLetterAsync cannot follow a partial AcknowledgeAsync in the same batch on a custom IBatchMessageQueue<T> implementation that does not support in-place prefix acknowledgment. Use BoundedMemoryQueue<T> or IWorkQueue<T>.");
+                }
+
+                await _batchQueue.DeadLetterAsync(count, reason, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    await _workQueue!.FailAsync(_workItems![_headIndex + i], reason, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            HasAcknowledgedOrDeadLettered = true;
+            _headIndex += count;
+            _remaining -= count;
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
     }
 
     /// <summary>
@@ -191,33 +236,46 @@ public sealed class QueueBatchContext<T>
     /// <returns>A task that completes when all remaining items have been released.</returns>
     public async Task ReleaseRemainingAsync(TimeSpan? delay = null, CancellationToken cancellationToken = default)
     {
-        if (_remaining == 0)
+        await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return;
-        }
-
-        if (_batchQueue is not null)
-        {
-            if (_deferredBatchAckCount > 0)
+            if (_leaseLost)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
+                throw new OperationCanceledException("Batch lease was lost.", _batchCancellationToken);
+            }
+
+            if (_remaining == 0)
+            {
+                return;
+            }
+
+            if (_batchQueue is not null)
+            {
+                if (_deferredBatchAckCount > 0)
+                {
+                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
+                    _deferredBatchAckCount = 0;
+                }
+                else
+                {
+                    await _batchQueue.ReleaseBatchAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
             else
             {
-                await _batchQueue.ReleaseBatchAsync(cancellationToken).ConfigureAwait(false);
+                var toRelease = SliceWorkItems(_headIndex, _remaining);
+                await _workQueue!.ReleaseBatchAsync(toRelease, delay, cancellationToken).ConfigureAwait(false);
             }
-        }
-        else
-        {
-            var toRelease = SliceWorkItems(_headIndex, _remaining);
-            await _workQueue!.ReleaseBatchAsync(toRelease, delay, cancellationToken).ConfigureAwait(false);
-        }
 
-        HasReleasedItems = true;
-        RequestedReleaseDelay = delay;
-        _headIndex += _remaining;
-        _remaining = 0;
+            HasReleasedItems = true;
+            RequestedReleaseDelay = delay;
+            _headIndex += _remaining;
+            _remaining = 0;
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
     }
 
     internal async Task CompleteRemainingAsync(CancellationToken cancellationToken)
@@ -226,8 +284,19 @@ public sealed class QueueBatchContext<T>
         {
             if (_deferredBatchAckCount > 0 && _batchQueue is not null)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
+                await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    if (_deferredBatchAckCount > 0)
+                    {
+                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
+                        _deferredBatchAckCount = 0;
+                    }
+                }
+                finally
+                {
+                    _settlementGate.Release();
+                }
             }
 
             return;
@@ -242,43 +311,113 @@ public sealed class QueueBatchContext<T>
         int consecutiveBatchFailures,
         Action<int> setConsecutiveBatchFailures)
     {
-        if (_remaining == 0)
+        await _settlementGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
         {
-            if (_deferredBatchAckCount > 0 && _batchQueue is not null)
+            if (_remaining == 0)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
-            }
-
-            return;
-        }
-
-        var reason = string.IsNullOrWhiteSpace(exception.Message)
-            ? exception.GetType().Name
-            : exception.Message;
-
-        if (_batchQueue is not null)
-        {
-            var nextFailures = consecutiveBatchFailures + 1;
-            if (exception is PermanentWorkItemException || nextFailures >= options.MaxAttempts)
-            {
-                if (_deferredBatchAckCount > 0)
+                if (_deferredBatchAckCount > 0 && _batchQueue is not null)
                 {
-                    // Commit the deferred acknowledged prefix and unpin the remainder so acknowledged items are never redelivered.
                     await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
                     _deferredBatchAckCount = 0;
+                }
+
+                return;
+            }
+
+            var reason = string.IsNullOrWhiteSpace(exception.Message)
+                ? exception.GetType().Name
+                : exception.Message;
+
+            if (_batchQueue is not null)
+            {
+                var nextFailures = consecutiveBatchFailures + 1;
+                if (exception is PermanentWorkItemException || nextFailures >= options.MaxAttempts)
+                {
+                    if (_deferredBatchAckCount > 0)
+                    {
+                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
+                        _deferredBatchAckCount = 0;
+                        setConsecutiveBatchFailures(nextFailures);
+                        HasReleasedItems = true;
+                        RequestedReleaseDelay = ComputeRetryDelay(options, nextFailures);
+                    }
+                    else
+                    {
+                        await _batchQueue.DeadLetterAsync(_remaining, reason, CancellationToken.None).ConfigureAwait(false);
+                        setConsecutiveBatchFailures(0);
+                        HasAcknowledgedOrDeadLettered = true;
+                    }
+                }
+                else
+                {
+                    if (_deferredBatchAckCount > 0)
+                    {
+                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
+                        _deferredBatchAckCount = 0;
+                    }
+                    else
+                    {
+                        await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+
                     setConsecutiveBatchFailures(nextFailures);
                     HasReleasedItems = true;
                     RequestedReleaseDelay = ComputeRetryDelay(options, nextFailures);
                 }
+
+                _headIndex += _remaining;
+                _remaining = 0;
+                return;
+            }
+
+            for (var i = 0; i < _remaining; i++)
+            {
+                var index = _headIndex + i;
+                if (_lost![index])
+                {
+                    continue;
+                }
+
+                var item = _workItems![index];
+                if (exception is PermanentWorkItemException || item.Attempt >= options.MaxAttempts)
+                {
+                    await _workQueue!.FailAsync(item, reason, CancellationToken.None).ConfigureAwait(false);
+                }
                 else
                 {
-                    await _batchQueue.DeadLetterAsync(_remaining, reason, CancellationToken.None).ConfigureAwait(false);
-                    setConsecutiveBatchFailures(0);
-                    HasAcknowledgedOrDeadLettered = true;
+                    var delay = ComputeRetryDelay(options, item.Attempt);
+                    await _workQueue!.ReleaseAsync(item, delay, CancellationToken.None).ConfigureAwait(false);
                 }
             }
-            else
+
+            HasReleasedItems = true;
+            _headIndex += _remaining;
+            _remaining = 0;
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
+    }
+
+    internal async Task ReleaseRemainingOnCancelAsync()
+    {
+        await _settlementGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_remaining == 0)
+            {
+                if (_deferredBatchAckCount > 0 && _batchQueue is not null)
+                {
+                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
+                    _deferredBatchAckCount = 0;
+                }
+
+                return;
+            }
+
+            if (_batchQueue is not null)
             {
                 if (_deferredBatchAckCount > 0)
                 {
@@ -289,69 +428,135 @@ public sealed class QueueBatchContext<T>
                 {
                     await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
                 }
-
-                setConsecutiveBatchFailures(nextFailures);
-                HasReleasedItems = true;
-                RequestedReleaseDelay = ComputeRetryDelay(options, nextFailures);
+            }
+            else
+            {
+                var toRelease = SliceWorkItems(_headIndex, _remaining);
+                await _workQueue!.ReleaseBatchAsync(toRelease, delay: null, CancellationToken.None).ConfigureAwait(false);
             }
 
             _headIndex += _remaining;
             _remaining = 0;
-            return;
         }
-
-        for (var i = 0; i < _remaining; i++)
+        finally
         {
-            var item = WorkItems![_headIndex + i];
-            if (exception is PermanentWorkItemException || item.Attempt >= options.MaxAttempts)
-            {
-                await _workQueue!.FailAsync(item, reason, CancellationToken.None).ConfigureAwait(false);
-            }
-            else
-            {
-                var delay = ComputeRetryDelay(options, item.Attempt);
-                await _workQueue!.ReleaseAsync(item, delay, CancellationToken.None).ConfigureAwait(false);
-            }
+            _settlementGate.Release();
         }
-
-        HasReleasedItems = true;
-        _headIndex += _remaining;
-        _remaining = 0;
     }
 
-    internal async Task ReleaseRemainingOnCancelAsync()
+    internal async Task<BatchRenewalOutcome> RenewRemainingAsync(
+        TimeSpan leaseDuration,
+        CancellationToken cancellationToken)
     {
-        if (_remaining == 0)
+        await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            if (_deferredBatchAckCount > 0 && _batchQueue is not null)
+            if (_remaining == 0 || _leaseLost)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
+                return new BatchRenewalOutcome(HasRemaining: false, RenewedCount: 0, LostItems: []);
             }
 
-            return;
-        }
+            var toRenew = SliceWorkItems(_headIndex, _remaining);
+            var renewed = await _workQueue!.RenewLeaseBatchAsync(toRenew, leaseDuration, cancellationToken)
+                .ConfigureAwait(false);
 
-        if (_batchQueue is not null)
-        {
-            if (_deferredBatchAckCount > 0)
+            var renewedCount = 0;
+            List<WorkItem<T>>? lost = null;
+            for (var i = 0; i < _remaining; i++)
             {
-                await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                _deferredBatchAckCount = 0;
+                var index = _headIndex + i;
+                var current = _workItems![index];
+                if (renewed.TryGetValue(current.Id, out var newLeaseUntil))
+                {
+                    _workItems[index] = current with { LeaseUntil = newLeaseUntil };
+                    renewedCount++;
+                }
+                else
+                {
+                    _lost![index] = true;
+                    lost ??= [];
+                    lost.Add(current);
+                }
             }
-            else
-            {
-                await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            var toRelease = SliceWorkItems(_headIndex, _remaining);
-            await _workQueue!.ReleaseBatchAsync(toRelease, delay: null, CancellationToken.None).ConfigureAwait(false);
-        }
 
-        _headIndex += _remaining;
-        _remaining = 0;
+            if (lost is { Count: > 0 })
+            {
+                _leaseLost = true;
+                return new BatchRenewalOutcome(HasRemaining: true, RenewedCount: renewedCount, LostItems: lost.ToArray());
+            }
+
+            return new BatchRenewalOutcome(HasRemaining: true, RenewedCount: renewedCount, LostItems: []);
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
+    }
+
+    internal async Task<WorkItem<T>[]> MarkAllRemainingLeaseLostAsync()
+    {
+        await _settlementGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_remaining == 0)
+            {
+                _leaseLost = true;
+                return [];
+            }
+
+            var lost = new List<WorkItem<T>>(_remaining);
+            for (var i = 0; i < _remaining; i++)
+            {
+                var index = _headIndex + i;
+                if (!_lost![index])
+                {
+                    _lost[index] = true;
+                    lost.Add(_workItems![index]);
+                }
+            }
+
+            _leaseLost = true;
+            return lost.ToArray();
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
+    }
+
+    internal async Task ReleaseStillHeldOnLeaseLostAsync()
+    {
+        await _settlementGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_remaining == 0 || _workQueue is null)
+            {
+                return;
+            }
+
+            var stillHeld = new List<WorkItem<T>>(_remaining);
+            for (var i = 0; i < _remaining; i++)
+            {
+                var index = _headIndex + i;
+                if (!_lost![index])
+                {
+                    stillHeld.Add(_workItems![index]);
+                }
+            }
+
+            if (stillHeld.Count > 0)
+            {
+                await _workQueue.ReleaseBatchAsync(stillHeld, delay: null, CancellationToken.None).ConfigureAwait(false);
+                HasReleasedItems = true;
+            }
+
+            _headIndex += _remaining;
+            _remaining = 0;
+        }
+        finally
+        {
+            _settlementGate.Release();
+        }
     }
 
     private WorkItem<T>[] SliceWorkItems(int start, int count)
@@ -359,7 +564,7 @@ public sealed class QueueBatchContext<T>
         var slice = new WorkItem<T>[count];
         for (var i = 0; i < count; i++)
         {
-            slice[i] = WorkItems![start + i];
+            slice[i] = _workItems![start + i];
         }
 
         return slice;
@@ -381,4 +586,9 @@ public sealed class QueueBatchContext<T>
             return options.RetryDelay;
         }
     }
+
+    internal readonly record struct BatchRenewalOutcome(
+        bool HasRemaining,
+        int RenewedCount,
+        WorkItem<T>[] LostItems);
 }

@@ -66,6 +66,8 @@ internal static class OptionsBinding
         SetTimeSpan(section, nameof(QueueWorkerOptions.MaxIdleDelay), value => options.MaxIdleDelay = value);
         SetNullableTimeSpan(section, nameof(QueueWorkerOptions.IdleTimeout), value => options.IdleTimeout = value);
         SetEnum(section, nameof(QueueWorkerOptions.IdleMode), (QueueIdleMode value) => options.IdleMode = value);
+        SetBool(section, nameof(QueueWorkerOptions.AutoRenewLease), value => options.AutoRenewLease = value);
+        SetTimeSpan(section, nameof(QueueWorkerOptions.MaxRenewalDuration), value => options.MaxRenewalDuration = value);
     }
 
     public static void Bind(ScheduledWorkerOptions options, IConfiguration section)

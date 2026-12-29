@@ -98,6 +98,17 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     /// </remarks>
     protected override bool IsEnabled => ConfiguredEnabled ?? Options.Get(WorkerName).Enabled;
 
+    /// <inheritdoc />
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (IsEnabled && Options.Get(WorkerName).AutoRenewLease)
+        {
+            QueueLeaseRenewal.EnsureSupported(_queue, WorkerName);
+        }
+
+        return base.StartAsync(cancellationToken);
+    }
+
     /// <summary>
     /// Logs that this queue worker started, runs <see cref="PeriodicWorker.ExecuteWorkerAsync"/>, and logs that it stopped when the loop ends.
     /// </summary>
@@ -188,7 +199,13 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     {
         _ = services;
         var options = Options.Get(WorkerName);
+        if (options.AutoRenewLease)
+        {
+            QueueLeaseRenewal.EnsureSupported(_queue, WorkerName);
+        }
+
         var iteration = Activity.Current?.Context;
+        var claimTimestamp = Context.Time.GetTimestamp();
         var batch = await _queue.ClaimAsync(options.BatchSize, options.LeaseDuration, cancellationToken).ConfigureAwait(false);
         NoteIdle(options, batch.Count == 0);
         if (batch.Count == 0)
@@ -202,6 +219,13 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         }
 
         _idleTracker.RecordActivity();
+
+        if (options.AutoRenewLease)
+        {
+            await ProcessBatchWithRenewalAsync(batch, options, claimTimestamp, cancellationToken, iteration)
+                .ConfigureAwait(false);
+            return 0;
+        }
 
         // Item counts are recorded per outcome inside HandleItemAsync. Returning them here would
         // add a second worker.items.processed sample without an outcome tag.
@@ -381,6 +405,516 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         }
 
         _idle = grown > options.MaxIdleDelay ? options.MaxIdleDelay : grown;
+    }
+
+    private async Task ProcessBatchWithRenewalAsync(
+        IReadOnlyList<WorkItem<T>> batch,
+        QueueWorkerOptions options,
+        long claimTimestamp,
+        CancellationToken cancellationToken,
+        ActivityContext? iteration)
+    {
+        QueueLeaseRenewal.TouchHeartbeat(Context.Heartbeat, WorkerName);
+
+        var trackedItems = new TrackedItem[batch.Count];
+        for (var i = 0; i < batch.Count; i++)
+        {
+            trackedItems[i] = new TrackedItem(batch[i], claimTimestamp, cancellationToken);
+        }
+
+        using var dispatchCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var renewalStopCts = new CancellationTokenSource();
+        var renewalTask = RunRenewalLoopAsync(trackedItems, options, claimTimestamp, dispatchCts, renewalStopCts.Token);
+
+        Exception? infrastructure = null;
+        using var gate = new SemaphoreSlim(options.MaxConcurrency);
+        var tasks = new List<Task>(batch.Count);
+
+        try
+        {
+            foreach (var tracked in trackedItems)
+            {
+                if (dispatchCts.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                if (tracked.IsTerminal)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await gate.WaitAsync(dispatchCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                if (dispatchCts.IsCancellationRequested || tracked.IsTerminal)
+                {
+                    gate.Release();
+                    if (dispatchCts.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                tasks.Add(Task.Run(async () =>
+                {
+                    try
+                    {
+                        await HandleTrackedItemAsync(tracked, options, cancellationToken, iteration)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception exception)
+                    {
+                        Logger.LogError(exception, "Queue ack failed for item {Id}", tracked.Current.Id);
+                        Interlocked.CompareExchange(ref infrastructure, exception, null);
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                }, CancellationToken.None));
+            }
+
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+        finally
+        {
+            try
+            {
+                await renewalStopCts.CancelAsync().ConfigureAwait(false);
+                await renewalTask.ConfigureAwait(false);
+            }
+            finally
+            {
+                foreach (var tracked in trackedItems)
+                {
+                    await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                    try
+                    {
+                        if (tracked.State == TrackedItemState.Active)
+                        {
+                            tracked.State = TrackedItemState.Settling;
+                            await _queue.ReleaseAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
+                            tracked.State = TrackedItemState.Settled;
+                        }
+                    }
+                    finally
+                    {
+                        tracked.Gate.Release();
+                    }
+                }
+
+                foreach (var tracked in trackedItems)
+                {
+                    tracked.Dispose();
+                }
+            }
+        }
+
+        if (infrastructure is not null)
+        {
+            throw infrastructure;
+        }
+    }
+
+    private async Task RunRenewalLoopAsync(
+        TrackedItem[] trackedItems,
+        QueueWorkerOptions options,
+        long claimTimestamp,
+        CancellationTokenSource dispatchCts,
+        CancellationToken renewalStopToken)
+    {
+        var renewalInterval = QueueLeaseRenewal.RenewalInterval(options.LeaseDuration);
+        var nextWait = renewalInterval;
+        var consecutiveErrors = 0;
+
+        while (!renewalStopToken.IsCancellationRequested)
+        {
+            var elapsed = Context.Time.GetElapsedTime(claimTimestamp);
+            var timeUntilCap = options.MaxRenewalDuration - elapsed;
+            if (timeUntilCap <= TimeSpan.Zero)
+            {
+                TriggerCapReached(trackedItems, dispatchCts);
+                return;
+            }
+
+            var delay = nextWait < timeUntilCap ? nextWait : timeUntilCap;
+            try
+            {
+                await Context.Time.Delay(delay, renewalStopToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (renewalStopToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            elapsed = Context.Time.GetElapsedTime(claimTimestamp);
+            if (elapsed >= options.MaxRenewalDuration)
+            {
+                TriggerCapReached(trackedItems, dispatchCts);
+                return;
+            }
+
+            var acquired = new List<TrackedItem>(trackedItems.Length);
+            var hasSettling = false;
+            for (var i = 0; i < trackedItems.Length; i++)
+            {
+                var tracked = trackedItems[i];
+                if (tracked.Gate.Wait(0))
+                {
+                    if (tracked.State == TrackedItemState.Active)
+                    {
+                        acquired.Add(tracked);
+                    }
+                    else
+                    {
+                        tracked.Gate.Release();
+                    }
+                }
+                else if (tracked.State == TrackedItemState.Settling)
+                {
+                    hasSettling = true;
+                }
+            }
+
+            if (acquired.Count == 0)
+            {
+                if (!hasSettling)
+                {
+                    return;
+                }
+
+                nextWait = renewalInterval;
+                continue;
+            }
+
+            var snapshot = new WorkItem<T>[acquired.Count];
+            for (var i = 0; i < acquired.Count; i++)
+            {
+                snapshot[i] = acquired[i].Current;
+            }
+
+            var callStartTimestamp = Context.Time.GetTimestamp();
+            try
+            {
+                var renewed = await _queue.RenewLeaseBatchAsync(snapshot, options.LeaseDuration, renewalStopToken)
+                    .ConfigureAwait(false);
+
+                consecutiveErrors = 0;
+                nextWait = renewalInterval;
+                var renewedAny = false;
+                for (var i = 0; i < acquired.Count; i++)
+                {
+                    var tracked = acquired[i];
+                    if (renewed.TryGetValue(tracked.Current.Id, out var newLeaseUntil))
+                    {
+                        tracked.Current = tracked.Current with { LeaseUntil = newLeaseUntil };
+                        tracked.LeaseStartTimestamp = callStartTimestamp;
+                        renewedAny = true;
+                    }
+                    else
+                    {
+                        MarkItemLeaseLost(tracked);
+                    }
+                }
+
+                if (renewedAny)
+                {
+                    QueueLeaseRenewal.TouchHeartbeat(Context.Heartbeat, WorkerName);
+                }
+            }
+            catch (OperationCanceledException) when (renewalStopToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                consecutiveErrors++;
+                Logger.LogWarning(
+                    exception,
+                    "Transient error renewing leases for queue worker {Worker}; retrying until known lease expiry",
+                    WorkerName);
+
+                var minRemaining = TimeSpan.MaxValue;
+                var anyStillActive = false;
+                for (var i = 0; i < acquired.Count; i++)
+                {
+                    var tracked = acquired[i];
+                    var remaining = options.LeaseDuration - Context.Time.GetElapsedTime(tracked.LeaseStartTimestamp);
+                    if (remaining <= TimeSpan.Zero)
+                    {
+                        MarkItemLeaseLost(tracked);
+                    }
+                    else
+                    {
+                        anyStillActive = true;
+                        if (remaining < minRemaining)
+                        {
+                            minRemaining = remaining;
+                        }
+                    }
+                }
+
+                if (!anyStillActive && !hasSettling)
+                {
+                    return;
+                }
+
+                var remainingCap = options.MaxRenewalDuration - Context.Time.GetElapsedTime(claimTimestamp);
+                if (remainingCap <= TimeSpan.Zero)
+                {
+                    TriggerCapReached(trackedItems, dispatchCts);
+                    return;
+                }
+
+                nextWait = anyStillActive
+                    ? QueueLeaseRenewal.RetryDelay(renewalInterval, minRemaining, remainingCap, consecutiveErrors)
+                    : renewalInterval;
+            }
+            finally
+            {
+                for (var i = 0; i < acquired.Count; i++)
+                {
+                    acquired[i].Gate.Release();
+                }
+            }
+        }
+    }
+
+    private void MarkItemLeaseLost(TrackedItem tracked)
+    {
+        if (tracked.State != TrackedItemState.Active)
+        {
+            return;
+        }
+
+        tracked.State = TrackedItemState.LeaseLost;
+        Logger.LogWarning(
+            "Lease lost for item {Id} (attempt {Attempt}) in queue worker {Worker}",
+            tracked.Current.Id,
+            tracked.Current.Attempt,
+            WorkerName);
+        _telemetry?.RecordItem(WorkerName, QueueLeaseRenewal.LeaseLostOutcome);
+        tracked.CancelHandler();
+    }
+
+    private static void TriggerCapReached(TrackedItem[] trackedItems, CancellationTokenSource dispatchCts)
+    {
+        try
+        {
+            dispatchCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        for (var i = 0; i < trackedItems.Length; i++)
+        {
+            var tracked = trackedItems[i];
+            if (tracked.State == TrackedItemState.Active)
+            {
+                tracked.CapReached = true;
+                tracked.CancelHandler();
+            }
+        }
+    }
+
+    private async Task HandleTrackedItemAsync(
+        TrackedItem tracked,
+        QueueWorkerOptions options,
+        CancellationToken iterationCancellationToken,
+        ActivityContext? parent)
+    {
+        var initialItem = tracked.Current;
+        using var activity = StartItemActivity(initialItem, parent);
+        activity?.SetTag("work.item.id", initialItem.Id);
+        activity?.SetTag("work.item.attempt", initialItem.Attempt);
+        if (initialItem.PartitionKey is not null)
+        {
+            activity?.SetTag("work.item.partition", initialItem.PartitionKey);
+        }
+
+        try
+        {
+            await using var scope = _scopes.CreateAsyncScope();
+            var handler = scope.ServiceProvider.GetRequiredService<IWorkItemHandler<T>>();
+            await handler.HandleAsync(initialItem, tracked.ItemCts.Token).ConfigureAwait(false);
+
+            await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                if (tracked.State == TrackedItemState.LeaseLost)
+                {
+                    activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+                    return;
+                }
+
+                tracked.State = TrackedItemState.Settling;
+                await _queue.CompleteAsync(tracked.Current, CancellationToken.None).ConfigureAwait(false);
+                tracked.State = TrackedItemState.Settled;
+            }
+            finally
+            {
+                tracked.Gate.Release();
+            }
+
+            activity?.SetTag("work.item.outcome", "done");
+            activity?.SetStatus(ActivityStatusCode.Ok);
+            _telemetry?.RecordItem(WorkerName, "done");
+        }
+        catch (Exception) when (tracked.State == TrackedItemState.LeaseLost)
+        {
+            activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+        }
+        catch (OperationCanceledException) when (tracked.CapReached && !iterationCancellationToken.IsCancellationRequested)
+        {
+            var capException = new TimeoutException(
+                $"Work item '{initialItem.Id}' exceeded MaxRenewalDuration ({options.MaxRenewalDuration}).");
+            await SettleTrackedFailureAsync(tracked, options, capException, activity).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException && iterationCancellationToken.IsCancellationRequested)
+        {
+            await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                if (tracked.State == TrackedItemState.LeaseLost)
+                {
+                    activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+                    return;
+                }
+
+                tracked.State = TrackedItemState.Settling;
+                await _queue.ReleaseAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
+                tracked.State = TrackedItemState.Settled;
+            }
+            finally
+            {
+                tracked.Gate.Release();
+            }
+
+            activity?.SetTag("work.item.outcome", "released");
+        }
+        catch (Exception exception)
+        {
+            await SettleTrackedFailureAsync(tracked, options, exception, activity).ConfigureAwait(false);
+        }
+    }
+
+    private async Task SettleTrackedFailureAsync(
+        TrackedItem tracked,
+        QueueWorkerOptions options,
+        Exception exception,
+        Activity? activity)
+    {
+        bool permanent;
+        WorkItem<T> current;
+        string reason;
+        await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (tracked.State == TrackedItemState.LeaseLost)
+            {
+                activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+                return;
+            }
+
+            tracked.State = TrackedItemState.Settling;
+            current = tracked.Current;
+            permanent = exception is PermanentWorkItemException || current.Attempt >= options.MaxAttempts;
+            reason = string.IsNullOrWhiteSpace(exception.Message) ? exception.GetType().Name : exception.Message;
+            if (permanent)
+            {
+                Logger.LogError(exception, "Item {Id} failed permanently (attempt {Attempt}): {Reason}", current.Id, current.Attempt, reason);
+                activity?.AddException(exception);
+                activity?.SetTag("work.item.outcome", "failed");
+                activity?.SetStatus(ActivityStatusCode.Error, reason);
+                await _queue.FailAsync(current, reason, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                Logger.LogWarning(exception, "Item {Id} failed (attempt {Attempt}), released", current.Id, current.Attempt);
+                activity?.AddException(exception);
+                activity?.SetTag("work.item.outcome", "retry");
+                activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
+                await _queue.ReleaseAsync(current, RetryDelay(options, current.Attempt), CancellationToken.None).ConfigureAwait(false);
+            }
+
+            tracked.State = TrackedItemState.Settled;
+        }
+        finally
+        {
+            tracked.Gate.Release();
+        }
+
+        _telemetry?.RecordItem(WorkerName, permanent ? "failed" : "retry");
+    }
+
+    private enum TrackedItemState
+    {
+        Active,
+        Settling,
+        Settled,
+        LeaseLost,
+    }
+
+    private sealed class TrackedItem : IDisposable
+    {
+        private volatile TrackedItemState _state = TrackedItemState.Active;
+        private volatile bool _capReached;
+
+        public TrackedItem(WorkItem<T> item, long claimTimestamp, CancellationToken iterationCancellationToken)
+        {
+            Current = item;
+            LeaseStartTimestamp = claimTimestamp;
+            ItemCts = CancellationTokenSource.CreateLinkedTokenSource(iterationCancellationToken);
+        }
+
+        public WorkItem<T> Current { get; set; }
+
+        public long LeaseStartTimestamp { get; set; }
+
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+
+        public CancellationTokenSource ItemCts { get; }
+
+        public TrackedItemState State
+        {
+            get => _state;
+            set => _state = value;
+        }
+
+        public bool CapReached
+        {
+            get => _capReached;
+            set => _capReached = value;
+        }
+
+        public bool IsTerminal => _state != TrackedItemState.Active || _capReached;
+
+        public void CancelHandler()
+        {
+            try
+            {
+                ItemCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            ItemCts.Dispose();
+            Gate.Dispose();
+        }
     }
 
     private static TimeSpan RetryDelay(QueueWorkerOptions options, int attempt)
