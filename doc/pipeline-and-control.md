@@ -12,7 +12,7 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
   - `DropOldest` (evicts only the oldest *unpeeked* item so pinned batches are never corrupted)
   - `DropWrite`
 - **Pinned batch partial acknowledgment** (single active batch consumer; concurrent `PeekBatchAsync` throws `InvalidOperationException`):
-  - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order.
+  - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order. `PeekBatchAsync(maxCount, waitTimeout, cancellationToken)` waits up to `waitTimeout` and returns an empty batch with `IsCompleted = false` on timeout without pinning anything (distinguishing timeout from a completed drained queue where `IsCompleted = true`).
   - `AcknowledgeAsync(count)` completes the first `count` items and unpins any remainder at the head.
   - `DeadLetterAsync(count, reason)` moves poison items out to `IMessageDeadLetterSink<T>` (default: bounded `InMemoryDeadLetterSink<T>`).
   - `ReleaseBatchAsync()` unpins the batch for at-least-once redelivery.
@@ -20,7 +20,7 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
 ### Durable SQL Queues (`WorkerKit.Sql`)
 - `SqlQueueOptions.MaxPendingItems` (default `null` = unlimited, zero overhead): atomically enforces a cap on active (`pending` + `processing`) rows inside the enqueue transaction and throws `WorkQueueFullException` when exceeded.
 - `SqlWorkQueue<T>` overrides `CompleteBatchAsync` and `ReleaseBatchAsync` to execute batch completions and releases in a single database transaction.
-- `WorkQueueBatch.ClaimAsync(queue, max, leaseDuration)` provides the same prefix partial acknowledgment (`AcknowledgeAsync`), per-item quarantine (`FailItemAsync`), and release (`ReleaseRemainingAsync`) pattern over any `IWorkQueue<T>`.
+- `WorkQueueBatch.ClaimAsync(queue, max, leaseDuration)` (plus polling wait-timeout overloads `ClaimAsync(queue, max, leaseDuration, waitTimeout, ...)`) provides the same prefix partial acknowledgment (`AcknowledgeAsync`), per-item quarantine (`FailItemAsync`), and release (`ReleaseRemainingAsync`) pattern over any `IWorkQueue<T>`.
 
 ### Fan-Out Router (`MessageRouter<T>`)
 - `MessageRoute<T>` targets any `IWorkQueueWriter<T>` — `BoundedMemoryQueue<T>`, `InMemoryWorkQueue<T>`, or `SqlWorkQueue<T>`.
@@ -46,7 +46,7 @@ Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `W
 - Register queues with `coordinator.RegisterQueue(boundedQueue)` or `coordinator.RegisterQueue(workQueue)`.
 - Works even when `HostOptions.ServicesStopConcurrently = true`: stops `Input` workers first, calls `Complete()` on bounded queues and waits for all queues to drain, and only then cancels `Output` workers.
 
-## 3. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
+## 4. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
 
 - Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
 - Supported actions: `RestartAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `StartAsync`.
