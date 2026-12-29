@@ -73,12 +73,14 @@ public sealed class PeriodicWorkerStartupTests
         var stopped = await controller.StopAsync("startup");
         Assert.Equal(WorkerControlOutcome.Applied, stopped.Outcome);
         Assert.Equal(WorkerState.Stopped, stopped.State);
+        var timersBefore = worker.MinuteTimers;
         Assert.Equal(WorkerControlOutcome.Applied, (await controller.StartAsync("startup")).Outcome);
-        await Task.Delay(150);
+        await WaitUntil(() => worker.MinuteTimers > timersBefore);
+        await Task.Delay(50);
         Assert.Equal(1, worker.Calls);
 
         tester.Time.Advance(TimeSpan.FromSeconds(59));
-        await Task.Delay(150);
+        await Task.Delay(50);
         Assert.Equal(1, worker.Calls);
         tester.Time.Advance(TimeSpan.FromSeconds(1));
         await WaitUntil(() => worker.Calls >= 2);
@@ -124,7 +126,7 @@ public sealed class PeriodicWorkerStartupTests
                     sp.GetRequiredService<IWorkerHeartbeat>(),
                     sp.GetRequiredService<IWorkerIterationObserver>(),
                     sp.GetRequiredService<ILoggerFactory>(),
-                    sp.GetRequiredService<TimeProvider>()));
+                    new TimerCountingTimeProvider(sp.GetRequiredService<TimeProvider>(), worker)));
             });
         builder.Time.SetUtcNow(now ?? new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero));
         return builder.Build();
@@ -148,6 +150,18 @@ public sealed class PeriodicWorkerStartupTests
 
         public int StartingCalls;
 
+        private int _minuteTimers;
+
+        public int MinuteTimers => Volatile.Read(ref _minuteTimers);
+
+        public void OnTimer(TimeSpan dueTime)
+        {
+            if (dueTime == TimeSpan.FromMinutes(1))
+            {
+                Interlocked.Increment(ref _minuteTimers);
+            }
+        }
+
         public Instance Create(
             IServiceScopeFactory scopes,
             IWorkerHeartbeat heartbeat,
@@ -160,6 +174,24 @@ public sealed class PeriodicWorkerStartupTests
         }
 
 
+    }
+
+    private sealed class TimerCountingTimeProvider(TimeProvider inner, StartupWorker owner) : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => inner.LocalTimeZone;
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = inner.CreateTimer(callback, state, dueTime, period);
+            owner.OnTimer(dueTime);
+            return timer;
+        }
     }
 
     private sealed class Instance(WorkerContext context, StartupWorker owner, bool runOnStartup, Window? window) : PeriodicWorker(context)
