@@ -19,6 +19,12 @@ public sealed class WorkerCommands
 
     internal static readonly string[] BuiltInNames = ["run", "check-config", "health", "workers", "modules", "version", "help"];
 
+    /// <summary>
+    /// Grace period given to non-<c>run</c> CLI commands after SIGTERM or Ctrl+C before
+    /// <c>System.CommandLine</c> terminates the invocation (exit code 143 for SIGTERM, 130 for SIGINT).
+    /// </summary>
+    internal static readonly TimeSpan CliCommandTerminationTimeout = TimeSpan.FromSeconds(30);
+
     private readonly string[] _args;
     private readonly WorkerHostPlan _plan;
     private readonly WorkerCommandCatalog _catalog = new();
@@ -37,6 +43,7 @@ public sealed class WorkerCommands
         Recursive = true,
     };
     private RootCommand? _root;
+    private Command? _runCommand;
 
     private WorkerCommands(string[] args, WorkerAppIdentity? identity)
     {
@@ -283,7 +290,8 @@ public sealed class WorkerCommands
                 Recursive = true,
             });
         }
-        root.Add(RunCommand.Create(_plan));
+        var runCommand = RunCommand.Create(_plan);
+        root.Add(runCommand);
         root.Add(CheckConfigCommand.Create(_plan, _json));
         root.Add(HealthCommand.Create(_plan, _json));
         root.Add(WorkersCommand.Create(_plan, _json));
@@ -297,6 +305,7 @@ public sealed class WorkerCommands
         root.Add(HelpCommand.Create(() => root, identity, _json));
         root.SetAction((_, cancellationToken) => RunCommand.ExecuteAsync(_plan, cancellationToken));
         SensitiveHelp.Wrap(root, _catalog);
+        _runCommand = runCommand;
         _root = root;
         return root;
     }
@@ -304,6 +313,12 @@ public sealed class WorkerCommands
     /// <summary>
     /// Parses <paramref name="args"/> and executes the selected command against an already-built <paramref name="host"/>.
     /// </summary>
+    /// <remarks>
+    /// For <c>run</c> (including bare invocation), <c>System.CommandLine</c>'s termination timeout is disabled so the host
+    /// lifetime owns <c>SIGTERM</c>/<c>Ctrl+C</c> and honors the full <c>HostOptions:ShutdownTimeout</c>, pipeline drain,
+    /// and telemetry/log flush. Other CLI commands receive a 30-second grace period after <c>SIGTERM</c>/<c>Ctrl+C</c>
+    /// before termination (exit code 143/130).
+    /// </remarks>
     /// <param name="host">
     /// Built host whose services are used by commands and which is started when <c>run</c> (or no command) is selected.
     /// The caller remains responsible for disposing <paramref name="host"/>.
@@ -320,7 +335,10 @@ public sealed class WorkerCommands
         HostAbortSignal.Begin();
         try
         {
-            var exitCode = await Parse(args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            var parseResult = Parse(args);
+            var exitCode = await parseResult
+                .InvokeAsync(CreateInvocationConfiguration(parseResult), cancellationToken)
+                .ConfigureAwait(false);
             if (HostAbortSignal.IsAborted)
             {
                 // WebApplicationFactory<TEntryPoint> expects HostAbortedException to escape the entry point.
@@ -340,6 +358,27 @@ public sealed class WorkerCommands
             HostAbortSignal.End();
             _plan.ClearPrebuiltHost();
         }
+    }
+
+    internal bool IsRunCommand(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+        var selected = parseResult.CommandResult.Command;
+        return ReferenceEquals(selected, _root) || ReferenceEquals(selected, _runCommand);
+    }
+
+    internal InvocationConfiguration CreateInvocationConfiguration(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+        return new InvocationConfiguration
+        {
+            // For `run` (and bare invocation), disable System.CommandLine's 2-second ProcessTerminationHandler
+            // so the host's IHostLifetime (ConsoleLifetime, WindowsServiceLifetime, or SystemdLifetime) owns
+            // SIGTERM/SIGINT/Ctrl+C and honors the full HostOptions.ShutdownTimeout, two-phase pipeline drain,
+            // and telemetry/log flush. For other CLI commands (where host.RunAsync is not running), give a
+            // bounded grace period so cleanup can finish without hanging forever if a command ignores cancellation.
+            ProcessTerminationTimeout = IsRunCommand(parseResult) ? null : CliCommandTerminationTimeout,
+        };
     }
 
     /// <summary>Builds the tree and parses <paramref name="args"/>.</summary>

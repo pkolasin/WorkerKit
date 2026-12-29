@@ -173,6 +173,12 @@ public sealed class WorkerAppBuilder
     }
 
     /// <summary>Parses the original arguments and invokes the selected command.</summary>
+    /// <remarks>
+    /// For <c>run</c> (including bare invocation), <c>System.CommandLine</c>'s termination timeout is disabled so the host
+    /// lifetime owns <c>SIGTERM</c>/<c>Ctrl+C</c> and honors the full <c>HostOptions:ShutdownTimeout</c>, pipeline drain,
+    /// and telemetry/log flush. Other CLI commands receive a 30-second grace period after <c>SIGTERM</c>/<c>Ctrl+C</c>
+    /// before termination (exit code 143/130).
+    /// </remarks>
     /// <param name="cancellationToken">Token passed to command invocation. The parameter default is <see langword="default"/>.</param>
     /// <returns>The command's exit code.</returns>
     /// <exception cref="InvalidOperationException">The application has already been run.</exception>
@@ -184,7 +190,10 @@ public sealed class WorkerAppBuilder
         }
 
         _started = true;
-        return await _commands.Parse(_args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        var parseResult = _commands.Parse(_args);
+        return await parseResult
+            .InvokeAsync(_commands.CreateInvocationConfiguration(parseResult), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     internal void EnsureNotStarted() => EnsureOpen();
