@@ -52,16 +52,13 @@ public sealed class PrimaryOutputWorker : ContinuousWorker
                         {
                             await _queues.Primary.AcknowledgeAsync(processedInBatch, cancellationToken).ConfigureAwait(false);
                             processedInBatch = 0;
-                            // Re-peek so the poison item is at the head of the active batch.
-                            break;
                         }
 
                         await _queues.Primary.DeadLetterAsync(1, "Malformed payload prefix 'BAD:'", cancellationToken)
                             .ConfigureAwait(false);
-                        await _queues.Primary.ReleaseBatchAsync(cancellationToken).ConfigureAwait(false);
                         Logger.LogWarning("Dead-lettered malformed message from {Source}", item.Source);
                         ReportActivity();
-                        break;
+                        continue;
                     }
 
                     _sink.PrimaryProcessed.Enqueue(item);
