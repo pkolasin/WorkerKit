@@ -82,6 +82,7 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
     private TimeSpan? _idle;
     private TimeSpan? _nextBatchDelay;
     private int _consecutiveBatchFailures;
+    private int _warnedAutoRenewIgnored;
 
     /// <summary>Creates a batch queue worker backed by <see cref="IWorkQueue{T}"/> (supports competing consumers).</summary>
     /// <param name="context">Shared worker infrastructure services.</param>
@@ -149,9 +150,21 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
     /// <inheritdoc />
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        if (_batchQueue is not null && IsEnabled)
+        if (IsEnabled)
         {
-            BatchQueueConsumerRegistry.Acquire(_batchQueue, _batchQueue.Name, this, WorkerName);
+            var options = Options.Get(WorkerName);
+            if (_batchQueue is not null)
+            {
+                BatchQueueConsumerRegistry.Acquire(_batchQueue, _batchQueue.Name, this, WorkerName);
+                if (options.AutoRenewLease)
+                {
+                    WarnAutoRenewIgnoredOnBatchQueue();
+                }
+            }
+            else if (_workQueue is not null && options.AutoRenewLease)
+            {
+                QueueLeaseRenewal.EnsureSupported(_workQueue, WorkerName);
+            }
         }
 
         return base.StartAsync(cancellationToken);
@@ -273,6 +286,12 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
     private async Task<int> RunWorkQueueOnceAsync(CancellationToken cancellationToken)
     {
         var options = Options.Get(WorkerName);
+        if (options.AutoRenewLease)
+        {
+            QueueLeaseRenewal.EnsureSupported(_workQueue!, WorkerName);
+        }
+
+        var claimTimestamp = Context.Time.GetTimestamp();
         var items = await _workQueue!.ClaimAsync(options.BatchSize, options.LeaseDuration, cancellationToken)
             .ConfigureAwait(false);
 
@@ -288,7 +307,21 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
         }
 
         _idleTracker.RecordActivity();
-        var batch = new QueueBatchContext<T>(_workQueue, items);
+        if (!options.AutoRenewLease)
+        {
+            return await RunWorkQueueBatchDirectAsync(items, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await RunWorkQueueBatchWithRenewalAsync(items, options, claimTimestamp, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<int> RunWorkQueueBatchDirectAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        QueueWorkerOptions options,
+        CancellationToken cancellationToken)
+    {
+        var batch = new QueueBatchContext<T>(_workQueue!, items);
         try
         {
             await ProcessBatchAsync(batch, cancellationToken).ConfigureAwait(false);
@@ -324,9 +357,242 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
         return batch.CompletedCount;
     }
 
+    private async Task<int> RunWorkQueueBatchWithRenewalAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        QueueWorkerOptions options,
+        long claimTimestamp,
+        CancellationToken cancellationToken)
+    {
+        QueueLeaseRenewal.TouchHeartbeat(Context.Heartbeat, WorkerName);
+
+        using var batchCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var renewalStopCts = new CancellationTokenSource();
+        var batch = new QueueBatchContext<T>(_workQueue!, items, batchCts.Token);
+        var renewalState = new BatchRenewalState();
+        var renewalTask = RunBatchRenewalLoopAsync(
+            batch,
+            options,
+            claimTimestamp,
+            batchCts,
+            renewalState,
+            renewalStopCts.Token);
+
+        Exception? handlerException = null;
+        try
+        {
+            await ProcessBatchAsync(batch, batchCts.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            handlerException = exception;
+        }
+        finally
+        {
+            await renewalStopCts.CancelAsync().ConfigureAwait(false);
+            await renewalTask.ConfigureAwait(false);
+        }
+
+        if (batch.IsLeaseLost)
+        {
+            await batch.ReleaseStillHeldOnLeaseLostAsync().ConfigureAwait(false);
+            NoteIdle(options, empty: false);
+            return batch.CompletedCount;
+        }
+
+        if (renewalState.CapReached && !cancellationToken.IsCancellationRequested)
+        {
+            var capException = new TimeoutException(
+                $"Batch processing in worker '{WorkerName}' exceeded MaxRenewalDuration ({options.MaxRenewalDuration}).");
+            await batch.FailOrRetryRemainingAsync(
+                capException,
+                options,
+                _consecutiveBatchFailures,
+                value => _consecutiveBatchFailures = value).ConfigureAwait(false);
+            NoteIdle(options, empty: false);
+            throw capException;
+        }
+
+        if (handlerException is OperationCanceledException && cancellationToken.IsCancellationRequested)
+        {
+            await batch.ReleaseRemainingOnCancelAsync().ConfigureAwait(false);
+            throw handlerException;
+        }
+
+        if (handlerException is not null)
+        {
+            await batch.FailOrRetryRemainingAsync(
+                handlerException,
+                options,
+                _consecutiveBatchFailures,
+                value => _consecutiveBatchFailures = value).ConfigureAwait(false);
+            NoteIdle(options, empty: false);
+            throw handlerException;
+        }
+
+        await batch.CompleteRemainingAsync(cancellationToken).ConfigureAwait(false);
+
+        if (batch.HasReleasedItems)
+        {
+            _idle = batch.RequestedReleaseDelay is { } delay && delay > TimeSpan.Zero
+                ? delay
+                : options.MinIdleDelay;
+        }
+        else
+        {
+            NoteIdle(options, empty: false);
+        }
+
+        return batch.CompletedCount;
+    }
+
+    private async Task RunBatchRenewalLoopAsync(
+        QueueBatchContext<T> batch,
+        QueueWorkerOptions options,
+        long claimTimestamp,
+        CancellationTokenSource batchCts,
+        BatchRenewalState state,
+        CancellationToken renewalStopToken)
+    {
+        var renewalInterval = QueueLeaseRenewal.RenewalInterval(options.LeaseDuration);
+        var nextWait = renewalInterval;
+        var leaseStartTimestamp = claimTimestamp;
+        var consecutiveErrors = 0;
+
+        while (!renewalStopToken.IsCancellationRequested)
+        {
+            var elapsed = Context.Time.GetElapsedTime(claimTimestamp);
+            var timeUntilCap = options.MaxRenewalDuration - elapsed;
+            if (timeUntilCap <= TimeSpan.Zero)
+            {
+                state.CapReached = true;
+                CancelSafely(batchCts);
+                return;
+            }
+
+            var delay = nextWait < timeUntilCap ? nextWait : timeUntilCap;
+            try
+            {
+                await Context.Time.Delay(delay, renewalStopToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (renewalStopToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            elapsed = Context.Time.GetElapsedTime(claimTimestamp);
+            if (elapsed >= options.MaxRenewalDuration)
+            {
+                state.CapReached = true;
+                CancelSafely(batchCts);
+                return;
+            }
+
+            var callStartTimestamp = Context.Time.GetTimestamp();
+            try
+            {
+                var outcome = await batch.RenewRemainingAsync(options.LeaseDuration, renewalStopToken)
+                    .ConfigureAwait(false);
+                if (!outcome.HasRemaining)
+                {
+                    return;
+                }
+
+                consecutiveErrors = 0;
+                nextWait = renewalInterval;
+                if (outcome.LostItems.Length > 0)
+                {
+                    RecordBatchLeaseLost(outcome.LostItems);
+                    CancelSafely(batchCts);
+                    return;
+                }
+
+                if (outcome.RenewedCount > 0)
+                {
+                    leaseStartTimestamp = callStartTimestamp;
+                    QueueLeaseRenewal.TouchHeartbeat(Context.Heartbeat, WorkerName);
+                }
+            }
+            catch (OperationCanceledException) when (renewalStopToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                consecutiveErrors++;
+                Logger.LogWarning(
+                    exception,
+                    "Transient error renewing leases for batch queue worker {Worker}; retrying until known lease expiry",
+                    WorkerName);
+
+                var remainingLease = options.LeaseDuration - Context.Time.GetElapsedTime(leaseStartTimestamp);
+                if (remainingLease <= TimeSpan.Zero)
+                {
+                    var lostItems = await batch.MarkAllRemainingLeaseLostAsync().ConfigureAwait(false);
+                    RecordBatchLeaseLost(lostItems);
+                    CancelSafely(batchCts);
+                    return;
+                }
+
+                var remainingCap = options.MaxRenewalDuration - Context.Time.GetElapsedTime(claimTimestamp);
+                if (remainingCap <= TimeSpan.Zero)
+                {
+                    state.CapReached = true;
+                    CancelSafely(batchCts);
+                    return;
+                }
+
+                nextWait = QueueLeaseRenewal.RetryDelay(renewalInterval, remainingLease, remainingCap, consecutiveErrors);
+            }
+        }
+    }
+
+    private void RecordBatchLeaseLost(WorkItem<T>[] lostItems)
+    {
+        for (var i = 0; i < lostItems.Length; i++)
+        {
+            var item = lostItems[i];
+            Logger.LogWarning(
+                "Lease lost for item {Id} (attempt {Attempt}) in batch queue worker {Worker}; cancelling batch",
+                item.Id,
+                item.Attempt,
+                WorkerName);
+            Context.Telemetry?.RecordItem(WorkerName, QueueLeaseRenewal.LeaseLostOutcome);
+        }
+    }
+
+    private void WarnAutoRenewIgnoredOnBatchQueue()
+    {
+        if (Interlocked.Exchange(ref _warnedAutoRenewIgnored, 1) == 0)
+        {
+            Logger.LogWarning(
+                "AutoRenewLease is enabled for batch queue worker {Worker}, but IBatchMessageQueue<T> does not use leases; automatic lease renewal will be ignored",
+                WorkerName);
+        }
+    }
+
+    private static void CancelSafely(CancellationTokenSource cts)
+    {
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private sealed class BatchRenewalState
+    {
+        public volatile bool CapReached;
+    }
+
     private async Task<int> RunBatchQueueOnceAsync(CancellationToken cancellationToken)
     {
         var options = Options.Get(WorkerName);
+        if (options.AutoRenewLease)
+        {
+            WarnAutoRenewIgnoredOnBatchQueue();
+        }
         var now = Context.Time.GetUtcNow();
         var peekWait = _directBatchCall.Value
             ? TimeSpan.Zero

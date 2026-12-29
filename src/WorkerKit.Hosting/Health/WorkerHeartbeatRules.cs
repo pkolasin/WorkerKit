@@ -21,15 +21,24 @@ public static class WorkerHeartbeatRules
     /// <param name="now">Instant compared with registration and last success.</param>
     /// <returns><see cref="HealthStatus.Healthy"/>, <see cref="HealthStatus.Degraded"/>, or <see cref="HealthStatus.Unhealthy"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="worker"/> is null.</exception>
-    public static HealthStatus Evaluate(WorkerHeartbeatSnapshot worker, DateTimeOffset now)
+    public static HealthStatus Evaluate(WorkerHeartbeatSnapshot worker, DateTimeOffset now) =>
+        EvaluateWithLiveness(worker, now, lastAlive: null);
+
+    internal static HealthStatus EvaluateWithLiveness(WorkerHeartbeatSnapshot worker, DateTimeOffset now, DateTimeOffset? lastAlive)
     {
         ArgumentNullException.ThrowIfNull(worker);
-        if (worker.LastSuccess is null && now - worker.Registered < worker.Grace)
+        var lastActivity = worker.LastSuccess;
+        if (lastAlive is { } alive && (lastActivity is null || alive > lastActivity))
+        {
+            lastActivity = alive;
+        }
+
+        if (lastActivity is null && now - worker.Registered < worker.Grace)
         {
             return HealthStatus.Healthy;
         }
 
-        if (now - (worker.LastSuccess ?? worker.Registered) > worker.Grace)
+        if (now - (lastActivity ?? worker.Registered) > worker.Grace)
         {
             return HealthStatus.Unhealthy;
         }
