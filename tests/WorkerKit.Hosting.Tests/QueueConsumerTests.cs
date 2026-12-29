@@ -819,15 +819,15 @@ public sealed class QueueConsumerTests
     }
 
     [Fact]
-    public async Task QueueBatchContext_custom_IBatchMessageQueue_defers_prefix_ack_without_unpinning()
+    public async Task QueueBatchContext_custom_IBatchMessageQueue_supports_immediate_prefix_ack_and_dead_letter()
     {
         var tempDir = CreateTempDir("wk-cursor-custom-");
         try
         {
-            var customQueue = new SimpleCustomBatchQueue(["a", "b", "c", "d"]);
-            using var host = CreateBatchTestHost(tempDir, "cursor-custom-worker", new QueueWorkerOptions { BatchSize = 4 });
+            var customQueue = new SimpleCustomBatchQueue(["a", "b", "c", "d", "e"]);
+            using var host = CreateBatchTestHost(tempDir, "cursor-custom-worker", new QueueWorkerOptions { BatchSize = 5 });
 
-            // Partial ack then ReleaseRemainingAsync commits prefix and unpins remainder in one AcknowledgeAsync call
+            // Partial ack commits immediately, keeps remainder pinned, and ReleaseRemainingAsync releases the rest
             var worker1 = new DelegateBoundedBatchWorker(
                 host.Services.GetRequiredService<WorkerContext>(),
                 "cursor-custom-worker",
@@ -836,17 +836,18 @@ public sealed class QueueConsumerTests
                 async (batch, ct) =>
                 {
                     await batch.AcknowledgeAsync(2, ct);
-                    Assert.Equal(0, customQueue.AcknowledgeCalls);
+                    Assert.Equal(1, customQueue.AcknowledgeCalls);
+                    Assert.Equal(2, customQueue.LastAcknowledgeCount);
+                    Assert.Equal(3, customQueue.PinnedCount);
                     await batch.ReleaseRemainingAsync(cancellationToken: ct);
                 });
 
             var r1 = await worker1.RunBatchAsync();
             Assert.Equal(WorkerIterationStatus.Succeeded, r1.Status);
-            Assert.Equal(1, customQueue.AcknowledgeCalls);
-            Assert.Equal(2, customQueue.LastAcknowledgeCount);
-            Assert.Equal(["c", "d"], customQueue.RemainingPayloads);
+            Assert.Equal(0, customQueue.PinnedCount);
+            Assert.Equal(["c", "d", "e"], customQueue.RemainingPayloads);
 
-            // Partial ack followed by DeadLetterAsync throws NotSupportedException on custom queue without prefix-ack support
+            // Partial ack followed directly by DeadLetterAsync works without special-casing on custom IBatchMessageQueue<T>
             var worker2 = new DelegateBoundedBatchWorker(
                 host.Services.GetRequiredService<WorkerContext>(),
                 "cursor-custom-worker",
@@ -855,11 +856,15 @@ public sealed class QueueConsumerTests
                 async (batch, ct) =>
                 {
                     await batch.AcknowledgeAsync(1, ct);
-                    await Assert.ThrowsAsync<NotSupportedException>(() => batch.DeadLetterAsync(1, "poison", ct));
+                    await batch.DeadLetterAsync(1, "poison", ct);
+                    // Remaining item "e" is completed by default on normal return
                 });
 
             var r2 = await worker2.RunBatchAsync();
             Assert.Equal(WorkerIterationStatus.Succeeded, r2.Status);
+            Assert.Equal(4, customQueue.CompletedCount);
+            Assert.Equal(1, customQueue.DeadLetteredCount);
+            Assert.Equal(0, customQueue.PinnedCount);
             Assert.Empty(customQueue.RemainingPayloads);
         }
         finally
@@ -899,6 +904,7 @@ public sealed class QueueConsumerTests
 
         public int AcknowledgeCalls { get; private set; }
         public int LastAcknowledgeCount { get; private set; }
+        public int PinnedCount => _pinned;
         public string[] RemainingPayloads => _items.ToArray();
 
         public string Name => "custom-batch";
@@ -943,7 +949,7 @@ public sealed class QueueConsumerTests
             LastAcknowledgeCount = count;
             _items.RemoveRange(0, count);
             CompletedCount += count;
-            _pinned = 0;
+            _pinned -= count;
             return ValueTask.CompletedTask;
         }
 

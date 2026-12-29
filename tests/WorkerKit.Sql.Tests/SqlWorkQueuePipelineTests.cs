@@ -77,7 +77,7 @@ public sealed class SqlWorkQueuePipelineTests
 
             await queue.EnqueueBatchAsync([("m1", null), ("m2", null), ("m3", null), ("m4", null)]);
 
-            // Claim 4, fail index 2 ("m3"), then AcknowledgeAsync(2) -> completes m1 & m2, releases m4!
+            // Claim 4, fail index 2 ("m3"), then AcknowledgeAsync(2) -> completes m1 & m2, leaves m4 open until ReleaseRemainingAsync
             var batch = await WorkQueueBatch.ClaimAsync(queue, max: 4, TimeSpan.FromMinutes(1));
             Assert.Equal(4, batch.Items.Count);
 
@@ -85,6 +85,9 @@ public sealed class SqlWorkQueuePipelineTests
             Assert.Equal(3, batch.RemainingCount);
 
             await batch.AcknowledgeAsync(2);
+            Assert.Equal(1, batch.RemainingCount);
+
+            await batch.ReleaseRemainingAsync();
             Assert.Equal(0, batch.RemainingCount);
 
             var dead = await queue.GetDeadLettersAsync();

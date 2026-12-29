@@ -24,7 +24,6 @@ public sealed class QueueBatchContext<T>
     private int _headIndex;
     private int _remaining;
     private int _completedCount;
-    private int _deferredBatchAckCount;
 
     internal QueueBatchContext(
         IWorkQueue<T> workQueue,
@@ -102,11 +101,9 @@ public sealed class QueueBatchContext<T>
     /// <returns>A task that completes when the prefix has been acknowledged.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative or greater than <see cref="RemainingCount"/>.</exception>
     /// <remarks>
-    /// On <see cref="IWorkQueue{T}"/> and <see cref="BoundedMemoryQueue{T}"/>, the acknowledged prefix is completed and removed immediately
+    /// On both <see cref="IWorkQueue{T}"/> and <see cref="IBatchMessageQueue{T}"/>, the acknowledged prefix is completed and removed immediately
     /// while the remainder stays claimed or pinned (and when automatic lease renewal is active on <see cref="IWorkQueue{T}"/>, acknowledged
-    /// prefixes stop being renewed while unsettled remainders keep renewing). On custom <see cref="IBatchMessageQueue{T}"/> implementations
-    /// that only expose batch-ending <see cref="IBatchMessageQueue{T}.AcknowledgeAsync"/>, partial prefix acknowledgments are deferred until
-    /// the batch finishes or releases so the remaining items stay pinned without being released and re-peeked.
+    /// prefixes stop being renewed while unsettled remainders keep renewing).
     /// </remarks>
     public async Task AcknowledgeAsync(int count, CancellationToken cancellationToken = default)
     {
@@ -132,20 +129,7 @@ public sealed class QueueBatchContext<T>
 
             if (_batchQueue is not null)
             {
-                if (_batchQueue is BoundedMemoryQueue<T> bounded)
-                {
-                    await bounded.AcknowledgePrefixAsync(count, cancellationToken).ConfigureAwait(false);
-                }
-                else if (count == _remaining)
-                {
-                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount + count, cancellationToken).ConfigureAwait(false);
-                    _deferredBatchAckCount = 0;
-                }
-                else
-                {
-                    // Custom IBatchMessageQueue<T>.AcknowledgeAsync unpins the remainder; defer until batch end or release.
-                    _deferredBatchAckCount += count;
-                }
+                await _batchQueue.AcknowledgeAsync(count, cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -174,10 +158,6 @@ public sealed class QueueBatchContext<T>
     /// <returns>A task that completes when the items have been dead-lettered.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is less than 1 or greater than <see cref="RemainingCount"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="reason"/> is null or whitespace.</exception>
-    /// <exception cref="NotSupportedException">
-    /// Called after a partial <see cref="AcknowledgeAsync"/> on a custom <see cref="IBatchMessageQueue{T}"/> that does not support
-    /// in-place prefix acknowledgment without unpinning the remainder.
-    /// </exception>
     public async Task DeadLetterAsync(int count, string reason, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
@@ -199,12 +179,6 @@ public sealed class QueueBatchContext<T>
 
             if (_batchQueue is not null)
             {
-                if (_deferredBatchAckCount > 0)
-                {
-                    throw new NotSupportedException(
-                        "DeadLetterAsync cannot follow a partial AcknowledgeAsync in the same batch on a custom IBatchMessageQueue<T> implementation that does not support in-place prefix acknowledgment. Use BoundedMemoryQueue<T> or IWorkQueue<T>.");
-                }
-
                 await _batchQueue.DeadLetterAsync(count, reason, cancellationToken).ConfigureAwait(false);
             }
             else
@@ -251,15 +225,7 @@ public sealed class QueueBatchContext<T>
 
             if (_batchQueue is not null)
             {
-                if (_deferredBatchAckCount > 0)
-                {
-                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
-                    _deferredBatchAckCount = 0;
-                }
-                else
-                {
-                    await _batchQueue.ReleaseBatchAsync(cancellationToken).ConfigureAwait(false);
-                }
+                await _batchQueue.ReleaseBatchAsync(cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -282,23 +248,6 @@ public sealed class QueueBatchContext<T>
     {
         if (_remaining == 0)
         {
-            if (_deferredBatchAckCount > 0 && _batchQueue is not null)
-            {
-                await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
-                {
-                    if (_deferredBatchAckCount > 0)
-                    {
-                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, cancellationToken).ConfigureAwait(false);
-                        _deferredBatchAckCount = 0;
-                    }
-                }
-                finally
-                {
-                    _settlementGate.Release();
-                }
-            }
-
             return;
         }
 
@@ -316,12 +265,6 @@ public sealed class QueueBatchContext<T>
         {
             if (_remaining == 0)
             {
-                if (_deferredBatchAckCount > 0 && _batchQueue is not null)
-                {
-                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                    _deferredBatchAckCount = 0;
-                }
-
                 return;
             }
 
@@ -334,33 +277,13 @@ public sealed class QueueBatchContext<T>
                 var nextFailures = consecutiveBatchFailures + 1;
                 if (exception is PermanentWorkItemException || nextFailures >= options.MaxAttempts)
                 {
-                    if (_deferredBatchAckCount > 0)
-                    {
-                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                        _deferredBatchAckCount = 0;
-                        setConsecutiveBatchFailures(nextFailures);
-                        HasReleasedItems = true;
-                        RequestedReleaseDelay = ComputeRetryDelay(options, nextFailures);
-                    }
-                    else
-                    {
-                        await _batchQueue.DeadLetterAsync(_remaining, reason, CancellationToken.None).ConfigureAwait(false);
-                        setConsecutiveBatchFailures(0);
-                        HasAcknowledgedOrDeadLettered = true;
-                    }
+                    await _batchQueue.DeadLetterAsync(_remaining, reason, CancellationToken.None).ConfigureAwait(false);
+                    setConsecutiveBatchFailures(0);
+                    HasAcknowledgedOrDeadLettered = true;
                 }
                 else
                 {
-                    if (_deferredBatchAckCount > 0)
-                    {
-                        await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                        _deferredBatchAckCount = 0;
-                    }
-                    else
-                    {
-                        await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
-                    }
-
+                    await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
                     setConsecutiveBatchFailures(nextFailures);
                     HasReleasedItems = true;
                     RequestedReleaseDelay = ComputeRetryDelay(options, nextFailures);
@@ -408,26 +331,12 @@ public sealed class QueueBatchContext<T>
         {
             if (_remaining == 0)
             {
-                if (_deferredBatchAckCount > 0 && _batchQueue is not null)
-                {
-                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                    _deferredBatchAckCount = 0;
-                }
-
                 return;
             }
 
             if (_batchQueue is not null)
             {
-                if (_deferredBatchAckCount > 0)
-                {
-                    await _batchQueue.AcknowledgeAsync(_deferredBatchAckCount, CancellationToken.None).ConfigureAwait(false);
-                    _deferredBatchAckCount = 0;
-                }
-                else
-                {
-                    await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
-                }
+                await _batchQueue.ReleaseBatchAsync(CancellationToken.None).ConfigureAwait(false);
             }
             else
             {
