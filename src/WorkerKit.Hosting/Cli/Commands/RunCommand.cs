@@ -66,7 +66,22 @@ internal static class RunCommand
 
             try
             {
-                await host.RunAsync(cancellationToken).ConfigureAwait(false);
+                if (testServer)
+                {
+                    // IHost.RunAsync disposes the host in its finally block, also when startup fails. On
+                    // WebApplicationFactory<TEntryPoint> the captured host is still needed afterwards:
+                    // DeferredHost.StartAsync resolves IHostApplicationLifetime from its services before it
+                    // observes the entry point failure. Disposing here races with that call and replaces the
+                    // startup exception with ObjectDisposedException. Start and wait without disposing; the
+                    // factory (or the owner of a prebuilt host) disposes the host later.
+                    await host.StartAsync(cancellationToken).ConfigureAwait(false);
+                    await host.WaitForShutdownAsync(cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await host.RunAsync(cancellationToken).ConfigureAwait(false);
+                }
+
                 return ExitCodes.Success;
             }
             catch (OperationCanceledException)
@@ -118,7 +133,9 @@ internal static class RunCommand
         finally
         {
             // The test host captured by WebApplicationFactory keeps using the service provider after the abort.
-            if (ownsHost && !aborted)
+            // On TestServer it also needs the provider after a startup failure, so the entry point can report
+            // the original exception; the factory disposes the captured host.
+            if (ownsHost && !aborted && !(testServer && HostAbortSignal.Failure is not null))
             {
                 host?.Dispose();
             }

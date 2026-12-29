@@ -49,6 +49,8 @@ public static class WebApplicationExtensions
         // aborts the entry point with HostAbortedException. The captured host keeps using the service provider,
         // so the application must not be disposed when that exception propagates.
         var aborted = false;
+        var testServerHost = IsTestServer(app.Services);
+        var startupFailed = false;
         try
         {
             var root = commands.Build();
@@ -83,12 +85,33 @@ public static class WebApplicationExtensions
             aborted = true;
             throw;
         }
+        catch
+        {
+            // RunCommand rethrows startup failures on TestServer so WebApplicationFactory<TEntryPoint> can
+            // surface them. The captured host must stay undisposed until DeferredHost.StartAsync has read
+            // its services and observed the failure; disposing here races with that call and replaces the
+            // startup exception with ObjectDisposedException for IServiceProvider.
+            startupFailed = true;
+            throw;
+        }
         finally
         {
-            if (!aborted)
+            if (!aborted && !(testServerHost && startupFailed))
             {
                 await app.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private const string TestServerTypeName = "Microsoft.AspNetCore.TestHost.TestServer";
+
+    /// <summary>
+    /// True when <paramref name="services"/> hosts ASP.NET Core on <c>Microsoft.AspNetCore.TestHost.TestServer</c>.
+    /// </summary>
+    private static bool IsTestServer(IServiceProvider services)
+    {
+        var server = services.GetService(typeof(Microsoft.AspNetCore.Hosting.Server.IServer));
+        return server is not null
+            && string.Equals(server.GetType().FullName, TestServerTypeName, StringComparison.Ordinal);
     }
 }
