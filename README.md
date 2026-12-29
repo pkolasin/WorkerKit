@@ -269,7 +269,7 @@ ExampleHost also registers three `ScheduledWorker` samples: `forecast-summary` (
 
 ## Add a queue worker
 
-A queue connector subclasses `QueueWorker<T>` instead of writing its own loop. `PeriodicWorker` and `ForecastWorker` stay as they are. Core only defines the contract: `IWorkQueue<T>`, `WorkItem<T>`, `IWorkItemHandler<T>`, and `PermanentWorkItemException`. The skeleton does not reference RabbitMQ, Azure Service Bus, or any other broker. The outbound sample uses MQTTnet only inside `samples/Outbound`, which is not packed.
+A queue connector subclasses `QueueWorker<T>` (per-item via `IWorkItemHandler<T>`) or `BatchQueueWorker<T>` (whole-batch via `ProcessBatchAsync` over `IWorkQueue<T>` or `IBatchMessageQueue<T>`, registered with `AddBatchQueueWorker<TWorker, TPayload>`) instead of writing its own loop. Both support optional `QueueWorkerOptions.IdleTimeout` / `IdleMode` with `OnIdleAsync` for keep-alive pings or idle connection cleanup. `PeriodicWorker` and `ForecastWorker` stay as they are. Core only defines the contract: `IWorkQueue<T>`, `WorkItem<T>`, `IWorkItemHandler<T>`, and `PermanentWorkItemException`. The skeleton does not reference RabbitMQ, Azure Service Bus, or any other broker. The outbound sample uses MQTTnet only inside `samples/Outbound`, which is not packed.
 
 Claim leases a batch. Complete runs only after the handler has stored its result. Release puts the item back, with an optional delay, on a transient error or on shutdown. Fail quarantines it. A lease that expires is claimed again, so delivery is at-least-once and the handler must be idempotent. Order is not guaranteed. Items that share a `PartitionKey` are not leased at the same time, which is what makes `MaxConcurrency` greater than 1 safe for that key.
 

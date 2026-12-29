@@ -616,3 +616,10 @@ static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator !=(WorkerKit.
 static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator ==(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? left, WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerControlResult.operator !=(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
 static WorkerKit.Abstractions.Workers.WorkerControlResult.operator ==(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
+WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueIdleMode.OncePerIdlePeriod = 1 -> WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueIdleMode.Repeat = 0 -> WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.get -> WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.get -> System.TimeSpan?
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.set -> void

@@ -18,7 +18,7 @@ Packages: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCor
 ## Guides
 
 - [Worker hierarchy and continuous workers](https://github.com/pkolasin/WorkerKit/blob/main/doc/continuous-workers.md): `WorkerBase`, `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `ContinuousWorker`, configured instances, status
-- [Pipeline, shutdown, and IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, shutdown drain, `IWorkerController`, local IPC
+- [Pipeline, shutdown, and IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, `BatchQueueWorker<T>`, `IdleTimeout`/`OnIdleAsync`, shutdown drain, `IWorkerController`, local IPC
 - [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): `help --markdown` of the example host
 - [HTTP and AOT REST clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md)
 - [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)

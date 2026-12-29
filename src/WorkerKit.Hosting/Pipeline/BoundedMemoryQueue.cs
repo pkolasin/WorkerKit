@@ -312,22 +312,46 @@ public sealed class BoundedMemoryQueue<T> : IBatchMessageQueue<T>, IWorkQueueWri
     }
 
     /// <inheritdoc />
-    public async ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken = default)
+    public ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount) =>
+        PeekBatchAsync(maxCount, Timeout.InfiniteTimeSpan, CancellationToken.None);
+
+    /// <inheritdoc />
+    public ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken) =>
+        PeekBatchAsync(maxCount, Timeout.InfiniteTimeSpan, cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<MessageBatch<T>> PeekBatchAsync(
+        int maxCount,
+        TimeSpan waitTimeout,
+        CancellationToken cancellationToken = default)
     {
         if (maxCount < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(maxCount), "maxCount must be at least 1.");
         }
 
+        if (waitTimeout < TimeSpan.Zero && waitTimeout != Timeout.InfiniteTimeSpan)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(waitTimeout),
+                "waitTimeout must be non-negative or Timeout.InfiniteTimeSpan.");
+        }
+
+        DateTimeOffset? deadline = waitTimeout == Timeout.InfiniteTimeSpan
+            ? null
+            : _timeProvider.GetUtcNow() + waitTimeout;
+
         while (true)
         {
             TaskCompletionSource<bool>? waiter = null;
+            TimeSpan remaining = Timeout.InfiniteTimeSpan;
+
             lock (_gate)
             {
                 if (_hasActiveBatch)
                 {
                     throw new InvalidOperationException(
-                        "A batch is already pinned on this queue. BoundedMemoryQueue supports a single active batch consumer at a time.");
+                        $"Queue '{Name}' already has an active pinned batch. BoundedMemoryQueue supports only a single active consumer to preserve strict FIFO ordering and partial acknowledgment. For competing consumers, use IWorkQueue<T> (InMemoryWorkQueue<T> or SqlWorkQueue<T>); for fan-out to multiple independent consumers, use MessageRouter<T> with a separate BoundedMemoryQueue<T> per consumer.");
                 }
 
                 if (_items.Count > 0)
@@ -352,10 +376,33 @@ public sealed class BoundedMemoryQueue<T> : IBatchMessageQueue<T>, IWorkQueueWri
                     return new MessageBatch<T>([], _batchId, IsCompleted: true);
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (deadline is { } dl)
+                {
+                    remaining = dl - _timeProvider.GetUtcNow();
+                    if (remaining <= TimeSpan.Zero)
+                    {
+                        return new MessageBatch<T>([], _batchId, IsCompleted: false);
+                    }
+                }
+
                 waiter = CreateWaiterLocked(_readWaiters);
             }
 
-            await WaitWithCancellationAsync(waiter, cancellationToken).ConfigureAwait(false);
+            if (deadline is not null)
+            {
+                using var timer = _timeProvider.CreateTimer(
+                    static state => ((TaskCompletionSource<bool>)state!).TrySetResult(false),
+                    waiter,
+                    remaining,
+                    Timeout.InfiniteTimeSpan);
+                await WaitWithCancellationAsync(waiter, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await WaitWithCancellationAsync(waiter, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -395,6 +442,55 @@ public sealed class BoundedMemoryQueue<T> : IBatchMessageQueue<T>, IWorkQueueWri
             if (_items.Count > 0)
             {
                 SignalOneLocked(_readWaiters);
+            }
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Removes the first <paramref name="count"/> pinned items as completed while keeping any remaining
+    /// items pinned in the active batch. Ends the active batch when all pinned items have been handled.
+    /// </summary>
+    internal ValueTask AcknowledgePrefixAsync(int count, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (count < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Acknowledge count must not be negative.");
+        }
+
+        lock (_gate)
+        {
+            if (!_hasActiveBatch)
+            {
+                throw new InvalidOperationException("No active batch to acknowledge.");
+            }
+
+            if (count > _pinnedCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), $"Cannot acknowledge {count} items when only {_pinnedCount} are pinned.");
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                _items.RemoveFirst();
+            }
+
+            if (count > 0)
+            {
+                Interlocked.Add(ref _completedCount, count);
+                SignalManyLocked(_writeWaiters, count);
+            }
+
+            _pinnedCount -= count;
+            if (_pinnedCount == 0)
+            {
+                _hasActiveBatch = false;
+                if (_items.Count > 0)
+                {
+                    SignalOneLocked(_readWaiters);
+                }
             }
         }
 

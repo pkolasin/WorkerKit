@@ -79,6 +79,16 @@ public sealed class QueueWorkerOptionsValidator(IOptionsMonitor<HealthOptions> h
             }
         }
 
+        if (options.IdleTimeout is { } idleTimeout && idleTimeout <= TimeSpan.Zero)
+        {
+            errors.Add($"{prefix}:IdleTimeout must be positive when set.");
+        }
+
+        if (!Enum.IsDefined(options.IdleMode))
+        {
+            errors.Add($"{prefix}:IdleMode '{options.IdleMode}' is not a valid QueueIdleMode.");
+        }
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 

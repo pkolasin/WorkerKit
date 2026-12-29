@@ -44,6 +44,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
     private readonly IServiceScopeFactory _scopes;
     private readonly IWorkQueue<T> _queue;
     private readonly WorkerTelemetry? _telemetry;
+    private readonly QueueIdleTracker _idleTracker = new();
     private TimeSpan? _idle;
 
     /// <summary>Stores the queue and the named options monitor, then passes <paramref name="context"/> to <see cref="PeriodicWorker"/>.</summary>
@@ -80,7 +81,12 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         get
         {
             var options = Options.Get(WorkerName);
-            return _idle ?? options.MaxIdleDelay;
+            if (_idle is not { } current)
+            {
+                return options.MaxIdleDelay;
+            }
+
+            return _idleTracker.CapDelay(current, Context.Time.GetUtcNow(), options);
         }
     }
 
@@ -109,6 +115,28 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         {
             Logger.LogInformation("Queue worker {Worker} stopped", WorkerName);
         }
+    }
+
+    /// <summary>
+    /// Called when the queue has been empty for at least <see cref="QueueWorkerOptions.IdleTimeout"/>.
+    /// Frequency is controlled by <see cref="QueueWorkerOptions.IdleMode"/>.
+    /// Throwing from this hook fails the iteration (degrading worker status) so subclasses may surface or recover from dead connections.
+    /// </summary>
+    /// <param name="idleFor">Elapsed time since the current idle period started.</param>
+    /// <param name="cancellationToken">Cancels the idle work.</param>
+    /// <returns>A task representing the idle action.</returns>
+    protected virtual Task OnIdleAsync(TimeSpan idleFor, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private protected override void OnBeforeWorkerRun(bool isRestartOrStart)
+    {
+        base.OnBeforeWorkerRun(isRestartOrStart);
+        _idleTracker.Reset();
+    }
+
+    private protected override void OnBeforeResumedHook()
+    {
+        base.OnBeforeResumedHook();
+        _idleTracker.Reset();
     }
 
     /// <summary>Logs <c>Queue worker {Worker} is disabled</c>.</summary>
@@ -165,8 +193,15 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         NoteIdle(options, batch.Count == 0);
         if (batch.Count == 0)
         {
+            if (_idleTracker.TryCheckIdle(Context.Time.GetUtcNow(), options, out var idleFor))
+            {
+                await OnIdleAsync(idleFor, cancellationToken).ConfigureAwait(false);
+            }
+
             return 0;
         }
+
+        _idleTracker.RecordActivity();
 
         // Item counts are recorded per outcome inside HandleItemAsync. Returning them here would
         // add a second worker.items.processed sample without an outcome tag.

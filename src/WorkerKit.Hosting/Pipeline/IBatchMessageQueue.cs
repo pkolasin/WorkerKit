@@ -10,9 +10,64 @@ public interface IBatchMessageQueue<T> : IBoundedMessageQueue<T>
     /// Waits for at least one item and pins up to <paramref name="maxCount"/> items at the head of the queue without removing them.
     /// </summary>
     /// <param name="maxCount">Maximum number of items to pin. Must be at least 1.</param>
+    /// <returns>A pinned batch, or an empty batch with <see cref="MessageBatch{T}.IsCompleted"/> set when the queue is completed and drained.</returns>
+    ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount) =>
+        PeekBatchAsync(maxCount, CancellationToken.None);
+
+    /// <summary>
+    /// Waits for at least one item and pins up to <paramref name="maxCount"/> items at the head of the queue without removing them.
+    /// </summary>
+    /// <param name="maxCount">Maximum number of items to pin. Must be at least 1.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel waiting.</param>
     /// <returns>A pinned batch, or an empty batch with <see cref="MessageBatch{T}.IsCompleted"/> set when the queue is completed and drained.</returns>
-    ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken = default);
+    ValueTask<MessageBatch<T>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Waits up to <paramref name="waitTimeout"/> for at least one item and pins up to <paramref name="maxCount"/> items
+    /// at the head of the queue without removing them.
+    /// </summary>
+    /// <param name="maxCount">Maximum number of items to pin. Must be at least 1.</param>
+    /// <param name="waitTimeout">
+    /// Maximum time to wait for an item to arrive. <see cref="TimeSpan.Zero"/> returns immediately when empty.
+    /// Use <see cref="Timeout.InfiniteTimeSpan"/> to wait indefinitely.
+    /// </param>
+    /// <param name="cancellationToken">Token the caller can use to cancel waiting.</param>
+    /// <returns>
+    /// A pinned batch when items are available; an empty batch with <see cref="MessageBatch{T}.IsCompleted"/> set to
+    /// <see langword="true"/> when the queue is completed and drained; or an empty batch with <see cref="MessageBatch{T}.IsCompleted"/>
+    /// set to <see langword="false"/> when <paramref name="waitTimeout"/> expires without pinning anything.
+    /// </returns>
+    async ValueTask<MessageBatch<T>> PeekBatchAsync(
+        int maxCount,
+        TimeSpan waitTimeout,
+        CancellationToken cancellationToken = default)
+    {
+        if (maxCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxCount), "maxCount must be at least 1.");
+        }
+
+        if (waitTimeout < TimeSpan.Zero && waitTimeout != Timeout.InfiniteTimeSpan)
+        {
+            throw new ArgumentOutOfRangeException(nameof(waitTimeout), "waitTimeout must be non-negative or Timeout.InfiniteTimeSpan.");
+        }
+
+        if (waitTimeout == Timeout.InfiniteTimeSpan)
+        {
+            return await PeekBatchAsync(maxCount, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(waitTimeout);
+        try
+        {
+            return await PeekBatchAsync(maxCount, timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new MessageBatch<T>([], 0, IsCompleted: false);
+        }
+    }
 
     /// <summary>
     /// Removes the first <paramref name="count"/> pinned items as completed and unpins any remaining items in FIFO order at the head.

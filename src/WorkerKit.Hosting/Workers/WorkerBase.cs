@@ -525,6 +525,47 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
         }
     }
 
+    private protected async Task<(bool Completed, TResult? Result)> RunInterruptibleForPauseAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> operation,
+        CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _pauseRequested))
+        {
+            return (false, default);
+        }
+
+        using var wakeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        lock (_controlGate)
+        {
+            if (_pauseRequested)
+            {
+                return (false, default);
+            }
+
+            _pauseWakeCts = wakeCts;
+        }
+
+        try
+        {
+            var result = await operation(wakeCts.Token).ConfigureAwait(false);
+            return (true, result);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _pauseRequested))
+        {
+            return (false, default);
+        }
+        finally
+        {
+            lock (_controlGate)
+            {
+                if (ReferenceEquals(_pauseWakeCts, wakeCts))
+                {
+                    _pauseWakeCts = null;
+                }
+            }
+        }
+    }
+
     async Task<WorkerControlResult> IControllableWorker.ControlAsync(
         WorkerControlAction action,
         CancellationToken cancellationToken)

@@ -12,7 +12,7 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
   - `DropOldest` (evicts only the oldest *unpeeked* item so pinned batches are never corrupted)
   - `DropWrite`
 - **Pinned batch partial acknowledgment** (single active batch consumer; concurrent `PeekBatchAsync` throws `InvalidOperationException`):
-  - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order.
+  - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order. `PeekBatchAsync(maxCount, waitTimeout, cancellationToken)` waits up to `waitTimeout` and returns an empty batch with `IsCompleted = false` on timeout without pinning anything (distinguishing timeout from a completed drained queue where `IsCompleted = true`).
   - `AcknowledgeAsync(count)` completes the first `count` items and unpins any remainder at the head.
   - `DeadLetterAsync(count, reason)` moves poison items out to `IMessageDeadLetterSink<T>` (default: bounded `InMemoryDeadLetterSink<T>`).
   - `ReleaseBatchAsync()` unpins the batch for at-least-once redelivery.
@@ -20,14 +20,73 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
 ### Durable SQL Queues (`WorkerKit.Sql`)
 - `SqlQueueOptions.MaxPendingItems` (default `null` = unlimited, zero overhead): atomically enforces a cap on active (`pending` + `processing`) rows inside the enqueue transaction and throws `WorkQueueFullException` when exceeded.
 - `SqlWorkQueue<T>` overrides `CompleteBatchAsync` and `ReleaseBatchAsync` to execute batch completions and releases in a single database transaction.
-- `WorkQueueBatch.ClaimAsync(queue, max, leaseDuration)` provides the same prefix partial acknowledgment (`AcknowledgeAsync`), per-item quarantine (`FailItemAsync`), and release (`ReleaseRemainingAsync`) pattern over any `IWorkQueue<T>`.
+- `WorkQueueBatch.ClaimAsync(queue, max, leaseDuration)` (plus polling wait-timeout overloads `ClaimAsync(queue, max, leaseDuration, waitTimeout, ...)`) provides the same prefix partial acknowledgment (`AcknowledgeAsync`), per-item quarantine (`FailItemAsync`), and release (`ReleaseRemainingAsync`) pattern over any `IWorkQueue<T>`.
 
 ### Fan-Out Router (`MessageRouter<T>`)
 - `MessageRoute<T>` targets any `IWorkQueueWriter<T>` — `BoundedMemoryQueue<T>`, `InMemoryWorkQueue<T>`, or `SqlWorkQueue<T>`.
 - Supports optional `Predicate`, `Clone` (to isolate mutable payloads across routes), and `DeliveryMode` (`Required` vs `BestEffort`).
 - `WorkQueueFullException` thrown by a target maps cleanly to `MessageEnqueueResult.DroppedWrite` (`Delivered: false`).
 
-## 2. Two-Phase Ordered Shutdown (`IWorkerShutdownCoordinator`)
+
+## 2. Queue Consumers: `QueueWorker<T>`, `BatchQueueWorker<T>`, Idle Handling, and Multiple Consumers
+
+### Per-Item vs. Batch Consumers
+- **`QueueWorker<T>`** processes items one-by-one through a scoped `IWorkItemHandler<T>` (up to `MaxConcurrency`) over `IWorkQueue<T>`. Register with `AddQueueWorker<TWorker, TPayload, THandler>`.
+- **`BatchQueueWorker<T>`** (`: PeriodicWorker, IQueueBatches`) delivers the entire claimed or pinned batch to `ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)` over either `IWorkQueue<T>` or `IBatchMessageQueue<T>` — ideal for bulk writes, framed protocol sends, or prefix partial acknowledgments. Register with `AddBatchQueueWorker<TWorker, TPayload>` (or `AddInMemoryBatchQueueWorker<TWorker, TPayload>`) without needing an `IWorkItemHandler<T>`.
+  - `QueueBatchContext<T>` exposes `Items`, optional `WorkItems` (IDs, attempts, partition keys, leases, and headers when backed by `IWorkQueue<T>`), and cursor-based settlement methods: `AcknowledgeAsync(count)`, `DeadLetterAsync(count, reason)`, and `ReleaseRemainingAsync(delay)`.
+  - **Default settlement:** untouched items after a normal return are completed automatically; an exception retries or quarantines/dead-letters remaining items according to `MaxAttempts` / `RetryDelay` (immediately quarantining/dead-lettering on `PermanentWorkItemException`); cancellation releases remaining items. Over `IBatchMessageQueue<T>`, the worker wakes promptly on item arrival, interrupts blocking peeks immediately on `Pause`/`Stop`, and avoids hot-looping on completed empty queues or immediately re-released remainders.
+
+### Batch Settlement Cursor Model (`QueueBatchContext<T>`)
+
+`AcknowledgeAsync(count)` and `DeadLetterAsync(count, reason)` both advance a head cursor through the batch and leave any remaining items open for further calls or default end-of-batch settlement. `ReleaseRemainingAsync(delay)` releases every remaining item back to the queue and ends the batch. (Low-level `IBatchMessageQueue<T>.AcknowledgeAsync` and `WorkQueueBatch<T>.AcknowledgeAsync` keep their original batch-ending semantics.)
+
+```csharp
+protected override async Task ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)
+{
+    var sent = await SendPrefixAsync(batch.Items, ct); // e.g. 6 of 10 succeeded
+    await batch.AcknowledgeAsync(sent, ct);            // completes items 1..6; 7..10 stay open
+
+    if (IsMalformed(batch.Items[sent]))
+    {
+        await batch.DeadLetterAsync(1, "Malformed frame", ct); // quarantines/dead-letters item 7
+    }
+
+    // Returning normally completes the remaining items (8..10);
+    // or call await batch.ReleaseRemainingAsync(TimeSpan.FromSeconds(5), ct) to retry them later.
+}
+```
+
+Starting from a batch of **10 items** (numbered 1–10):
+
+| What `ProcessBatchAsync` does | Completed | Dead-lettered / Quarantined | Released to queue |
+| --- | --- | --- | --- |
+| Return without calls | 1–10 | — | — |
+| `AcknowledgeAsync(6)`, then return | 1–10 (1–6 immediately, 7–10 on return) | — | — |
+| `AcknowledgeAsync(6)`, `ReleaseRemainingAsync()` | 1–6 | — | 7–10 |
+| `AcknowledgeAsync(6)`, `DeadLetterAsync(1, reason)`, return | 1–6, 8–10 | 7 | — |
+| `DeadLetterAsync(1, reason)`, then continue & return | 2–10 | 1 | — |
+| `AcknowledgeAsync(6)`, then throw transient exception | 1–6 | — (unless `MaxAttempts` reached) | 7–10 (retried with `RetryDelay`) |
+| `AcknowledgeAsync(6)`, then throw `PermanentWorkItemException` | 1–6 | 7–10 | — |
+| `AcknowledgeAsync(6)`, then cancelled via `ct` | 1–6 | — | 7–10 (no delay) |
+
+- **Why this model:** acknowledged items are done and removed immediately on `IWorkQueue<T>` and `BoundedMemoryQueue<T>`, released items return to the queue for redelivery, and a manual `ReleaseRemainingAsync()` alone never dead-letters items. Dead-lettering a known poisoned item immediately with `DeadLetterAsync(1, reason)` avoids returning it to the queue where it would delay detection and waste retry attempts.
+- **Custom `IBatchMessageQueue<T>` note:** `BoundedMemoryQueue<T>` removes acknowledged prefixes immediately while keeping the remainder pinned. On a custom `IBatchMessageQueue<T>` whose only `AcknowledgeAsync` unpins the remainder, `QueueBatchContext<T>` defers partial prefix acknowledgments until the batch completes or releases (so items stay pinned without releasing and re-peeking), and throws `NotSupportedException` if `DeadLetterAsync` is called after a partial `AcknowledgeAsync` in the same batch.
+- **Attempt tracking caveat:** on `IWorkQueue<T>`, `WorkItem<T>.Attempt` increments on every `ClaimAsync`. Repeated manual `ReleaseRemainingAsync()` calls therefore increase `Attempt` and can cause it to reach or exceed `MaxAttempts`, so a later exception will quarantine the item immediately. On `IBatchMessageQueue<T>`, items do not carry an `Attempt` counter; `BatchQueueWorker<T>` tracks consecutive failed batches and resets that counter to `0` whenever a batch makes progress (acknowledges or dead-letters at least one item), so acknowledging a prefix before throwing gives the remaining items a fresh retry budget up to `MaxAttempts`.
+- **Idempotency:** if a downstream call may have partially succeeded before failing or being cancelled, released items will be redelivered (at-least-once), so batch handlers should remain idempotent.
+
+### Idle Handling (`IdleTimeout` / `OnIdleAsync`)
+- Both `QueueWorker<T>` and `BatchQueueWorker<T>` support optional `QueueWorkerOptions.IdleTimeout` (default `null` = disabled) and `QueueWorkerOptions.IdleMode` (`Repeat` for periodic keep-alive pings, or `OncePerIdlePeriod` for a single idle action until work arrives).
+- Override `OnIdleAsync(TimeSpan idleFor, CancellationToken ct)`. Idle sleep is capped against `WorkerContext.Time` so the hook fires close to `IdleTimeout` even when `MaxIdleDelay` is larger. The hook does not fire while paused or stopped, and starting/restarting/resuming begins a fresh idle period. An exception from `OnIdleAsync` fails the iteration (degrading worker status) so subclasses can surface or recover from dropped connections.
+
+### Multiple Consumers & Lease Renewal
+- **Competing consumers (`IWorkQueue<T>`):** safe for multiple worker instances.
+  - `InMemoryWorkQueue<T>` enforces lock-guarded leases in-process.
+  - `SqlWorkQueue<T>` supports cross-process competing consumers (PostgreSQL `FOR UPDATE SKIP LOCKED`, SQL Server `UPDLOCK, READPAST, ROWLOCK`, and SQLite write transactions).
+  - Global FIFO order is not guaranteed across competing consumers, while `PartitionKey` prevents two items with the same key from being leased concurrently (`SqlQueueOptions.EnforcePartitionKeyOrdering` is enabled by default). Delivery is at-least-once: if a lease expires before completion, another consumer may claim the item, so handlers must be idempotent.
+  - **Long-running jobs (`RenewLeaseAsync`):** both `InMemoryWorkQueue<T>` and `SqlWorkQueue<T>` implement `IWorkQueue<T>.RenewLeaseAsync(item, leaseDuration, ct)`. When it returns a non-null `DateTimeOffset newLeaseUntil`, update your `WorkItem<T>` copy (`item = item with { LeaseUntil = newLeaseUntil }`) before subsequent `RenewLeaseAsync`, `CompleteAsync`, `ReleaseAsync`, or `FailAsync` calls (required by `InMemoryWorkQueue<T>`, which validates `item.LeaseUntil` against the active lease).
+- **Single-consumer FIFO (`IBatchMessageQueue<T>` / `BoundedMemoryQueue<T>`):** intentionally supports only one active consumer to preserve strict FIFO order and partial acknowledgment. Attaching a second `BatchQueueWorker<T>` to the same `IBatchMessageQueue<T>` fails early on `StartAsync` (while allowing `Restart`/`Start` of the same worker and manual raw callers), and concurrent `PeekBatchAsync` calls throw `InvalidOperationException`. Use `MessageRouter<T>` with a separate `BoundedMemoryQueue<T>` per consumer for fan-out.
+
+## 3. Two-Phase Ordered Shutdown (`IWorkerShutdownCoordinator`)
 
 Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `Workers:Shutdown`):
 
@@ -46,7 +105,7 @@ Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `W
 - Register queues with `coordinator.RegisterQueue(boundedQueue)` or `coordinator.RegisterQueue(workQueue)`.
 - Works even when `HostOptions.ServicesStopConcurrently = true`: stops `Input` workers first, calls `Complete()` on bounded queues and waits for all queues to drain, and only then cancels `Output` workers.
 
-## 3. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
+## 4. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
 
 - Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
 - Supported actions: `RestartAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `StartAsync`.

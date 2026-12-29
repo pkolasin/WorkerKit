@@ -1,4 +1,5 @@
 using WorkerKit.Abstractions.Queues;
+using WorkerKit.Hosting.Workers;
 
 namespace WorkerKit.Hosting.Pipeline;
 
@@ -13,13 +14,25 @@ public static class WorkQueueBatch
     /// <param name="queue">Queue to claim items from.</param>
     /// <param name="max">Maximum number of items to claim.</param>
     /// <param name="leaseDuration">Lease duration for each claimed item.</param>
+    /// <returns>A batch handle wrapping the claimed items.</returns>
+    public static Task<WorkQueueBatch<T>> ClaimAsync<T>(
+        IWorkQueue<T> queue,
+        int max,
+        TimeSpan leaseDuration) =>
+        ClaimAsync(queue, max, leaseDuration, CancellationToken.None);
+
+    /// <summary>Claims up to <paramref name="max"/> items from <paramref name="queue"/> as a batch supporting partial acknowledgment.</summary>
+    /// <typeparam name="T">Payload type.</typeparam>
+    /// <param name="queue">Queue to claim items from.</param>
+    /// <param name="max">Maximum number of items to claim.</param>
+    /// <param name="leaseDuration">Lease duration for each claimed item.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the claim.</param>
     /// <returns>A batch handle wrapping the claimed items.</returns>
     public static async Task<WorkQueueBatch<T>> ClaimAsync<T>(
         IWorkQueue<T> queue,
         int max,
         TimeSpan leaseDuration,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(queue);
         if (max < 1)
@@ -29,6 +42,86 @@ public static class WorkQueueBatch
 
         var items = await queue.ClaimAsync(max, leaseDuration, cancellationToken).ConfigureAwait(false);
         return new WorkQueueBatch<T>(queue, items);
+    }
+
+    /// <summary>
+    /// Claims up to <paramref name="max"/> items from <paramref name="queue"/>, polling up to <paramref name="waitTimeout"/>
+    /// when the queue is initially empty.
+    /// </summary>
+    /// <typeparam name="T">Payload type.</typeparam>
+    /// <param name="queue">Queue to claim items from.</param>
+    /// <param name="max">Maximum number of items to claim.</param>
+    /// <param name="leaseDuration">Lease duration for each claimed item.</param>
+    /// <param name="waitTimeout">Maximum time to wait for items to become available. <see cref="TimeSpan.Zero"/> returns immediately.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel waiting.</param>
+    /// <returns>A batch handle wrapping the claimed items, or an empty batch if <paramref name="waitTimeout"/> elapsed.</returns>
+    public static Task<WorkQueueBatch<T>> ClaimAsync<T>(
+        IWorkQueue<T> queue,
+        int max,
+        TimeSpan leaseDuration,
+        TimeSpan waitTimeout,
+        CancellationToken cancellationToken) =>
+        ClaimAsync(queue, max, leaseDuration, waitTimeout, pollInterval: null, timeProvider: null, cancellationToken);
+
+    /// <summary>
+    /// Claims up to <paramref name="max"/> items from <paramref name="queue"/>, polling up to <paramref name="waitTimeout"/>
+    /// when the queue is initially empty, using optional <paramref name="pollInterval"/> and <paramref name="timeProvider"/>.
+    /// </summary>
+    /// <typeparam name="T">Payload type.</typeparam>
+    /// <param name="queue">Queue to claim items from.</param>
+    /// <param name="max">Maximum number of items to claim.</param>
+    /// <param name="leaseDuration">Lease duration for each claimed item.</param>
+    /// <param name="waitTimeout">Maximum time to wait for items to become available. <see cref="TimeSpan.Zero"/> returns immediately.</param>
+    /// <param name="pollInterval">Optional delay between claim attempts while waiting. Null defaults to 50 ms.</param>
+    /// <param name="timeProvider">Optional clock used for timeout and poll delays. Null defaults to <see cref="TimeProvider.System"/>.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel waiting.</param>
+    /// <returns>A batch handle wrapping the claimed items, or an empty batch if <paramref name="waitTimeout"/> elapsed.</returns>
+    public static async Task<WorkQueueBatch<T>> ClaimAsync<T>(
+        IWorkQueue<T> queue,
+        int max,
+        TimeSpan leaseDuration,
+        TimeSpan waitTimeout,
+        TimeSpan? pollInterval = null,
+        TimeProvider? timeProvider = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        if (max < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(max), "max must be at least 1.");
+        }
+
+        if (waitTimeout < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(waitTimeout), "waitTimeout must not be negative.");
+        }
+
+        var poll = pollInterval ?? TimeSpan.FromMilliseconds(50);
+        if (poll <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pollInterval), "pollInterval must be positive.");
+        }
+
+        var time = timeProvider ?? TimeProvider.System;
+        var deadline = time.GetUtcNow() + waitTimeout;
+
+        while (true)
+        {
+            var items = await queue.ClaimAsync(max, leaseDuration, cancellationToken).ConfigureAwait(false);
+            if (items.Count > 0 || waitTimeout == TimeSpan.Zero)
+            {
+                return new WorkQueueBatch<T>(queue, items);
+            }
+
+            var remaining = deadline - time.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
+            {
+                return new WorkQueueBatch<T>(queue, items);
+            }
+
+            var delay = remaining < poll ? remaining : poll;
+            await time.Delay(delay, cancellationToken).ConfigureAwait(false);
+        }
     }
 }
 
