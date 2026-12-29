@@ -151,7 +151,7 @@ dotnet run --project samples/ExampleHost -- run
 dotnet run --project samples/ExampleHost --no-launch-profile -- help --markdown > doc/cli.md
 ```
 
-`--no-launch-profile` keeps the launch-settings banner out of the file. `dotnet run` with no command also starts the host. `Ctrl+C` and `SIGTERM` stop it. Exit code `0` is success, `1` is a command failure, invalid configuration, or a usage error.
+`--no-launch-profile` keeps the launch-settings banner out of the file. `dotnet run` with no command also starts the host. On `run` (and bare invocation), `Ctrl+C` and `SIGTERM` are handled by the host lifetime (`ConsoleLifetime`, `WindowsServiceLifetime`, or `SystemdLifetime`), so the full `HostOptions:ShutdownTimeout`, two-phase pipeline drain, and telemetry/log flush run before the process exits with `0`. Other CLI commands cancel their `CancellationToken` on `Ctrl+C` / `SIGTERM` and get a 30-second grace period to clean up and exit with their return code (`0` on clean shutdown); if a command ignores cancellation past that grace period, the process exits with `143` (`SIGTERM`) or `130` (`SIGINT`). Exit code `0` is success, `1` is a command failure, invalid configuration, or a usage error.
 
 ### Run modes
 

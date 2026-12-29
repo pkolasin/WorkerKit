@@ -313,6 +313,12 @@ public sealed class WorkerCommands
     /// <summary>
     /// Parses <paramref name="args"/> and executes the selected command against an already-built <paramref name="host"/>.
     /// </summary>
+    /// <remarks>
+    /// For <c>run</c> (including bare invocation), <c>System.CommandLine</c>'s termination timeout is disabled so the host
+    /// lifetime owns <c>SIGTERM</c>/<c>Ctrl+C</c> and honors the full <c>HostOptions:ShutdownTimeout</c>, pipeline drain,
+    /// and telemetry/log flush. Other CLI commands receive a 30-second grace period after <c>SIGTERM</c>/<c>Ctrl+C</c>
+    /// before termination (exit code 143/130).
+    /// </remarks>
     /// <param name="host">
     /// Built host whose services are used by commands and which is started when <c>run</c> (or no command) is selected.
     /// The caller remains responsible for disposing <paramref name="host"/>.
