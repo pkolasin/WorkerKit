@@ -28,7 +28,7 @@ public sealed class PeriodicWorkerStartupTests
         await using var tester = CreateTester(worker);
 
         await tester.Host.StartAsync();
-        await WaitUntil(() => tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
+        await WaitUntil(() => worker.MinuteTimers >= 1 && tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
         await Task.Delay(100);
         Assert.Equal(0, worker.Calls);
         Assert.Equal(0, worker.StartingCalls);
@@ -45,7 +45,7 @@ public sealed class PeriodicWorkerStartupTests
         var worker = new StartupWorker(runOnStartup: false);
         await using var tester = CreateTester(worker);
         await tester.Host.StartAsync();
-        await WaitUntil(() => tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
+        await WaitUntil(() => worker.MinuteTimers >= 1 && tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
         var controller = tester.Services.GetRequiredService<IWorkerController>();
 
         tester.Time.Advance(TimeSpan.FromSeconds(20));
@@ -65,7 +65,7 @@ public sealed class PeriodicWorkerStartupTests
         var worker = new StartupWorker(runOnStartup: false);
         await using var tester = CreateTester(worker);
         await tester.Host.StartAsync();
-        await WaitUntil(() => tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
+        await WaitUntil(() => worker.MinuteTimers >= 1);
         tester.Time.Advance(TimeSpan.FromMinutes(1));
         await WaitUntil(() => worker.Calls >= 1);
         var controller = tester.Services.GetRequiredService<IWorkerController>();
