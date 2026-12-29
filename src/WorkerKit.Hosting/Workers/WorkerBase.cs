@@ -37,6 +37,8 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
     private TaskCompletionSource? _runStartedTcs;
     private TaskCompletionSource? _loopExitedTcs;
     private bool _hasRunPreviously;
+    private bool _loopEnding;
+    private bool _pendingStartRequested;
 
     /// <summary>Initializes the worker using <paramref name="context"/>.</summary>
     /// <param name="context">Shared worker infrastructure services.</param>
@@ -329,7 +331,13 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
         lock (_controlGate)
         {
             _loopRunning = true;
-            _loopExitedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _loopEnding = false;
+            // A loop restarted from the previous loop's exit already installed the exit signal that
+            // a concurrent stop may be waiting on. Keep it instead of replacing it.
+            if (_loopExitedTcs is null || _loopExitedTcs.Task.IsCompleted)
+            {
+                _loopExitedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
         }
 
         try
@@ -344,9 +352,38 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
                 _loopRunning = false;
                 _activeRunCts = null;
                 exited = _loopExitedTcs;
+
+                // A restart or start that arrived after the loop decided to end (for example while a
+                // permanently faulted ContinuousWorker was still unwinding) could not be honored by the loop.
+                // Start a new loop here unless the controller asked to stop or the host is stopping.
+                var hostStopping = stoppingToken.IsCancellationRequested || Volatile.Read(ref _stopInitiated) != 0;
+                if ((_controlRestartRequested || _pendingStartRequested) && !_controlStopRequested && !hostStopping)
+                {
+                    _controlRestartRequested = false;
+                    _pendingStartRequested = false;
+                    _loopRunning = true;
+                    _loopExitedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _restartedLoopTask = Task.Run(() => RunControlledLoopAsync(stoppingToken), CancellationToken.None);
+                }
+                else
+                {
+                    _pendingStartRequested = false;
+                }
             }
 
             exited?.TrySetResult();
+        }
+    }
+
+    /// <summary>
+    /// Marks that the controlled loop has decided to end and will not honor a later restart or start request itself.
+    /// Call it immediately before publishing a terminal state such as <see cref="WorkerState.Faulted"/> and returning.
+    /// </summary>
+    private protected void MarkLoopEnding()
+    {
+        lock (_controlGate)
+        {
+            _loopEnding = true;
         }
     }
 
@@ -699,7 +736,15 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
             wasRunning = _loopRunning;
             runCts = _activeRunCts;
             delayCts = _delayCts;
-            if (wasRunning)
+            if (wasRunning && _loopEnding)
+            {
+                // The loop is unwinding after a terminal exit and will not observe the request.
+                // RunControlledLoopAsync starts a new loop when this one finishes.
+                _pendingStartRequested = true;
+                runCts = null;
+                delayCts = null;
+            }
+            else if (wasRunning)
             {
                 _controlRestartRequested = true;
             }
@@ -755,6 +800,7 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
         Task? exitedTask;
         CancellationTokenSource? runCts;
         CancellationTokenSource? delayCts;
+        var stopAfterLoopEnd = false;
         lock (_controlGate)
         {
             if (!_loopRunning)
@@ -763,11 +809,24 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
                 return new WorkerControlResult(WorkerName, WorkerControlAction.Stop, WorkerControlOutcome.Applied, WorkerState.Stopped);
             }
 
-            _controlStopRequested = true;
-            _controlRestartRequested = false;
-            exitedTask = _loopExitedTcs?.Task;
-            runCts = _activeRunCts;
-            delayCts = _delayCts;
+            if (_loopEnding)
+            {
+                // The loop is already ending on its own (for example permanently faulted). Do not cancel it;
+                // wait for it to exit, then report Stopped like a stop issued after the loop has exited.
+                _pendingStartRequested = false;
+                stopAfterLoopEnd = true;
+                exitedTask = _loopExitedTcs?.Task;
+                runCts = null;
+                delayCts = null;
+            }
+            else
+            {
+                _controlStopRequested = true;
+                _controlRestartRequested = false;
+                exitedTask = _loopExitedTcs?.Task;
+                runCts = _activeRunCts;
+                delayCts = _delayCts;
+            }
         }
 
         CancelSafe(delayCts);
@@ -790,6 +849,12 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
             }
         }
 
+        if (stopAfterLoopEnd)
+        {
+            TransitionState(WorkerState.Stopped, "Stopped by controller");
+            return new WorkerControlResult(WorkerName, WorkerControlAction.Stop, WorkerControlOutcome.Applied, WorkerState.Stopped);
+        }
+
         return new WorkerControlResult(WorkerName, WorkerControlAction.Stop, WorkerControlOutcome.Applied, State);
     }
 
@@ -808,7 +873,7 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
         TaskCompletionSource startedTcs;
         lock (_controlGate)
         {
-            if (_loopRunning)
+            if (_loopRunning && !_loopEnding)
             {
                 var current = State;
                 return new WorkerControlResult(
@@ -819,11 +884,20 @@ public abstract class WorkerBase : BackgroundService, IPipelineShutdownParticipa
                     $"Worker is already active (state: '{current}').");
             }
 
+            if (_loopRunning)
+            {
+                // The loop is unwinding after a terminal exit. Start a new loop once it has finished.
+                _pendingStartRequested = true;
+            }
+
             _controlStopRequested = false;
             _controlRestartRequested = false;
             startedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _runStartedTcs = startedTcs;
-            _restartedLoopTask = Task.Run(() => RunControlledLoopAsync(_hostStoppingToken), CancellationToken.None);
+            if (!_loopRunning)
+            {
+                _restartedLoopTask = Task.Run(() => RunControlledLoopAsync(_hostStoppingToken), CancellationToken.None);
+            }
         }
 
         try

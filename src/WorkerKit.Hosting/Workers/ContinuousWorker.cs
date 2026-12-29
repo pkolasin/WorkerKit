@@ -278,6 +278,7 @@ public abstract class ContinuousWorker : WorkerBase
                 if (policy.MaxRestarts is { } max && consecutiveRestarts >= max)
                 {
                     var prev = State;
+                    MarkLoopEnding();
                     TransitionState(WorkerState.Faulted, "Restart limit reached after inactivity recycle");
                     PublishEvent(
                         WorkerStateChangeKind.PermanentlyFaulted,
@@ -336,6 +337,11 @@ public abstract class ContinuousWorker : WorkerBase
 
                 var exhausted = !isPermanent && policy.MaxRestarts is { } max && consecutiveRestarts >= max;
                 var prev = State;
+                if (isPermanent || exhausted)
+                {
+                    MarkLoopEnding();
+                }
+
                 TransitionState(WorkerState.Faulted, exception.Message);
 
                 if (isPermanent || exhausted)
@@ -531,6 +537,9 @@ public abstract class ContinuousWorker : WorkerBase
     {
         if (delay <= TimeSpan.Zero)
         {
+            // A controller restart requested before this point is satisfied by the next run; clear it so a
+            // later terminal exit does not treat it as a new restart request.
+            ConsumeControlRestart();
             return !stoppingToken.IsCancellationRequested && !ConsumeControlStop();
         }
 
