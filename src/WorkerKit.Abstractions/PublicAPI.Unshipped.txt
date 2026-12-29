@@ -1,32 +1,110 @@
 #nullable enable
+abstract WorkerKit.Abstractions.Commands.CommandParameter.IsRequired.get -> bool
+abstract WorkerKit.Abstractions.Commands.CommandParameter.ValueType.get -> System.Type!
+const WorkerKit.Abstractions.Options.DataOptions.CustomProvider = "Custom" -> string!
+const WorkerKit.Abstractions.Options.DataOptions.NoneProvider = "None" -> string!
+const WorkerKit.Abstractions.Options.DataOptions.PostgreSqlProvider = "PostgreSQL" -> string!
+const WorkerKit.Abstractions.Options.DataOptions.SectionName = "Data" -> string!
+const WorkerKit.Abstractions.Options.DataOptions.SqliteProvider = "Sqlite" -> string!
+const WorkerKit.Abstractions.Options.DataOptions.SqlServerProvider = "SqlServer" -> string!
+const WorkerKit.Abstractions.Options.HealthOptions.SectionName = "Health" -> string!
+const WorkerKit.Abstractions.Options.InstanceOptions.SectionName = "Instance" -> string!
+const WorkerKit.Abstractions.Options.LogFileOptions.SectionName = "LogFile" -> string!
+const WorkerKit.Abstractions.Options.QueueWorkerOptions.SectionName = "Queue" -> string!
+override WorkerKit.Abstractions.Commands.CommandArgument<T>.IsRequired.get -> bool
+override WorkerKit.Abstractions.Commands.CommandOption<T>.IsRequired.get -> bool
+override WorkerKit.Abstractions.Commands.CommandValue<T>.ValueType.get -> System.Type!
+override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
+override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
+override WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+override WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+override WorkerKit.Abstractions.Identity.WorkerAppIdentity.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Identity.WorkerAppIdentity.GetHashCode() -> int
+override WorkerKit.Abstractions.Identity.WorkerAppIdentity.ToString() -> string!
+override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.GetHashCode() -> int
+override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.ToString() -> string!
+override WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Queues.WorkItem<T>.GetHashCode() -> int
+override WorkerKit.Abstractions.Queues.WorkItem<T>.ToString() -> string!
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.GetHashCode() -> int
+override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.ToString() -> string!
+override WorkerKit.Abstractions.Workers.WorkerControlResult.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerControlResult.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerControlResult.ToString() -> string!
+override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.ToString() -> string!
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ToString() -> string!
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Equals(object? obj) -> bool
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.GetHashCode() -> int
+override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.ToString() -> string!
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Begin(WorkerKit.Abstractions.Commands.ICommandOutput! output) -> System.IDisposable!
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Current.get -> WorkerKit.Abstractions.Commands.ICommandOutput?
+static WorkerKit.Abstractions.Commands.CommandOutputScope.IsJson.get -> bool
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.get -> WorkerKit.Abstractions.Security.IRedactor?
+static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.set -> void
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.Create(System.Reflection.Assembly! applicationAssembly, string? name = null, string? serviceName = null, string? envPrefix = null) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.DeriveEnvPrefix(string! name) -> string!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromAssembly(System.Reflection.Assembly! applicationAssembly) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromEntryAssembly(System.Reflection.Assembly! fallback) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.NormalizeEnvPrefix(string! prefix) -> string!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.operator !=(WorkerKit.Abstractions.Identity.WorkerAppIdentity? left, WorkerKit.Abstractions.Identity.WorkerAppIdentity? right) -> bool
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.operator ==(WorkerKit.Abstractions.Identity.WorkerAppIdentity? left, WorkerKit.Abstractions.Identity.WorkerAppIdentity? right) -> bool
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.ReadInformationalVersion(System.Reflection.Assembly! assembly) -> string!
+static WorkerKit.Abstractions.Identity.WorkerAppIdentity.ToKebabCase(string! name) -> string!
+static WorkerKit.Abstractions.Options.HttpResilienceRules.Evaluate(WorkerKit.Abstractions.Options.HttpResilienceOptions! options, string! prefix) -> System.Collections.Generic.IReadOnlyList<string!>!
+static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator !=(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? left, WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? right) -> bool
+static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator ==(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? left, WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItem<T>.operator !=(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItem<T>.operator ==(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator !=(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
+static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator ==(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
+static WorkerKit.Abstractions.Security.SecretKeyRules.IsSecret(string! key) -> bool
+static WorkerKit.Abstractions.Security.SecretMask.Mask(string? value) -> string!
+static WorkerKit.Abstractions.Workers.WorkerControlResult.operator !=(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerControlResult.operator ==(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator !=(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator ==(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool
+static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool
+virtual WorkerKit.Abstractions.Commands.CommandParameter.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+virtual WorkerKit.Abstractions.Commands.CommandValue<T>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> T
 WorkerKit.Abstractions.Commands.CommandArgument<T>
 WorkerKit.Abstractions.Commands.CommandArgument<T>.CommandArgument(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandArgument<T>.Required.get -> bool
 WorkerKit.Abstractions.Commands.CommandArgument<T>.Required.init -> void
-override WorkerKit.Abstractions.Commands.CommandArgument<T>.IsRequired.get -> bool
 WorkerKit.Abstractions.Commands.CommandOption<T>
 WorkerKit.Abstractions.Commands.CommandOption<T>.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
 WorkerKit.Abstractions.Commands.CommandOption<T>.Aliases.init -> void
 WorkerKit.Abstractions.Commands.CommandOption<T>.CommandOption(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandOption<T>.Required.get -> bool
 WorkerKit.Abstractions.Commands.CommandOption<T>.Required.init -> void
-override WorkerKit.Abstractions.Commands.CommandOption<T>.IsRequired.get -> bool
+WorkerKit.Abstractions.Commands.CommandOutputScope
 WorkerKit.Abstractions.Commands.CommandParameter
 WorkerKit.Abstractions.Commands.CommandParameter.CommandParameter(string! name, string! description) -> void
 WorkerKit.Abstractions.Commands.CommandParameter.Description.get -> string!
 WorkerKit.Abstractions.Commands.CommandParameter.IsSensitive.get -> bool
 WorkerKit.Abstractions.Commands.CommandParameter.IsSensitive.init -> void
 WorkerKit.Abstractions.Commands.CommandParameter.Name.get -> string!
-abstract WorkerKit.Abstractions.Commands.CommandParameter.IsRequired.get -> bool
-abstract WorkerKit.Abstractions.Commands.CommandParameter.ValueType.get -> System.Type!
-virtual WorkerKit.Abstractions.Commands.CommandParameter.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.Destructive = 2 -> WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.Mutating = 1 -> WorkerKit.Abstractions.Commands.CommandRisk
+WorkerKit.Abstractions.Commands.CommandRisk.ReadOnly = 0 -> WorkerKit.Abstractions.Commands.CommandRisk
 WorkerKit.Abstractions.Commands.CommandSpec
 WorkerKit.Abstractions.Commands.CommandSpec.Add<T>(WorkerKit.Abstractions.Commands.CommandArgument<T>! argument) -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Add<T>(WorkerKit.Abstractions.Commands.CommandOption<T>! option) -> void
-WorkerKit.Abstractions.Commands.CommandSpec.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
-WorkerKit.Abstractions.Commands.CommandSpec.Aliases.init -> void
 WorkerKit.Abstractions.Commands.CommandSpec.AgentVisible.get -> bool
 WorkerKit.Abstractions.Commands.CommandSpec.AgentVisible.set -> void
+WorkerKit.Abstractions.Commands.CommandSpec.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
+WorkerKit.Abstractions.Commands.CommandSpec.Aliases.init -> void
 WorkerKit.Abstractions.Commands.CommandSpec.CommandSpec(string! name, string! description, params string![]! aliases) -> void
 WorkerKit.Abstractions.Commands.CommandSpec.Description.get -> string!
 WorkerKit.Abstractions.Commands.CommandSpec.ForAgents(WorkerKit.Abstractions.Commands.CommandRisk risk, bool idempotent = false, bool openWorld = false, bool dryRun = false) -> WorkerKit.Abstractions.Commands.CommandSpec!
@@ -49,31 +127,24 @@ WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultFactory.init -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.get -> T?
 WorkerKit.Abstractions.Commands.CommandValue<T>.DefaultValue.init -> void
 WorkerKit.Abstractions.Commands.CommandValue<T>.HasDefault.get -> bool
-virtual WorkerKit.Abstractions.Commands.CommandValue<T>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> T
 WorkerKit.Abstractions.Commands.CommandValue<T>.TryGetDefault(out T value) -> bool
-override WorkerKit.Abstractions.Commands.CommandValue<T>.ValueType.get -> System.Type!
-override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
-override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.CreateBoundArray(System.Collections.Generic.IReadOnlyList<object?>! items) -> TEnum[]!
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>
 WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.EnumArrayCommandArgument(string! name, string! description) -> void
-override WorkerKit.Abstractions.Commands.EnumArrayCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>
 WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.EnumArrayCommandOption(string! name, string! description) -> void
-override WorkerKit.Abstractions.Commands.EnumArrayCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>
 WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>.EnumCommandArgument(string! name, string! description) -> void
-override WorkerKit.Abstractions.Commands.EnumCommandArgument<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>
 WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>.EnumCommandOption(string! name, string! description) -> void
-override WorkerKit.Abstractions.Commands.EnumCommandOption<TEnum>.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
-WorkerKit.Abstractions.Commands.CommandRisk
-WorkerKit.Abstractions.Commands.CommandRisk.Destructive = 2 -> WorkerKit.Abstractions.Commands.CommandRisk
-WorkerKit.Abstractions.Commands.CommandRisk.Mutating = 1 -> WorkerKit.Abstractions.Commands.CommandRisk
-WorkerKit.Abstractions.Commands.CommandRisk.ReadOnly = 0 -> WorkerKit.Abstractions.Commands.CommandRisk
 WorkerKit.Abstractions.Commands.ICommandArgs
 WorkerKit.Abstractions.Commands.ICommandArgs.Get<T>(WorkerKit.Abstractions.Commands.CommandArgument<T>! argument) -> T
 WorkerKit.Abstractions.Commands.ICommandArgs.Get<T>(WorkerKit.Abstractions.Commands.CommandOption<T>! option) -> T
 WorkerKit.Abstractions.Commands.ICommandArgs.IsSet<T>(WorkerKit.Abstractions.Commands.CommandOption<T>! option) -> bool
+WorkerKit.Abstractions.Commands.ICommandOutput
+WorkerKit.Abstractions.Commands.ICommandOutput.IsJson.get -> bool
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteError(string? value) -> void
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteLine(string? value) -> void
+WorkerKit.Abstractions.Commands.ICommandOutput.WriteResult<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, string!>? text = null) -> void
 WorkerKit.Abstractions.Commands.IWorkerCommand
 WorkerKit.Abstractions.Commands.IWorkerCommand.EnableTelemetry.get -> bool
 WorkerKit.Abstractions.Commands.IWorkerCommand.ExecuteAsync(WorkerKit.Abstractions.Commands.ICommandArgs! args, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
@@ -90,8 +161,8 @@ WorkerKit.Abstractions.Identity.WorkerAppIdentity.DefaultInstancesRoot.get -> st
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.EnvPrefix.get -> string!
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.Equals(WorkerKit.Abstractions.Identity.WorkerAppIdentity? other) -> bool
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.InstanceDirectoryVariable.get -> string!
-WorkerKit.Abstractions.Identity.WorkerAppIdentity.InstanceVariable.get -> string!
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.InstancesRootVariable.get -> string!
+WorkerKit.Abstractions.Identity.WorkerAppIdentity.InstanceVariable.get -> string!
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.LinuxInstancesRoot.get -> string!
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.Name.get -> string!
 WorkerKit.Abstractions.Identity.WorkerAppIdentity.ServiceName.get -> string!
@@ -113,9 +184,9 @@ WorkerKit.Abstractions.Options.DataOptions.DataOptions() -> void
 WorkerKit.Abstractions.Options.DataOptions.Provider.get -> string!
 WorkerKit.Abstractions.Options.DataOptions.Provider.set -> void
 WorkerKit.Abstractions.Options.HealthOptions
-WorkerKit.Abstractions.Options.HealthOptions.HealthOptions() -> void
 WorkerKit.Abstractions.Options.HealthOptions.FileStaleMultiplier.get -> int
 WorkerKit.Abstractions.Options.HealthOptions.FileStaleMultiplier.set -> void
+WorkerKit.Abstractions.Options.HealthOptions.HealthOptions() -> void
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGraceFor(System.TimeSpan interval) -> System.TimeSpan
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGracePadding.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.HealthOptions.HeartbeatGracePadding.set -> void
@@ -125,7 +196,30 @@ WorkerKit.Abstractions.Options.HealthOptions.ListenUrl.get -> string!
 WorkerKit.Abstractions.Options.HealthOptions.ListenUrl.set -> void
 WorkerKit.Abstractions.Options.HealthOptions.PublisherPeriodSeconds.get -> int
 WorkerKit.Abstractions.Options.HealthOptions.PublisherPeriodSeconds.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.get -> System.Collections.Generic.Dictionary<string!, string!>!
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.HttpClientAuthOptions() -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.get -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.get -> string?
+WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.set -> void
+WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.ApiKey = 3 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.Basic = 2 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.Bearer = 1 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
+WorkerKit.Abstractions.Options.HttpClientAuthScheme.None = 0 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.get -> WorkerKit.Abstractions.Options.HttpClientAuthOptions!
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.AutomaticDecompression.get -> bool
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.AutomaticDecompression.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.BaseAddress.get -> string!
@@ -133,8 +227,24 @@ WorkerKit.Abstractions.Options.HttpClientEndpointOptions.BaseAddress.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.HttpClientEndpointOptions() -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Resilience.get -> WorkerKit.Abstractions.Options.HttpResilienceOptions!
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Resilience.set -> void
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.get -> WorkerKit.Abstractions.Options.HttpClientTlsOptions!
+WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.set -> void
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.UserAgent.get -> string!
 WorkerKit.Abstractions.Options.HttpClientEndpointOptions.UserAgent.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.get -> bool
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.get -> string?
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.set -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.HttpClientTlsOptions() -> void
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.get -> System.Collections.Generic.List<string!>!
+WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions
 WorkerKit.Abstractions.Options.HttpResilienceOptions.AttemptTimeoutSeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.AttemptTimeoutSeconds.set -> void
@@ -146,11 +256,15 @@ WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerMinimumThroug
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerMinimumThroughput.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerSamplingSeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerSamplingSeconds.set -> void
+WorkerKit.Abstractions.Options.HttpResilienceOptions.Enabled.get -> bool
+WorkerKit.Abstractions.Options.HttpResilienceOptions.Enabled.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.HttpResilienceOptions() -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.MaxRetryAttempts.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.MaxRetryAttempts.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryDelaySeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryDelaySeconds.set -> void
+WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryUnsafeMethods.get -> bool
+WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryUnsafeMethods.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.TotalRequestTimeoutSeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.TotalRequestTimeoutSeconds.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceRules
@@ -184,11 +298,20 @@ WorkerKit.Abstractions.Options.LogFileOptions.RetainedFileCount.get -> int
 WorkerKit.Abstractions.Options.LogFileOptions.RetainedFileCount.set -> void
 WorkerKit.Abstractions.Options.LogFileOptions.Scope.get -> string!
 WorkerKit.Abstractions.Options.LogFileOptions.Scope.set -> void
+WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueIdleMode.OncePerIdlePeriod = 1 -> WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueIdleMode.Repeat = 0 -> WorkerKit.Abstractions.Options.QueueIdleMode
 WorkerKit.Abstractions.Options.QueueWorkerOptions
+WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.get -> bool
+WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.BatchSize.get -> int
 WorkerKit.Abstractions.Options.QueueWorkerOptions.BatchSize.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.Enabled.get -> bool
 WorkerKit.Abstractions.Options.QueueWorkerOptions.Enabled.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.get -> WorkerKit.Abstractions.Options.QueueIdleMode
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.get -> System.TimeSpan?
+WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.LeaseDuration.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.QueueWorkerOptions.LeaseDuration.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxAttempts.get -> int
@@ -197,11 +320,46 @@ WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxConcurrency.get -> int
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxConcurrency.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxIdleDelay.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxIdleDelay.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.get -> System.TimeSpan
+WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MinIdleDelay.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.QueueWorkerOptions.MinIdleDelay.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.QueueWorkerOptions() -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.RetryDelay.get -> System.TimeSpan
 WorkerKit.Abstractions.Options.QueueWorkerOptions.RetryDelay.set -> void
+WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropNewest = 1 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropOldest = 2 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropWrite = 3 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.Wait = 0 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.<Clone>$() -> WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>!
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.At.get -> System.DateTimeOffset
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.At.init -> void
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.DeadLetterEntry(string! Queue, T Item, string! Reason, System.DateTimeOffset At) -> void
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Deconstruct(out string! Queue, out T Item, out string! Reason, out System.DateTimeOffset At) -> void
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Equals(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? other) -> bool
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Item.get -> T
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Item.init -> void
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Queue.get -> string!
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Queue.init -> void
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Reason.get -> string!
+WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Reason.init -> void
+WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>
+WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>.DeadLetterAsync(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
+WorkerKit.Abstractions.Pipeline.MessageDeliveryMode.BestEffort = 1 -> WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
+WorkerKit.Abstractions.Pipeline.MessageDeliveryMode.Required = 0 -> WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.Completed = 4 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedNewest = 1 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedOldest = 2 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedWrite = 3 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.Enqueued = 0 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
+WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.Input = 1 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.None = 0 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.Output = 2 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
 WorkerKit.Abstractions.Queues.IQueuePendingSource
 WorkerKit.Abstractions.Queues.IQueuePendingSource.Name.get -> string!
 WorkerKit.Abstractions.Queues.IQueuePendingSource.PendingCount.get -> long?
@@ -210,10 +368,14 @@ WorkerKit.Abstractions.Queues.IWorkItemHandler<T>.HandleAsync(WorkerKit.Abstract
 WorkerKit.Abstractions.Queues.IWorkQueue<T>
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.ClaimAsync(int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>!>!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.CompleteAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.FailAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.GetPendingCountAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.RenewLeaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>!>!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.SupportsLeaseRenewal.get -> bool
 WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>
 WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>.EnqueueAsync(T payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
 WorkerKit.Abstractions.Queues.IWorkQueueWriter<T>.EnqueueBatchAsync(System.Collections.Generic.IReadOnlyList<(T Payload, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? Options)>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
@@ -225,9 +387,9 @@ WorkerKit.Abstractions.Queues.WorkItem<T>.Attempt.get -> int
 WorkerKit.Abstractions.Queues.WorkItem<T>.Attempt.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Deconstruct(out string! Id, out T Payload, out int Attempt, out System.DateTimeOffset LeaseUntil, out string? PartitionKey) -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Deconstruct(out string! Id, out T Payload, out int Attempt, out System.DateTimeOffset LeaseUntil, out string? PartitionKey, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(WorkerKit.Abstractions.Queues.WorkItem<T>? other) -> bool
 WorkerKit.Abstractions.Queues.WorkItem<T>.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 WorkerKit.Abstractions.Queues.WorkItem<T>.Headers.init -> void
-WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(WorkerKit.Abstractions.Queues.WorkItem<T>? other) -> bool
 WorkerKit.Abstractions.Queues.WorkItem<T>.Id.get -> string!
 WorkerKit.Abstractions.Queues.WorkItem<T>.Id.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.LeaseUntil.get -> System.DateTimeOffset
@@ -238,6 +400,7 @@ WorkerKit.Abstractions.Queues.WorkItem<T>.Payload.get -> T
 WorkerKit.Abstractions.Queues.WorkItem<T>.Payload.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.WorkItem(string! Id, T Payload, int Attempt, System.DateTimeOffset LeaseUntil, string? PartitionKey = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions
+WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.<Clone>$() -> WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions!
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Deconstruct(out string? PartitionKey, out System.TimeSpan? Delay, out string? DeduplicationKey, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.DeduplicationKey.get -> string?
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.DeduplicationKey.init -> void
@@ -249,7 +412,25 @@ WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Headers.init -> void
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.PartitionKey.get -> string?
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.PartitionKey.init -> void
 WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.WorkItemEnqueueOptions(string? PartitionKey = null, System.TimeSpan? Delay = null, string? DeduplicationKey = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
-WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.<Clone>$() -> WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions!
+WorkerKit.Abstractions.Queues.WorkQueueFullException
+WorkerKit.Abstractions.Queues.WorkQueueFullException.MaxPendingItems.get -> long
+WorkerKit.Abstractions.Queues.WorkQueueFullException.QueueName.get -> string!
+WorkerKit.Abstractions.Queues.WorkQueueFullException.WorkQueueFullException(string! queueName, long maxPendingItems, string? message = null) -> void
+WorkerKit.Abstractions.Security.IRedactor
+WorkerKit.Abstractions.Security.IRedactor.IsSecretKey(string! key) -> bool
+WorkerKit.Abstractions.Security.IRedactor.MarkKey(string! key) -> void
+WorkerKit.Abstractions.Security.IRedactor.MarkValue(string! value) -> void
+WorkerKit.Abstractions.Security.IRedactor.Mask(string? value) -> string!
+WorkerKit.Abstractions.Security.IRedactor.Redact(string? text) -> string!
+WorkerKit.Abstractions.Security.SecretKeyRules
+WorkerKit.Abstractions.Security.SecretMask
+WorkerKit.Abstractions.Workers.IWorkerController
+WorkerKit.Abstractions.Workers.IWorkerController.ControllableWorkers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+WorkerKit.Abstractions.Workers.IWorkerController.PauseAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Abstractions.Workers.IWorkerController.RestartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Abstractions.Workers.IWorkerController.ResumeAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Abstractions.Workers.IWorkerController.StartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
+WorkerKit.Abstractions.Workers.IWorkerController.StopAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat.Failure(string! workerName, System.Exception! exception) -> void
 WorkerKit.Abstractions.Workers.IWorkerHeartbeat.Register(string! workerName, System.TimeSpan interval) -> void
@@ -260,6 +441,54 @@ WorkerKit.Abstractions.Workers.IWorkerIterationObserver.IterationAbandoned(strin
 WorkerKit.Abstractions.Workers.IWorkerIterationObserver.IterationFailed(string! workerName, System.TimeSpan duration, System.Exception! exception) -> void
 WorkerKit.Abstractions.Workers.IWorkerIterationObserver.IterationStarting(string! workerName) -> void
 WorkerKit.Abstractions.Workers.IWorkerIterationObserver.IterationSucceeded(string! workerName, System.TimeSpan duration, int itemCount) -> void
+WorkerKit.Abstractions.Workers.IWorkerStateObserver
+WorkerKit.Abstractions.Workers.IWorkerStateObserver.OnStateChangedAsync(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+WorkerKit.Abstractions.Workers.IWorkerStatusReader
+WorkerKit.Abstractions.Workers.IWorkerStatusReader.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusReadResult!>!
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.Snapshot() -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!>!
+WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.TryGet(string! workerName, out WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? snapshot) -> bool
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.IncrementRestart(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Register(string! workerName, WorkerKit.Abstractions.Workers.WorkerKind kind, string? type = null) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportActivity(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportFailure(string! workerName, System.Exception! exception) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportSuccess(string! workerName) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetDetail(string! workerName, string! key, string? value) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetState(string! workerName, WorkerKit.Abstractions.Workers.WorkerState state, string? reason = null) -> void
+WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Unregister(string! workerName) -> void
+WorkerKit.Abstractions.Workers.PermanentWorkerException
+WorkerKit.Abstractions.Workers.PermanentWorkerException.PermanentWorkerException(string! message, System.Exception? innerException = null) -> void
+WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlAction.Pause = 1 -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlAction.Restart = 0 -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlAction.Resume = 2 -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlAction.Start = 4 -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlAction.Stop = 3 -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.Accepted = 1 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.Applied = 0 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.InvalidState = 4 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.NotFound = 2 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.NotSupported = 3 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.TimedOut = 5 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlOutcome.Unavailable = 6 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlResult
+WorkerKit.Abstractions.Workers.WorkerControlResult.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerControlResult!
+WorkerKit.Abstractions.Workers.WorkerControlResult.Action.get -> WorkerKit.Abstractions.Workers.WorkerControlAction
+WorkerKit.Abstractions.Workers.WorkerControlResult.Action.init -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.Deconstruct(out string! WorkerName, out WorkerKit.Abstractions.Workers.WorkerControlAction Action, out WorkerKit.Abstractions.Workers.WorkerControlOutcome Outcome, out WorkerKit.Abstractions.Workers.WorkerState State, out string? Reason) -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.Equals(WorkerKit.Abstractions.Workers.WorkerControlResult? other) -> bool
+WorkerKit.Abstractions.Workers.WorkerControlResult.Outcome.get -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
+WorkerKit.Abstractions.Workers.WorkerControlResult.Outcome.init -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.Reason.get -> string?
+WorkerKit.Abstractions.Workers.WorkerControlResult.Reason.init -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.State.get -> WorkerKit.Abstractions.Workers.WorkerState
+WorkerKit.Abstractions.Workers.WorkerControlResult.State.init -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.Succeeded.get -> bool
+WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerControlResult(string! WorkerName, WorkerKit.Abstractions.Workers.WorkerControlAction Action, WorkerKit.Abstractions.Workers.WorkerControlOutcome Outcome, WorkerKit.Abstractions.Workers.WorkerState State, string? Reason = null) -> void
+WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerName.get -> string!
+WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerName.init -> void
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot!
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.ConsecutiveFailures.get -> int
@@ -279,122 +508,6 @@ WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Name.init -> void
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Registered.get -> System.DateTimeOffset
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Registered.init -> void
 WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.WorkerHeartbeatSnapshot(string! Name, System.DateTimeOffset Registered, System.DateTimeOffset? LastSuccess, System.TimeSpan Interval, System.TimeSpan Grace, int ConsecutiveFailures, string? LastError) -> void
-const WorkerKit.Abstractions.Options.DataOptions.CustomProvider = "Custom" -> string!
-const WorkerKit.Abstractions.Options.DataOptions.NoneProvider = "None" -> string!
-const WorkerKit.Abstractions.Options.DataOptions.PostgreSqlProvider = "PostgreSQL" -> string!
-const WorkerKit.Abstractions.Options.DataOptions.SectionName = "Data" -> string!
-const WorkerKit.Abstractions.Options.DataOptions.SqliteProvider = "Sqlite" -> string!
-const WorkerKit.Abstractions.Options.DataOptions.SqlServerProvider = "SqlServer" -> string!
-const WorkerKit.Abstractions.Options.HealthOptions.SectionName = "Health" -> string!
-const WorkerKit.Abstractions.Options.InstanceOptions.SectionName = "Instance" -> string!
-const WorkerKit.Abstractions.Options.LogFileOptions.SectionName = "LogFile" -> string!
-const WorkerKit.Abstractions.Options.QueueWorkerOptions.SectionName = "Queue" -> string!
-override WorkerKit.Abstractions.Identity.WorkerAppIdentity.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Identity.WorkerAppIdentity.GetHashCode() -> int
-override WorkerKit.Abstractions.Identity.WorkerAppIdentity.ToString() -> string!
-override WorkerKit.Abstractions.Queues.WorkItem<T>.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.GetHashCode() -> int
-override WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.ToString() -> string!
-override WorkerKit.Abstractions.Queues.WorkItem<T>.GetHashCode() -> int
-override WorkerKit.Abstractions.Queues.WorkItem<T>.ToString() -> string!
-override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.GetHashCode() -> int
-override WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.ToString() -> string!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.Create(System.Reflection.Assembly! applicationAssembly, string? name = null, string? serviceName = null, string? envPrefix = null) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.DeriveEnvPrefix(string! name) -> string!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromAssembly(System.Reflection.Assembly! applicationAssembly) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromEntryAssembly(System.Reflection.Assembly! fallback) -> WorkerKit.Abstractions.Identity.WorkerAppIdentity!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.NormalizeEnvPrefix(string! prefix) -> string!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.ReadInformationalVersion(System.Reflection.Assembly! assembly) -> string!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.ToKebabCase(string! name) -> string!
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.operator !=(WorkerKit.Abstractions.Identity.WorkerAppIdentity? left, WorkerKit.Abstractions.Identity.WorkerAppIdentity? right) -> bool
-static WorkerKit.Abstractions.Identity.WorkerAppIdentity.operator ==(WorkerKit.Abstractions.Identity.WorkerAppIdentity? left, WorkerKit.Abstractions.Identity.WorkerAppIdentity? right) -> bool
-static WorkerKit.Abstractions.Options.HttpResilienceRules.Evaluate(WorkerKit.Abstractions.Options.HttpResilienceOptions! options, string! prefix) -> System.Collections.Generic.IReadOnlyList<string!>!
-static WorkerKit.Abstractions.Queues.WorkItem<T>.operator !=(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
-static WorkerKit.Abstractions.Queues.WorkItem<T>.operator ==(WorkerKit.Abstractions.Queues.WorkItem<T>? left, WorkerKit.Abstractions.Queues.WorkItem<T>? right) -> bool
-static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator !=(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
-static WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions.operator ==(WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? left, WorkerKit.Abstractions.Queues.WorkItemEnqueueOptions? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? left, WorkerKit.Abstractions.Workers.WorkerHeartbeatSnapshot? right) -> bool
-WorkerKit.Abstractions.Commands.CommandOutputScope
-static WorkerKit.Abstractions.Commands.CommandOutputScope.Begin(WorkerKit.Abstractions.Commands.ICommandOutput! output) -> System.IDisposable!
-static WorkerKit.Abstractions.Commands.CommandOutputScope.Current.get -> WorkerKit.Abstractions.Commands.ICommandOutput?
-static WorkerKit.Abstractions.Commands.CommandOutputScope.IsJson.get -> bool
-static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.get -> WorkerKit.Abstractions.Security.IRedactor?
-static WorkerKit.Abstractions.Commands.CommandOutputScope.Redactor.set -> void
-WorkerKit.Abstractions.Commands.ICommandOutput
-WorkerKit.Abstractions.Commands.ICommandOutput.IsJson.get -> bool
-WorkerKit.Abstractions.Commands.ICommandOutput.WriteError(string? value) -> void
-WorkerKit.Abstractions.Commands.ICommandOutput.WriteLine(string? value) -> void
-WorkerKit.Abstractions.Commands.ICommandOutput.WriteResult<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, string!>? text = null) -> void
-WorkerKit.Abstractions.Security.IRedactor
-WorkerKit.Abstractions.Security.IRedactor.IsSecretKey(string! key) -> bool
-WorkerKit.Abstractions.Security.IRedactor.MarkKey(string! key) -> void
-WorkerKit.Abstractions.Security.IRedactor.MarkValue(string! value) -> void
-WorkerKit.Abstractions.Security.IRedactor.Mask(string? value) -> string!
-WorkerKit.Abstractions.Security.IRedactor.Redact(string? text) -> string!
-WorkerKit.Abstractions.Security.SecretKeyRules
-static WorkerKit.Abstractions.Security.SecretKeyRules.IsSecret(string! key) -> bool
-WorkerKit.Abstractions.Security.SecretMask
-static WorkerKit.Abstractions.Security.SecretMask.Mask(string? value) -> string!
-WorkerKit.Abstractions.Options.HttpClientAuthOptions
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.get -> string?
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.ApiKey.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.get -> System.Collections.Generic.Dictionary<string!, string!>!
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.DefaultHeaders.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.get -> string?
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.HeaderName.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.HttpClientAuthOptions() -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.get -> string?
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Password.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.get -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Scheme.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.get -> string?
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Token.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.get -> string?
-WorkerKit.Abstractions.Options.HttpClientAuthOptions.Username.set -> void
-WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientAuthScheme.ApiKey = 3 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientAuthScheme.Basic = 2 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientAuthScheme.Bearer = 1 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientAuthScheme.None = 0 -> WorkerKit.Abstractions.Options.HttpClientAuthScheme
-WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.get -> WorkerKit.Abstractions.Options.HttpClientAuthOptions!
-WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Auth.set -> void
-WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.get -> WorkerKit.Abstractions.Options.HttpClientTlsOptions!
-WorkerKit.Abstractions.Options.HttpClientEndpointOptions.Tls.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.get -> bool
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.AllowUntrustedServerCertificate.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.get -> string?
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.CaCertificatePath.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.get -> string?
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificateKeyPath.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.get -> string?
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePassword.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.get -> string?
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.ClientCertificatePath.set -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.HttpClientTlsOptions() -> void
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.get -> System.Collections.Generic.List<string!>!
-WorkerKit.Abstractions.Options.HttpClientTlsOptions.PinnedServerThumbprints.set -> void
-WorkerKit.Abstractions.Workers.IWorkerStateObserver
-WorkerKit.Abstractions.Workers.IWorkerStateObserver.OnStateChangedAsync(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-WorkerKit.Abstractions.Workers.IWorkerStatusReader
-WorkerKit.Abstractions.Workers.IWorkerStatusReader.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerStatusReadResult!>!
-WorkerKit.Abstractions.Workers.IWorkerStatusRegistry
-WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.Snapshot() -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Workers.WorkerStatusSnapshot!>!
-WorkerKit.Abstractions.Workers.IWorkerStatusRegistry.TryGet(string! workerName, out WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? snapshot) -> bool
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.IncrementRestart(string! workerName) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Register(string! workerName, WorkerKit.Abstractions.Workers.WorkerKind kind, string? type = null) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportActivity(string! workerName) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportFailure(string! workerName, System.Exception! exception) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.ReportSuccess(string! workerName) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetDetail(string! workerName, string! key, string? value) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.SetState(string! workerName, WorkerKit.Abstractions.Workers.WorkerState state, string? reason = null) -> void
-WorkerKit.Abstractions.Workers.IWorkerStatusReporter.Unregister(string! workerName) -> void
-WorkerKit.Abstractions.Workers.PermanentWorkerException
-WorkerKit.Abstractions.Workers.PermanentWorkerException.PermanentWorkerException(string! message, System.Exception? innerException = null) -> void
 WorkerKit.Abstractions.Workers.WorkerKind
 WorkerKit.Abstractions.Workers.WorkerKind.Continuous = 3 -> WorkerKit.Abstractions.Workers.WorkerKind
 WorkerKit.Abstractions.Workers.WorkerKind.Periodic = 0 -> WorkerKit.Abstractions.Workers.WorkerKind
@@ -409,12 +522,6 @@ WorkerKit.Abstractions.Workers.WorkerState.Running = 2 -> WorkerKit.Abstractions
 WorkerKit.Abstractions.Workers.WorkerState.Starting = 1 -> WorkerKit.Abstractions.Workers.WorkerState
 WorkerKit.Abstractions.Workers.WorkerState.Stopped = 7 -> WorkerKit.Abstractions.Workers.WorkerState
 WorkerKit.Abstractions.Workers.WorkerState.Stopping = 6 -> WorkerKit.Abstractions.Workers.WorkerState
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind.InactivityDetected = 4 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind.PermanentlyFaulted = 3 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind.RestartScheduled = 1 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind.Restarted = 2 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
-WorkerKit.Abstractions.Workers.WorkerStateChangeKind.StateChanged = 0 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerStateChangedEvent!
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ChangeKind.get -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
@@ -442,6 +549,12 @@ WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Type.init -> void
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerName.get -> string!
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerName.init -> void
 WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.WorkerStateChangedEvent(string! WorkerName, WorkerKit.Abstractions.Workers.WorkerKind Kind, string? Type, WorkerKit.Abstractions.Workers.WorkerStateChangeKind ChangeKind, WorkerKit.Abstractions.Workers.WorkerState PreviousState, WorkerKit.Abstractions.Workers.WorkerState CurrentState, System.DateTimeOffset Timestamp, string? Reason = null, string? Error = null, int RestartCount = 0, System.TimeSpan? RetryDelay = null) -> void
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.InactivityDetected = 4 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.PermanentlyFaulted = 3 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.Restarted = 2 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.RestartScheduled = 1 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
+WorkerKit.Abstractions.Workers.WorkerStateChangeKind.StateChanged = 0 -> WorkerKit.Abstractions.Workers.WorkerStateChangeKind
 WorkerKit.Abstractions.Workers.WorkerStatusDocument
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Instance.get -> string!
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Instance.set -> void
@@ -453,9 +566,9 @@ WorkerKit.Abstractions.Workers.WorkerStatusDocument.Timestamp.get -> string!
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Timestamp.set -> void
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Version.get -> string!
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Version.set -> void
-WorkerKit.Abstractions.Workers.WorkerStatusDocument.WorkerStatusDocument() -> void
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Workers.get -> System.Collections.Generic.List<WorkerKit.Abstractions.Workers.WorkerStatusEntry!>!
 WorkerKit.Abstractions.Workers.WorkerStatusDocument.Workers.set -> void
+WorkerKit.Abstractions.Workers.WorkerStatusDocument.WorkerStatusDocument() -> void
 WorkerKit.Abstractions.Workers.WorkerStatusEntry
 WorkerKit.Abstractions.Workers.WorkerStatusEntry.ConsecutiveFailures.get -> int
 WorkerKit.Abstractions.Workers.WorkerStatusEntry.ConsecutiveFailures.set -> void
@@ -520,112 +633,3 @@ WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.State.init -> void
 WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Type.get -> string?
 WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Type.init -> void
 WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.WorkerStatusSnapshot(string! Name, WorkerKit.Abstractions.Workers.WorkerKind Kind, string? Type, WorkerKit.Abstractions.Workers.WorkerState State, System.DateTimeOffset Since, System.DateTimeOffset? LastActivity, System.DateTimeOffset? LastSuccess, string? LastError, int RestartCount, int ConsecutiveFailures, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Details) -> void
-override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.GetHashCode() -> int
-override WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.ToString() -> string!
-override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.GetHashCode() -> int
-override WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.ToString() -> string!
-static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator !=(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerStateChangedEvent.operator ==(WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? left, WorkerKit.Abstractions.Workers.WorkerStateChangedEvent? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator !=(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerStatusSnapshot.operator ==(WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? left, WorkerKit.Abstractions.Workers.WorkerStatusSnapshot? right) -> bool
-WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
-WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropNewest = 1 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
-WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropOldest = 2 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
-WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.DropWrite = 3 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
-WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode.Wait = 0 -> WorkerKit.Abstractions.Pipeline.BoundedQueueFullMode
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.At.get -> System.DateTimeOffset
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.DeadLetterEntry(string! Queue, T Item, string! Reason, System.DateTimeOffset At) -> void
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Item.get -> T
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Queue.get -> string!
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Reason.get -> string!
-WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>
-WorkerKit.Abstractions.Pipeline.IMessageDeadLetterSink<T>.DeadLetterAsync(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>! entry, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
-WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
-WorkerKit.Abstractions.Pipeline.MessageDeliveryMode.BestEffort = 1 -> WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
-WorkerKit.Abstractions.Pipeline.MessageDeliveryMode.Required = 0 -> WorkerKit.Abstractions.Pipeline.MessageDeliveryMode
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.Completed = 4 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedNewest = 1 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedOldest = 2 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.DroppedWrite = 3 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.MessageEnqueueResult.Enqueued = 0 -> WorkerKit.Abstractions.Pipeline.MessageEnqueueResult
-WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.Input = 1 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.None = 0 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.Output = 2 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
-WorkerKit.Abstractions.Queues.IWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-WorkerKit.Abstractions.Queues.WorkQueueFullException
-WorkerKit.Abstractions.Queues.WorkQueueFullException.MaxPendingItems.get -> long
-WorkerKit.Abstractions.Queues.WorkQueueFullException.QueueName.get -> string!
-WorkerKit.Abstractions.Queues.WorkQueueFullException.WorkQueueFullException(string! queueName, long maxPendingItems, string? message = null) -> void
-WorkerKit.Abstractions.Workers.IWorkerController
-WorkerKit.Abstractions.Workers.IWorkerController.ControllableWorkers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
-WorkerKit.Abstractions.Workers.IWorkerController.PauseAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
-WorkerKit.Abstractions.Workers.IWorkerController.RestartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
-WorkerKit.Abstractions.Workers.IWorkerController.ResumeAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
-WorkerKit.Abstractions.Workers.IWorkerController.StartAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
-WorkerKit.Abstractions.Workers.IWorkerController.StopAsync(string! workerName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Abstractions.Workers.WorkerControlResult!>!
-WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlAction.Pause = 1 -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlAction.Restart = 0 -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlAction.Resume = 2 -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlAction.Start = 4 -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlAction.Stop = 3 -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.Accepted = 1 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.Applied = 0 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.InvalidState = 4 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.NotFound = 2 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.NotSupported = 3 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.TimedOut = 5 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlOutcome.Unavailable = 6 -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlResult
-WorkerKit.Abstractions.Workers.WorkerControlResult.Action.get -> WorkerKit.Abstractions.Workers.WorkerControlAction
-WorkerKit.Abstractions.Workers.WorkerControlResult.Outcome.get -> WorkerKit.Abstractions.Workers.WorkerControlOutcome
-WorkerKit.Abstractions.Workers.WorkerControlResult.Reason.get -> string?
-WorkerKit.Abstractions.Workers.WorkerControlResult.State.get -> WorkerKit.Abstractions.Workers.WorkerState
-WorkerKit.Abstractions.Workers.WorkerControlResult.Succeeded.get -> bool
-WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerControlResult(string! WorkerName, WorkerKit.Abstractions.Workers.WorkerControlAction Action, WorkerKit.Abstractions.Workers.WorkerControlOutcome Outcome, WorkerKit.Abstractions.Workers.WorkerState State, string? Reason = null) -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerName.get -> string!
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.<Clone>$() -> WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>!
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.At.init -> void
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Deconstruct(out string! Queue, out T Item, out string! Reason, out System.DateTimeOffset At) -> void
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Equals(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? other) -> bool
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Item.init -> void
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Queue.init -> void
-WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Reason.init -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.<Clone>$() -> WorkerKit.Abstractions.Workers.WorkerControlResult!
-WorkerKit.Abstractions.Workers.WorkerControlResult.Action.init -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.Deconstruct(out string! WorkerName, out WorkerKit.Abstractions.Workers.WorkerControlAction Action, out WorkerKit.Abstractions.Workers.WorkerControlOutcome Outcome, out WorkerKit.Abstractions.Workers.WorkerState State, out string? Reason) -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.Equals(WorkerKit.Abstractions.Workers.WorkerControlResult? other) -> bool
-WorkerKit.Abstractions.Workers.WorkerControlResult.Outcome.init -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.Reason.init -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.State.init -> void
-WorkerKit.Abstractions.Workers.WorkerControlResult.WorkerName.init -> void
-override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.GetHashCode() -> int
-override WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.ToString() -> string!
-override WorkerKit.Abstractions.Workers.WorkerControlResult.Equals(object? obj) -> bool
-override WorkerKit.Abstractions.Workers.WorkerControlResult.GetHashCode() -> int
-override WorkerKit.Abstractions.Workers.WorkerControlResult.ToString() -> string!
-static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator !=(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? left, WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? right) -> bool
-static WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>.operator ==(WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? left, WorkerKit.Abstractions.Pipeline.DeadLetterEntry<T>? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerControlResult.operator !=(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
-static WorkerKit.Abstractions.Workers.WorkerControlResult.operator ==(WorkerKit.Abstractions.Workers.WorkerControlResult? left, WorkerKit.Abstractions.Workers.WorkerControlResult? right) -> bool
-WorkerKit.Abstractions.Options.QueueIdleMode
-WorkerKit.Abstractions.Options.QueueIdleMode.OncePerIdlePeriod = 1 -> WorkerKit.Abstractions.Options.QueueIdleMode
-WorkerKit.Abstractions.Options.QueueIdleMode.Repeat = 0 -> WorkerKit.Abstractions.Options.QueueIdleMode
-WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.get -> WorkerKit.Abstractions.Options.QueueIdleMode
-WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.set -> void
-WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.get -> System.TimeSpan?
-WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.set -> void
-WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.get -> bool
-WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.set -> void
-WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.get -> System.TimeSpan
-WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.set -> void
-WorkerKit.Abstractions.Queues.IWorkQueue<T>.RenewLeaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>!>!
-WorkerKit.Abstractions.Queues.IWorkQueue<T>.SupportsLeaseRenewal.get -> bool

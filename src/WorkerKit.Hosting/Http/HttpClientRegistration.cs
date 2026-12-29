@@ -45,7 +45,114 @@ public static class HttpClientRegistration
         this IServiceCollection services,
         string name,
         IConfiguration section,
-        JsonSerializerContext? jsonContext)
+        JsonSerializerContext? jsonContext) =>
+        AddRestClient(services, name, section, jsonContext, configureDefaults: null, configure: null);
+
+    /// <summary>
+    /// Registers an AOT-compatible named <see cref="WorkerRestClient"/> and its underlying <see cref="HttpClient"/>
+    /// with a source-generated <see cref="JsonSerializerContext"/> and callbacks that adjust the bound options.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <param name="jsonContext">Optional source-generated <see cref="JsonSerializerContext"/> for convenience overloads on <see cref="WorkerRestClient"/>.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    public static IHttpClientBuilder AddRestClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section,
+        JsonSerializerContext? jsonContext,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
+    {
+        var builder = services.AddWorkerHttpClient(name, section, configureDefaults, configure);
+        builder.ConfigureHttpClient(static client =>
+        {
+            if (client.DefaultRequestHeaders.Accept.Count == 0)
+            {
+                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            }
+        });
+
+        services.TryAddSingleton<IWorkerRestClientFactory, WorkerRestClientFactory>();
+        services.AddSingleton(new RestClientContextRegistration(name, jsonContext));
+        services.AddKeyedTransient<WorkerRestClient>(name, (serviceProvider, _) =>
+            serviceProvider.GetRequiredService<IWorkerRestClientFactory>().CreateClient(name));
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Registers an AOT-compatible named <see cref="WorkerRestClient"/> and its underlying <see cref="HttpClient"/>
+    /// with callbacks that adjust the bound options.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    public static IHttpClientBuilder AddRestClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure) =>
+        AddRestClient(services, name, section, jsonContext: null, configureDefaults, configure);
+
+    /// <summary>
+    /// Registers a named <see cref="HttpClient"/> with the WorkerKit HTTP pipeline: options bound from <paramref name="section"/>
+    /// without reflection and validated on startup and during <c>check-config</c>, TLS and client certificates, authentication,
+    /// and the standard resilience handler.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>. Resolve the client with <c>IHttpClientFactory.CreateClient(name)</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    /// <remarks>
+    /// Unlike <see cref="AddRestClient(IServiceCollection, string, IConfiguration)"/>, this method does not register
+    /// <see cref="WorkerRestClient"/> or <see cref="IWorkerRestClientFactory"/> and does not add a default <c>Accept: application/json</c> header.
+    /// Handlers added to the returned builder run inside the resilience handler, once per attempt.
+    /// Polly exceptions are translated outside the resilience handler: a timeout becomes <see cref="TaskCanceledException"/>
+    /// with an inner <see cref="TimeoutException"/>, and an open circuit or a rejected rate-limiter lease becomes <see cref="HttpRequestException"/>.
+    /// The original Polly exception stays in the inner chain. Cancellation requested by the caller is not changed.
+    /// </remarks>
+    public static IHttpClientBuilder AddWorkerHttpClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section) =>
+        AddWorkerHttpClient(services, name, section, configureDefaults: null, configure: null);
+
+    /// <summary>
+    /// Registers a named <see cref="HttpClient"/> with the WorkerKit HTTP pipeline and callbacks that adjust the bound options.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>. Resolve the client with <c>IHttpClientFactory.CreateClient(name)</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    /// <remarks>
+    /// This method does not register <see cref="WorkerRestClient"/> and does not add a default <c>Accept: application/json</c> header.
+    /// When <see cref="HttpResilienceOptions.Enabled"/> is false after both callbacks, the resilience strategies do nothing and
+    /// <see cref="HttpClient.Timeout"/> is <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/>.
+    /// </remarks>
+    public static IHttpClientBuilder AddWorkerHttpClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -56,9 +163,20 @@ public static class HttpClientRegistration
             services.RememberSection(path);
         }
 
-        services.AddOptions<HttpClientEndpointOptions>(name)
+        var optionsBuilder = services.AddOptions<HttpClientEndpointOptions>(name);
+        if (configureDefaults is not null)
+        {
+            optionsBuilder.Configure(configureDefaults);
+        }
+
+        optionsBuilder
             .Configure(options => HttpClientEndpointOptionsBinder.Bind(section, options))
             .ValidateOnStart();
+        if (configure is not null)
+        {
+            optionsBuilder.PostConfigure(configure);
+        }
+
         services.AddSingleton<IOptionsChangeTokenSource<HttpClientEndpointOptions>>(
             new ConfigurationChangeTokenSource<HttpClientEndpointOptions>(name, section));
         services.TryAddEnumerable(
@@ -69,9 +187,9 @@ public static class HttpClientRegistration
         {
             var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
             ConfigureClientBase(client, options, requireBaseAddress: true);
-            if (client.DefaultRequestHeaders.Accept.Count == 0)
+            if (!options.Resilience.Enabled)
             {
-                client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+                client.Timeout = TimeSpan.FromSeconds(options.Resilience.TotalRequestTimeoutSeconds);
             }
         });
 
@@ -88,16 +206,13 @@ public static class HttpClientRegistration
             return new HttpClientAuthHandler(() => monitor.Get(name));
         });
 
+        builder.AddHttpMessageHandler(static () => new HttpResilienceExceptionHandler());
+
         builder.AddStandardResilienceHandler().Configure((resilience, serviceProvider) =>
         {
             var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
             ResilienceConfigurator.Apply(resilience, options.Resilience);
         });
-
-        services.TryAddSingleton<IWorkerRestClientFactory, WorkerRestClientFactory>();
-        services.AddSingleton(new RestClientContextRegistration(name, jsonContext));
-        services.AddKeyedTransient<WorkerRestClient>(name, (serviceProvider, _) =>
-            serviceProvider.GetRequiredService<IWorkerRestClientFactory>().CreateClient(name));
 
         return builder;
     }
@@ -121,6 +236,67 @@ public static class HttpClientRegistration
         where TClient : class
         where TImplementation : class, TClient =>
         AddRestClient<TClient, TImplementation>(services, section, jsonContext: null);
+
+    /// <summary>
+    /// Registers an AOT-compatible typed REST client <typeparamref name="TClient"/> backed by <typeparamref name="TImplementation"/>
+    /// with a source-generated <see cref="JsonSerializerContext"/> and callbacks that adjust the bound options.
+    /// </summary>
+    /// <typeparam name="TClient">Client interface or type resolved by callers.</typeparam>
+    /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <param name="jsonContext">Optional source-generated <see cref="JsonSerializerContext"/>.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    public static IHttpClientBuilder AddRestClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(
+        this IServiceCollection services,
+        IConfiguration section,
+        JsonSerializerContext? jsonContext,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
+        where TClient : class
+        where TImplementation : class, TClient
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(section);
+
+        var name = typeof(TClient).Name;
+        var builder = services.AddRestClient(name, section, jsonContext, configureDefaults, configure);
+        services.AddTransient<TClient>(serviceProvider =>
+        {
+            var restClient = serviceProvider.GetRequiredService<IWorkerRestClientFactory>().CreateClient(name);
+            return ActivatorUtilities.CreateInstance<TImplementation>(serviceProvider, restClient);
+        });
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Registers an AOT-compatible typed REST client <typeparamref name="TClient"/> backed by <typeparamref name="TImplementation"/>
+    /// with callbacks that adjust the bound options.
+    /// </summary>
+    /// <typeparam name="TClient">Client interface or type resolved by callers.</typeparam>
+    /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/>.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    public static IHttpClientBuilder AddRestClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(
+        this IServiceCollection services,
+        IConfiguration section,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
+        where TClient : class
+        where TImplementation : class, TClient =>
+        AddRestClient<TClient, TImplementation>(services, section, jsonContext: null, configureDefaults, configure);
 
     /// <summary>
     /// Registers an AOT-compatible typed REST client <typeparamref name="TClient"/> backed by <typeparamref name="TImplementation"/>

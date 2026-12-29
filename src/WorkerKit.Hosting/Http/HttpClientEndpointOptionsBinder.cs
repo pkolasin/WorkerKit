@@ -32,6 +32,16 @@ internal static class HttpClientEndpointOptionsBinder
 
     private static void BindResilience(IConfigurationSection section, HttpResilienceOptions target)
     {
+        if (TryGetBool(section, nameof(HttpResilienceOptions.Enabled), out var enabled))
+        {
+            target.Enabled = enabled;
+        }
+
+        if (TryGetBool(section, nameof(HttpResilienceOptions.RetryUnsafeMethods), out var retryUnsafe))
+        {
+            target.RetryUnsafeMethods = retryUnsafe;
+        }
+
         if (TryGetInt(section, nameof(HttpResilienceOptions.MaxRetryAttempts), out var maxRetries))
         {
             target.MaxRetryAttempts = maxRetries;

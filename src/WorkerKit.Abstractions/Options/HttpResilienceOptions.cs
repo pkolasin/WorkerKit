@@ -8,10 +8,23 @@ namespace WorkerKit.Abstractions.Options;
 /// </summary>
 public sealed class HttpResilienceOptions
 {
-    /// <summary>Maximum number of retries.</summary>
-    /// <remarks>The initializer is <c>3</c>. <see cref="RangeAttribute"/> allows 1 through 10.</remarks>
-    [Range(1, 10, ErrorMessage = "MaxRetryAttempts must be between 1 and 10.")]
+    /// <summary>
+    /// When false, the client does not use the standard resilience handler: no retries, timeouts, or circuit breaker from
+    /// <see cref="HttpResilienceOptions"/>. <see cref="HttpClient.Timeout"/> is then <see cref="TotalRequestTimeoutSeconds"/>.
+    /// </summary>
+    /// <remarks>The initializer is <see langword="true"/>. When false, only <see cref="TotalRequestTimeoutSeconds"/> is validated.</remarks>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Maximum number of retries. Zero disables retries.</summary>
+    /// <remarks>The initializer is <c>3</c>. <see cref="RangeAttribute"/> allows 0 through 10.</remarks>
+    [Range(0, 10, ErrorMessage = "MaxRetryAttempts must be between 0 and 10.")]
     public int MaxRetryAttempts { get; set; } = 3;
+
+    /// <summary>
+    /// When false, POST, PUT, PATCH, DELETE, and CONNECT requests are not retried. Other methods keep the standard retry behavior.
+    /// </summary>
+    /// <remarks>The initializer is <see langword="false"/>.</remarks>
+    public bool RetryUnsafeMethods { get; set; }
 
     /// <summary>Retry delay, in seconds.</summary>
     /// <remarks>The initializer is <c>1</c>. <see cref="RangeAttribute"/> allows 0 through 60.</remarks>
