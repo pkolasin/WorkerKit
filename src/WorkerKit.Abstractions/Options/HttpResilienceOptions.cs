@@ -9,7 +9,7 @@ namespace WorkerKit.Abstractions.Options;
 public sealed class HttpResilienceOptions
 {
     /// <summary>
-    /// When false, the client does not use the standard resilience handler: no retries, timeouts, or circuit breaker from
+    /// When false, every strategy of the standard resilience handler is a pass-through: no retries, timeouts, circuit breaker, or rate limiting from
     /// <see cref="HttpResilienceOptions"/>. <see cref="HttpClient.Timeout"/> is then <see cref="TotalRequestTimeoutSeconds"/>.
     /// </summary>
     /// <remarks>The initializer is <see langword="true"/>. When false, only the ranges of <see cref="TotalRequestTimeoutSeconds"/> and <see cref="AttemptTimeoutSeconds"/> are validated, because every client uses the latter as its connection timeout.</remarks>

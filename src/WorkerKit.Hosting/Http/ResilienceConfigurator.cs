@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
 using Polly.Retry;
@@ -16,6 +17,8 @@ internal static class ResilienceConfigurator
             target.CircuitBreaker.ShouldHandle = static _ => PredicateResult.False();
             target.TotalRequestTimeout.TimeoutGenerator = static _ => new ValueTask<TimeSpan>(Timeout.InfiniteTimeSpan);
             target.AttemptTimeout.TimeoutGenerator = static _ => new ValueTask<TimeSpan>(Timeout.InfiniteTimeSpan);
+            // The default limiter allows 1000 concurrent requests and no queue.
+            target.RateLimiter.RateLimiter = static _ => new ValueTask<RateLimitLease>(UnlimitedLease.Instance);
             // Polly requires the sampling window to be at least twice the attempt timeout; the circuit breaker never opens here.
             target.AttemptTimeout.Timeout = TimeSpan.FromSeconds(1);
             target.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(2);
@@ -49,6 +52,21 @@ internal static class ResilienceConfigurator
         target.CircuitBreaker.MinimumThroughput = source.CircuitBreakerMinimumThroughput;
         target.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(source.CircuitBreakerSamplingSeconds);
         target.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(source.CircuitBreakerBreakDurationSeconds);
+    }
+
+    private sealed class UnlimitedLease : RateLimitLease
+    {
+        public static UnlimitedLease Instance { get; } = new();
+
+        public override bool IsAcquired => true;
+
+        public override IEnumerable<string> MetadataNames => Array.Empty<string>();
+
+        public override bool TryGetMetadata(string metadataName, out object? metadata)
+        {
+            metadata = default;
+            return false;
+        }
     }
 
     private static HttpMethod? GetMethod(RetryPredicateArguments<HttpResponseMessage> args) =>

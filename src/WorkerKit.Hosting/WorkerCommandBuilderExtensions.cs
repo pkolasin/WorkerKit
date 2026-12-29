@@ -21,7 +21,7 @@ public static class WorkerCommandBuilderExtensions
     /// <para>
     /// A host built by a <see cref="WorkerAppBuilder"/> command (<c>ConfigureHost</c> or <c>UseHostBuilder</c>)
     /// is created after the command was selected, so queued callbacks can no longer add commands.
-    /// Such a callback is not applied and a warning is logged. Register those commands before the host is built,
+    /// Such a callback is not applied and a warning is logged. The warning is written to standard error through a temporary console logger and does not reach the host's logging, such as the file log or Serilog. Register those commands before the host is built,
     /// through <c>app.Commands</c>. A host that never attaches a command catalog, such as a plain
     /// <c>AddWorkerKit</c> host without the CLI, leaves queued callbacks unused.
     /// </para>

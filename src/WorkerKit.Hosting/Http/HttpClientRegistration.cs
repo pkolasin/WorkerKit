@@ -144,7 +144,7 @@ public static class HttpClientRegistration
     /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
     /// <remarks>
     /// This method does not register <see cref="WorkerRestClient"/> and does not add a default <c>Accept: application/json</c> header.
-    /// When <see cref="HttpResilienceOptions.Enabled"/> is false after both callbacks, the resilience strategies do nothing and
+    /// When <see cref="HttpResilienceOptions.Enabled"/> is false after both callbacks, the resilience strategies, including the rate limiter, do nothing and
     /// <see cref="HttpClient.Timeout"/> is <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/>.
     /// </remarks>
     public static IHttpClientBuilder AddWorkerHttpClient(
@@ -342,7 +342,7 @@ public static class HttpClientRegistration
     /// Registers a typed <see cref="IHttpClientFactory"/> client and the standard resilience handler.
     /// Options, including retry, timeout, circuit breaker, auth, and TLS, come from <paramref name="section"/>.
     /// Typed clients are transient: resolve them from a scope, not from a singleton.
-    /// <see cref="HttpClient.Timeout"/> is infinite because the resilience handler owns the timeouts. When <see cref="HttpResilienceOptions.Enabled"/> is false, <see cref="HttpClient.Timeout"/> is <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/>.
+    /// <see cref="HttpClient.Timeout"/> is infinite because the resilience handler owns the timeouts. When <see cref="HttpResilienceOptions.Enabled"/> is false, the resilience strategies, including the rate limiter, do nothing and <see cref="HttpClient.Timeout"/> is <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/>.
     /// </summary>
     /// <typeparam name="TClient">Client type resolved by callers.</typeparam>
     /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>.</typeparam>

@@ -154,6 +154,11 @@ public static class WorkerWebHostBuilderExtensions
     /// When called before <see cref="AddWorkerKitWebHost"/>, the callback is queued and invoked once
     /// <see cref="AddWorkerKitWebHost"/> registers the command catalog.
     /// </summary>
+    /// <remarks>
+    /// A host built by a <c>WorkerAppBuilder</c> command (<c>ConfigureHost</c> or <c>UseHostBuilder</c>)
+    /// is created after the command was selected. A callback on such a builder is not applied and a warning is logged.
+    /// The warning is written to standard error through a temporary console logger and does not reach the host's logging, such as the file log or Serilog.
+    /// </remarks>
     /// <param name="builder">The ASP.NET Core application builder.</param>
     /// <param name="configure">Callback that adds commands or groups to <see cref="WorkerCommands"/>.</param>
     /// <returns><paramref name="builder"/> for chaining.</returns>
