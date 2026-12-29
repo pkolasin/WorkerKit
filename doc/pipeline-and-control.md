@@ -13,7 +13,7 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
   - `DropWrite`
 - **Pinned batch partial acknowledgment** (single active batch consumer; concurrent `PeekBatchAsync` throws `InvalidOperationException`):
   - `PeekBatchAsync(maxCount)` pins items at the head in FIFO order. `PeekBatchAsync(maxCount, waitTimeout, cancellationToken)` waits up to `waitTimeout` and returns an empty batch with `IsCompleted = false` on timeout without pinning anything (distinguishing timeout from a completed drained queue where `IsCompleted = true`).
-  - `AcknowledgeAsync(count)` completes the first `count` items and unpins any remainder at the head.
+  - `AcknowledgeAsync(count)` completes the first `count` items while keeping any remaining items pinned in the active batch (ending the batch when all pinned items have been handled).
   - `DeadLetterAsync(count, reason)` moves poison items out to `IMessageDeadLetterSink<T>` (default: bounded `InMemoryDeadLetterSink<T>`).
   - `ReleaseBatchAsync()` unpins the batch for at-least-once redelivery.
 
@@ -38,7 +38,7 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
 
 ### Batch Settlement Cursor Model (`QueueBatchContext<T>`)
 
-`AcknowledgeAsync(count)` and `DeadLetterAsync(count, reason)` both advance a head cursor through the batch and leave any remaining items open for further calls or default end-of-batch settlement. `ReleaseRemainingAsync(delay)` releases every remaining item back to the queue and ends the batch. (Low-level `IBatchMessageQueue<T>.AcknowledgeAsync` and `WorkQueueBatch<T>.AcknowledgeAsync` keep their original batch-ending semantics.)
+`AcknowledgeAsync(count)` and `DeadLetterAsync(count, reason)` both advance a head cursor through the batch and leave any remaining items open for further calls or default end-of-batch settlement. `ReleaseRemainingAsync(delay)` releases every remaining item back to the queue and ends the batch. Low-level `IBatchMessageQueue<T>.AcknowledgeAsync` and `WorkQueueBatch<T>.AcknowledgeAsync` follow the same cursor semantics: acknowledging a prefix keeps the remainder pinned or leased until completed, dead-lettered/failed, or released.
 
 ```csharp
 protected override async Task ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)
@@ -46,13 +46,21 @@ protected override async Task ProcessBatchAsync(QueueBatchContext<T> batch, Canc
     var sent = await SendPrefixAsync(batch.Items, ct); // e.g. 6 of 10 succeeded
     await batch.AcknowledgeAsync(sent, ct);            // completes items 1..6; 7..10 stay open
 
+    if (sent == batch.Items.Count)
+    {
+        return; // whole batch was sent and acknowledged
+    }
+
     if (IsMalformed(batch.Items[sent]))
     {
         await batch.DeadLetterAsync(1, "Malformed frame", ct); // quarantines/dead-letters item 7
     }
 
-    // Returning normally completes the remaining items (8..10);
-    // or call await batch.ReleaseRemainingAsync(TimeSpan.FromSeconds(5), ct) to retry them later.
+    // Release the unsent remainder (8..10) so it is retried instead of being completed on normal return.
+    if (batch.RemainingCount > 0)
+    {
+        await batch.ReleaseRemainingAsync(TimeSpan.FromSeconds(5), ct);
+    }
 }
 ```
 
@@ -69,8 +77,7 @@ Starting from a batch of **10 items** (numbered 1–10):
 | `AcknowledgeAsync(6)`, then throw `PermanentWorkItemException` | 1–6 | 7–10 | — |
 | `AcknowledgeAsync(6)`, then cancelled via `ct` | 1–6 | — | 7–10 (no delay) |
 
-- **Why this model:** acknowledged items are done and removed immediately on `IWorkQueue<T>` and `BoundedMemoryQueue<T>`, released items return to the queue for redelivery, and a manual `ReleaseRemainingAsync()` alone never dead-letters items. Dead-lettering a known poisoned item immediately with `DeadLetterAsync(1, reason)` avoids returning it to the queue where it would delay detection and waste retry attempts.
-- **Custom `IBatchMessageQueue<T>` note:** `BoundedMemoryQueue<T>` removes acknowledged prefixes immediately while keeping the remainder pinned. On a custom `IBatchMessageQueue<T>` whose only `AcknowledgeAsync` unpins the remainder, `QueueBatchContext<T>` defers partial prefix acknowledgments until the batch completes or releases (so items stay pinned without releasing and re-peeking), and throws `NotSupportedException` if `DeadLetterAsync` is called after a partial `AcknowledgeAsync` in the same batch.
+- **Why this model:** acknowledged items are done and removed immediately on `IWorkQueue<T>` and `IBatchMessageQueue<T>`, released items return to the queue for redelivery, and a manual `ReleaseRemainingAsync()` alone never dead-letters items. Dead-lettering a known poisoned item immediately with `DeadLetterAsync(1, reason)` avoids returning it to the queue where it would delay detection and waste retry attempts.
 - **Attempt tracking caveat:** on `IWorkQueue<T>`, `WorkItem<T>.Attempt` increments on every `ClaimAsync`. Repeated manual `ReleaseRemainingAsync()` calls therefore increase `Attempt` and can cause it to reach or exceed `MaxAttempts`, so a later exception will quarantine the item immediately. On `IBatchMessageQueue<T>`, items do not carry an `Attempt` counter; `BatchQueueWorker<T>` tracks consecutive failed batches and resets that counter to `0` whenever a batch makes progress (acknowledges or dead-letters at least one item), so acknowledging a prefix before throwing gives the remaining items a fresh retry budget up to `MaxAttempts`.
 - **Idempotency:** if a downstream call may have partially succeeded before failing or being cancelled, released items will be redelivered (at-least-once), so batch handlers should remain idempotent.
 
@@ -109,15 +116,15 @@ Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `W
 }
 ```
 
-- Override `ShutdownPhase` on any `WorkerBase` subclass (`ContinuousWorker`, `PeriodicWorker`, `ScheduledWorker`, or `QueueWorker<T>`) or configure `ShutdownPhase` (`None`, `Input`, or `Output`) in `Workers:Instances:<name>`.
+- Override `ShutdownPhase` on any `WorkerBase` subclass (`ContinuousWorker`, `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, or `BatchQueueWorker<T>`) or configure `ShutdownPhase` (`None`, `Input`, or `Output`) in `Workers:Instances:<name>`.
 - Register queues with `coordinator.RegisterQueue(boundedQueue)` or `coordinator.RegisterQueue(workQueue)`.
 - Works even when `HostOptions.ServicesStopConcurrently = true`: stops `Input` workers first, calls `Complete()` on bounded queues and waits for all queues to drain, and only then cancels `Output` workers.
 
 ## 4. Runtime Control (`IWorkerController`) and Local IPC (`WorkerKit.Hosting.Ipc`)
 
-- Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
+- Every `WorkerBase` instance (`PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `BatchQueueWorker<T>`, and `ContinuousWorker`, whether static or configured via `ConfiguredWorkerHost`) auto-registers with `IWorkerController`.
 - Supported actions: `RestartAsync`, `PauseAsync`, `ResumeAsync`, `StopAsync`, `StartAsync`.
-- **Cooperative pause:** `PeriodicWorker`, `ScheduledWorker`, and `QueueWorker<T>` pause automatically between iterations/batches (waking immediately from interval/cron sleeps, suppressing false stale-heartbeat alerts in `WorkerHeartbeatHealthCheck` while `Paused` or `Stopped`, and refreshing heartbeat grace on `Resume`/`Start`). In `ContinuousWorker`, call `await WaitIfPausedAsync(cancellationToken)` inside `RunAsync`; `ActivityWatchdog` pauses automatically while in `WorkerState.Paused`. All four worker types support `OnPausedAsync` / `OnResumedAsync`.
+- **Cooperative pause:** `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, and `BatchQueueWorker<T>` pause automatically between iterations/batches (waking immediately from interval/cron sleeps, suppressing false stale-heartbeat alerts in `WorkerHeartbeatHealthCheck` while `Paused` or `Stopped`, and refreshing heartbeat grace on `Resume`/`Start`). In `ContinuousWorker`, call `await WaitIfPausedAsync(cancellationToken)` inside `RunAsync`; `ActivityWatchdog` pauses automatically while in `WorkerState.Paused`. All five worker types support `OnPausedAsync` / `OnResumedAsync`.
 - **Local IPC transport (NDJSON over source-gen `System.Text.Json`, max 1 MiB/line, redacted via `IRedactor`):**
   - **Windows:** `NamedPipeServerStream` with `PipeOptions.CurrentUserOnly` (`WorkerKit.<sha256-of-instance-dir>`).
   - **Linux / macOS:** Unix domain socket `<instance>/control.sock` with `0600` permissions and automatic stale-socket cleanup.
