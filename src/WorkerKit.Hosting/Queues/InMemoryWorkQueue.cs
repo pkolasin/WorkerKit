@@ -280,6 +280,9 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
     }
 
     /// <inheritdoc />
+    public bool SupportsLeaseRenewal => true;
+
+    /// <inheritdoc />
     public Task<DateTimeOffset?> RenewLeaseAsync(WorkItem<T> item, TimeSpan leaseDuration, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -311,6 +314,56 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
             entry.LeaseUntil = leaseUntil;
             return Task.FromResult<DateTimeOffset?>(leaseUntil);
         }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, DateTimeOffset>> RenewLeaseBatchAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        TimeSpan leaseDuration,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (leaseDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (items.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(
+                new Dictionary<string, DateTimeOffset>(0, StringComparer.Ordinal));
+        }
+
+        var now = _time.GetUtcNow();
+        DateTimeOffset leaseUntil;
+        try
+        {
+            leaseUntil = now + leaseDuration;
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), exception.Message);
+        }
+
+        var renewed = new Dictionary<string, DateTimeOffset>(items.Count, StringComparer.Ordinal);
+        lock (_gate)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
+                var entry = Find(item.Id);
+                if (entry is null || entry.LeaseUntil != item.LeaseUntil || entry.Attempt != item.Attempt || !entry.IsLeased(now))
+                {
+                    continue;
+                }
+
+                entry.LeaseUntil = leaseUntil;
+                renewed[item.Id] = leaseUntil;
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(renewed);
     }
 
     /// <summary>Returns <see cref="PendingCount"/>.</summary>

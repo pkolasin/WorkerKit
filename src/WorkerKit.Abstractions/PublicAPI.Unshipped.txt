@@ -623,3 +623,9 @@ WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.get -> WorkerKit.Abst
 WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleMode.set -> void
 WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.get -> System.TimeSpan?
 WorkerKit.Abstractions.Options.QueueWorkerOptions.IdleTimeout.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.get -> bool
+WorkerKit.Abstractions.Options.QueueWorkerOptions.AutoRenewLease.set -> void
+WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.get -> System.TimeSpan
+WorkerKit.Abstractions.Options.QueueWorkerOptions.MaxRenewalDuration.set -> void
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.RenewLeaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>!>!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.SupportsLeaseRenewal.get -> bool

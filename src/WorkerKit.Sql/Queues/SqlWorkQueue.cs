@@ -504,6 +504,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         InvalidatePending();
     }
 
+    private const int RenewLeaseBatchChunkSize = 200;
+
+    /// <inheritdoc />
+    public bool SupportsLeaseRenewal => true;
+
     /// <inheritdoc />
     public async Task<DateTimeOffset?> RenewLeaseAsync(WorkItem<T> item, TimeSpan leaseDuration, CancellationToken cancellationToken)
     {
@@ -538,6 +543,136 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                 cancellationToken)
             .ConfigureAwait(false);
         return changed == 0 ? null : until;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, DateTimeOffset>> RenewLeaseBatchAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        TimeSpan leaseDuration,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (leaseDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
+        }
+
+        if (items.Count == 0)
+        {
+            return new Dictionary<string, DateTimeOffset>(0, StringComparer.Ordinal);
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is null)
+            {
+                throw new ArgumentException("Batch items must not contain null.", nameof(items));
+            }
+        }
+
+        await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        var now = _time.GetUtcNow();
+        DateTimeOffset until;
+        try
+        {
+            until = now + leaseDuration;
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), exception.Message);
+        }
+
+        var boundUntil = SqlQueueTime.Bind(_dialect, until);
+        var boundNow = SqlQueueTime.Bind(_dialect, now);
+        var renewed = new Dictionary<string, DateTimeOffset>(items.Count, StringComparer.Ordinal);
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            var tx = _dialect.BindTransaction(transaction);
+            for (var offset = 0; offset < items.Count; offset += RenewLeaseBatchChunkSize)
+            {
+                var count = Math.Min(RenewLeaseBatchChunkSize, items.Count - offset);
+                var sql = BuildRenewLeaseBatchSql(_dialect, _table, count);
+                var parameters = new List<KeyValuePair<string, object?>>(4 + (count * 2))
+                {
+                    new("LeaseUntil", boundUntil),
+                    new("QueueName", _options.QueueName),
+                    new("Worker", _workerId),
+                    new("Now", boundNow),
+                };
+                for (var i = 0; i < count; i++)
+                {
+                    var item = items[offset + i];
+                    parameters.Add(new($"Id{i}", item.Id));
+                    parameters.Add(new($"Att{i}", item.Attempt));
+                }
+
+                var updatedIds = await SqlCommands.QueryScalarsAsync<string>(
+                        connection,
+                        tx,
+                        sql,
+                        parameters,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                for (var i = 0; i < updatedIds.Count; i++)
+                {
+                    renewed[updatedIds[i]] = until;
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+
+        return renewed;
+    }
+
+    internal static string BuildRenewLeaseBatchSql(IWorkerKitSqlDialect dialect, string quotedTable, int count)
+    {
+        var idCol = dialect.QuoteIdentifier("id");
+        var queueCol = dialect.QuoteIdentifier("queue_name");
+        var leasedByCol = dialect.QuoteIdentifier("leased_by");
+        var attemptCol = dialect.QuoteIdentifier("attempt");
+        var leaseUntilCol = dialect.QuoteIdentifier("lease_until");
+
+        var pairs = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            pairs[i] = $"({idCol} = @Id{i} AND {attemptCol} = @Att{i})";
+        }
+
+        var itemPredicate = string.Join(" OR ", pairs);
+        if (dialect.Provider == WorkerKitSqlProvider.SqlServer)
+        {
+            return $"""
+                UPDATE {quotedTable}
+                SET {leaseUntilCol} = @LeaseUntil
+                OUTPUT INSERTED.{idCol}
+                WHERE {queueCol} = @QueueName
+                  AND {leasedByCol} = @Worker
+                  AND {leaseUntilCol} IS NOT NULL
+                  AND {leaseUntilCol} >= @Now
+                  AND ({itemPredicate});
+                """;
+        }
+
+        return $"""
+            UPDATE {quotedTable}
+            SET {leaseUntilCol} = @LeaseUntil
+            WHERE {queueCol} = @QueueName
+              AND {leasedByCol} = @Worker
+              AND {leaseUntilCol} IS NOT NULL
+              AND {leaseUntilCol} >= @Now
+              AND ({itemPredicate})
+            RETURNING {idCol};
+            """;
     }
 
     /// <inheritdoc />

@@ -59,4 +59,24 @@ public sealed class QueueWorkerOptions
     /// Default is <see cref="QueueIdleMode.Repeat"/>.
     /// </summary>
     public QueueIdleMode IdleMode { get; set; } = QueueIdleMode.Repeat;
+
+    /// <summary>
+    /// When <see langword="true"/>, <c>QueueWorker&lt;T&gt;</c> and <c>BatchQueueWorker&lt;T&gt;</c> (over <see cref="Queues.IWorkQueue{T}"/>)
+    /// automatically renew leases every <see cref="LeaseDuration"/> / 3 up to <see cref="MaxRenewalDuration"/>.
+    /// Default is <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// Handlers must not renew leases manually while automatic lease renewal is enabled.
+    /// Automatic lease renewal reduces duplicate processing on long-running work but cannot eliminate it; handlers must remain idempotent.
+    /// </remarks>
+    public bool AutoRenewLease { get; set; }
+
+    /// <summary>
+    /// Maximum total duration from claim for which automatic lease renewal keeps extending leases before cancelling processing
+    /// and treating the item or batch as a normal failure. Default is 1 hour.
+    /// </summary>
+    /// <remarks>
+    /// Must be positive. When <see cref="AutoRenewLease"/> is <see langword="true"/>, must be strictly greater than <see cref="LeaseDuration"/>.
+    /// </remarks>
+    public TimeSpan MaxRenewalDuration { get; set; } = TimeSpan.FromHours(1);
 }
