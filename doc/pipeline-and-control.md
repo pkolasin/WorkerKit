@@ -33,8 +33,46 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
 ### Per-Item vs. Batch Consumers
 - **`QueueWorker<T>`** processes items one-by-one through a scoped `IWorkItemHandler<T>` (up to `MaxConcurrency`) over `IWorkQueue<T>`. Register with `AddQueueWorker<TWorker, TPayload, THandler>`.
 - **`BatchQueueWorker<T>`** (`: PeriodicWorker, IQueueBatches`) delivers the entire claimed or pinned batch to `ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)` over either `IWorkQueue<T>` or `IBatchMessageQueue<T>` — ideal for bulk writes, framed protocol sends, or prefix partial acknowledgments. Register with `AddBatchQueueWorker<TWorker, TPayload>` (or `AddInMemoryBatchQueueWorker<TWorker, TPayload>`) without needing an `IWorkItemHandler<T>`.
-  - `QueueBatchContext<T>` exposes `Items`, optional `WorkItems` (IDs, attempts, partition keys, leases, and headers when backed by `IWorkQueue<T>`), `AcknowledgeAsync(count)` (completes prefix and releases remainder), `DeadLetterAsync(count, reason)`, and `ReleaseRemainingAsync(delay)`.
+  - `QueueBatchContext<T>` exposes `Items`, optional `WorkItems` (IDs, attempts, partition keys, leases, and headers when backed by `IWorkQueue<T>`), and cursor-based settlement methods: `AcknowledgeAsync(count)`, `DeadLetterAsync(count, reason)`, and `ReleaseRemainingAsync(delay)`.
   - **Default settlement:** untouched items after a normal return are completed automatically; an exception retries or quarantines/dead-letters remaining items according to `MaxAttempts` / `RetryDelay` (immediately quarantining/dead-lettering on `PermanentWorkItemException`); cancellation releases remaining items. Over `IBatchMessageQueue<T>`, the worker wakes promptly on item arrival, interrupts blocking peeks immediately on `Pause`/`Stop`, and avoids hot-looping on completed empty queues or immediately re-released remainders.
+
+### Batch Settlement Cursor Model (`QueueBatchContext<T>`)
+
+`AcknowledgeAsync(count)` and `DeadLetterAsync(count, reason)` both advance a head cursor through the batch and leave any remaining items open for further calls or default end-of-batch settlement. `ReleaseRemainingAsync(delay)` releases every remaining item back to the queue and ends the batch. (Low-level `IBatchMessageQueue<T>.AcknowledgeAsync` and `WorkQueueBatch<T>.AcknowledgeAsync` keep their original batch-ending semantics.)
+
+```csharp
+protected override async Task ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)
+{
+    var sent = await SendPrefixAsync(batch.Items, ct); // e.g. 6 of 10 succeeded
+    await batch.AcknowledgeAsync(sent, ct);            // completes items 1..6; 7..10 stay open
+
+    if (IsMalformed(batch.Items[sent]))
+    {
+        await batch.DeadLetterAsync(1, "Malformed frame", ct); // quarantines/dead-letters item 7
+    }
+
+    // Returning normally completes the remaining items (8..10);
+    // or call await batch.ReleaseRemainingAsync(TimeSpan.FromSeconds(5), ct) to retry them later.
+}
+```
+
+Starting from a batch of **10 items** (numbered 1–10):
+
+| What `ProcessBatchAsync` does | Completed | Dead-lettered / Quarantined | Released to queue |
+| --- | --- | --- | --- |
+| Return without calls | 1–10 | — | — |
+| `AcknowledgeAsync(6)`, then return | 1–10 (1–6 immediately, 7–10 on return) | — | — |
+| `AcknowledgeAsync(6)`, `ReleaseRemainingAsync()` | 1–6 | — | 7–10 |
+| `AcknowledgeAsync(6)`, `DeadLetterAsync(1, reason)`, return | 1–6, 8–10 | 7 | — |
+| `DeadLetterAsync(1, reason)`, then continue & return | 2–10 | 1 | — |
+| `AcknowledgeAsync(6)`, then throw transient exception | 1–6 | — (unless `MaxAttempts` reached) | 7–10 (retried with `RetryDelay`) |
+| `AcknowledgeAsync(6)`, then throw `PermanentWorkItemException` | 1–6 | 7–10 | — |
+| `AcknowledgeAsync(6)`, then cancelled via `ct` | 1–6 | — | 7–10 (no delay) |
+
+- **Why this model:** acknowledged items are done and removed immediately on `IWorkQueue<T>` and `BoundedMemoryQueue<T>`, released items return to the queue for redelivery, and a manual `ReleaseRemainingAsync()` alone never dead-letters items. Dead-lettering a known poisoned item immediately with `DeadLetterAsync(1, reason)` avoids returning it to the queue where it would delay detection and waste retry attempts.
+- **Custom `IBatchMessageQueue<T>` note:** `BoundedMemoryQueue<T>` removes acknowledged prefixes immediately while keeping the remainder pinned. On a custom `IBatchMessageQueue<T>` whose only `AcknowledgeAsync` unpins the remainder, `QueueBatchContext<T>` defers partial prefix acknowledgments until the batch completes or releases (so items stay pinned without releasing and re-peeking), and throws `NotSupportedException` if `DeadLetterAsync` is called after a partial `AcknowledgeAsync` in the same batch.
+- **Attempt tracking caveat:** on `IWorkQueue<T>`, `WorkItem<T>.Attempt` increments on every `ClaimAsync`. Repeated manual `ReleaseRemainingAsync()` calls therefore increase `Attempt` and can cause it to reach or exceed `MaxAttempts`, so a later exception will quarantine the item immediately. On `IBatchMessageQueue<T>`, items do not carry an `Attempt` counter; `BatchQueueWorker<T>` tracks consecutive failed batches and resets that counter to `0` whenever a batch makes progress (acknowledges or dead-letters at least one item), so acknowledging a prefix before throwing gives the remaining items a fresh retry budget up to `MaxAttempts`.
+- **Idempotency:** if a downstream call may have partially succeeded before failing or being cancelled, released items will be redelivered (at-least-once), so batch handlers should remain idempotent.
 
 ### Idle Handling (`IdleTimeout` / `OnIdleAsync`)
 - Both `QueueWorker<T>` and `BatchQueueWorker<T>` support optional `QueueWorkerOptions.IdleTimeout` (default `null` = disabled) and `QueueWorkerOptions.IdleMode` (`Repeat` for periodic keep-alive pings, or `OncePerIdlePeriod` for a single idle action until work arrives).

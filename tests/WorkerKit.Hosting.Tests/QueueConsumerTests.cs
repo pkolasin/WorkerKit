@@ -339,10 +339,11 @@ public sealed class QueueConsumerTests
 
                 if (batch.Count == 3 && Interlocked.CompareExchange(ref partialOnce, 1, 0) == 0)
                 {
-                    // Acknowledge only first 2, release 3rd
+                    // Acknowledge first 2 and explicitly release the 3rd
                     completedPayloads.Add(batch.Items[0]);
                     completedPayloads.Add(batch.Items[1]);
                     await batch.AcknowledgeAsync(2, ct);
+                    await batch.ReleaseRemainingAsync(cancellationToken: ct);
                     return;
                 }
 
@@ -599,6 +600,366 @@ public sealed class QueueConsumerTests
 
         protected override Task ProcessBatchAsync(QueueBatchContext<string> batch, CancellationToken cancellationToken) =>
             _process(batch, cancellationToken);
+    }
+
+
+    [Fact]
+    public async Task QueueBatchContext_cursor_Acknowledge_DeadLetter_and_default_completion_on_BoundedMemoryQueue()
+    {
+        var tempDir = CreateTempDir("wk-cursor-bmq-");
+        try
+        {
+            var queue = new BoundedMemoryQueue<string>("cursor-bmq");
+            for (var i = 1; i <= 10; i++)
+            {
+                await queue.EnqueueAsync($"item-{i}");
+            }
+
+            using var host = CreateBatchTestHost(tempDir, "cursor-bmq-worker", new QueueWorkerOptions { BatchSize = 10 });
+            var worker = new DelegateBoundedBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                "cursor-bmq-worker",
+                queue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    Assert.Equal(10, batch.RemainingCount);
+                    await batch.AcknowledgeAsync(6, ct);
+                    Assert.Equal(4, batch.RemainingCount);
+                    // Items 1..6 are already removed immediately from BoundedMemoryQueue
+                    Assert.Equal(6, queue.CompletedCount);
+                    Assert.Equal(4, queue.Count);
+
+                    await batch.DeadLetterAsync(1, "poison-item-7", ct);
+                    Assert.Equal(3, batch.RemainingCount);
+                    // Return without calling AcknowledgeAsync on the rest: default settlement completes items 8..10
+                });
+
+            var result = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Succeeded, result.Status);
+            Assert.Equal(9, result.ItemCount);
+            Assert.Equal(9, queue.CompletedCount);
+            Assert.Equal(1, queue.DeadLetteredCount);
+            Assert.Equal(0, queue.Count);
+            var deadLetters = ((InMemoryDeadLetterSink<string>)queue.DeadLetterSink).Snapshot();
+            Assert.Single(deadLetters);
+            Assert.Equal("item-7", deadLetters[0].Item);
+            Assert.Equal("poison-item-7", deadLetters[0].Reason);
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task QueueBatchContext_cursor_Acknowledge_DeadLetter_and_default_completion_on_IWorkQueue()
+    {
+        var tempDir = CreateTempDir("wk-cursor-wq-");
+        try
+        {
+            var queue = new InMemoryWorkQueue<string>(TimeProvider.System, "cursor-wq");
+            for (var i = 1; i <= 10; i++)
+            {
+                await queue.EnqueueAsync($"item-{i}");
+            }
+
+            using var host = CreateBatchTestHost(tempDir, "batch-wq", new QueueWorkerOptions { BatchSize = 10 });
+            var worker = new DelegateWorkBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                queue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    await batch.AcknowledgeAsync(6, ct);
+                    Assert.Equal(4, batch.RemainingCount);
+                    await batch.DeadLetterAsync(1, "poison-item-7", ct);
+                    Assert.Equal(3, batch.RemainingCount);
+                    // Remaining 3 completed automatically on return
+                });
+
+            var result = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Succeeded, result.Status);
+            Assert.Equal(9, result.ItemCount);
+            Assert.Equal(0, queue.PendingCount);
+            Assert.Single(queue.DeadLetters);
+            Assert.Equal("item-7", queue.DeadLetters[0].Payload);
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task QueueBatchContext_prefix_ack_then_transient_failure_retries_only_remainder_and_resets_consecutive_failures()
+    {
+        var tempDir = CreateTempDir("wk-cursor-fail-");
+        try
+        {
+            var queue = new BoundedMemoryQueue<string>("cursor-fail");
+            for (var i = 1; i <= 10; i++)
+            {
+                await queue.EnqueueAsync($"item-{i}");
+            }
+
+            using var host = CreateBatchTestHost(tempDir, "cursor-fail-worker", new QueueWorkerOptions
+            {
+                BatchSize = 10,
+                MaxAttempts = 2,
+                RetryDelay = TimeSpan.Zero,
+            });
+            var pass = 0;
+            var worker = new DelegateBoundedBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                "cursor-fail-worker",
+                queue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    pass++;
+                    if (pass == 1)
+                    {
+                        // Fail with no progress -> consecutive failures = 1
+                        throw new InvalidOperationException("transient-0");
+                    }
+
+                    if (pass == 2)
+                    {
+                        // Ack 6 then fail -> progress resets consecutive failures before recording this failure (= 1, still < MaxAttempts 2)
+                        await batch.AcknowledgeAsync(6, ct);
+                        throw new InvalidOperationException("transient-after-ack");
+                    }
+
+                    // Pass 3 receives only the 4 remaining items (7..10)
+                    Assert.Equal(["item-7", "item-8", "item-9", "item-10"], batch.Items);
+                });
+
+            var r1 = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Failed, r1.Status);
+            Assert.Equal(10, queue.Count);
+            Assert.Equal(0, queue.DeadLetteredCount);
+
+            var r2 = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Failed, r2.Status);
+            Assert.Equal(6, queue.CompletedCount);
+            Assert.Equal(4, queue.Count);
+            Assert.Equal(0, queue.DeadLetteredCount);
+
+            var r3 = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Succeeded, r3.Status);
+            Assert.Equal(4, r3.ItemCount);
+            Assert.Equal(10, queue.CompletedCount);
+            Assert.Equal(0, queue.Count);
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task QueueBatchContext_prefix_ack_then_PermanentWorkItemException_and_cancellation_apply_only_to_remainder()
+    {
+        var tempDir = CreateTempDir("wk-cursor-perm-");
+        try
+        {
+            var queue = new InMemoryWorkQueue<string>(TimeProvider.System, "cursor-perm");
+            for (var i = 1; i <= 5; i++)
+            {
+                await queue.EnqueueAsync($"p-{i}");
+            }
+
+            using var host = CreateBatchTestHost(tempDir, "batch-wq", new QueueWorkerOptions { BatchSize = 5 });
+            var worker = new DelegateWorkBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                queue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    await batch.AcknowledgeAsync(2, ct);
+                    throw new PermanentWorkItemException("bad-remainder");
+                });
+
+            var result = await worker.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Failed, result.Status);
+            Assert.Equal(0, queue.PendingCount);
+            Assert.Equal(3, queue.DeadLetters.Count);
+            Assert.Equal(["p-3", "p-4", "p-5"], queue.DeadLetters.Select(d => d.Payload).ToArray());
+
+            // Cancellation after prefix ack releases only the remainder
+            var cancelQueue = new InMemoryWorkQueue<string>(TimeProvider.System, "cursor-cancel");
+            for (var i = 1; i <= 4; i++)
+            {
+                await cancelQueue.EnqueueAsync($"c-{i}");
+            }
+
+            using var cts = new CancellationTokenSource();
+            var cancelWorker = new DelegateWorkBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                cancelQueue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    await batch.AcknowledgeAsync(2, ct);
+                    cts.Cancel();
+                    ct.ThrowIfCancellationRequested();
+                });
+
+            var cancelResult = await cancelWorker.RunBatchAsync(cts.Token);
+            Assert.Equal(WorkerIterationStatus.Abandoned, cancelResult.Status);
+            Assert.Equal(2, cancelQueue.PendingCount);
+            var remaining = await cancelQueue.ClaimAsync(10, TimeSpan.FromMinutes(1), CancellationToken.None);
+            Assert.Equal(["c-3", "c-4"], remaining.Select(x => x.Payload).ToArray());
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task QueueBatchContext_custom_IBatchMessageQueue_defers_prefix_ack_without_unpinning()
+    {
+        var tempDir = CreateTempDir("wk-cursor-custom-");
+        try
+        {
+            var customQueue = new SimpleCustomBatchQueue(["a", "b", "c", "d"]);
+            using var host = CreateBatchTestHost(tempDir, "cursor-custom-worker", new QueueWorkerOptions { BatchSize = 4 });
+
+            // Partial ack then ReleaseRemainingAsync commits prefix and unpins remainder in one AcknowledgeAsync call
+            var worker1 = new DelegateBoundedBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                "cursor-custom-worker",
+                customQueue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    await batch.AcknowledgeAsync(2, ct);
+                    Assert.Equal(0, customQueue.AcknowledgeCalls);
+                    await batch.ReleaseRemainingAsync(cancellationToken: ct);
+                });
+
+            var r1 = await worker1.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Succeeded, r1.Status);
+            Assert.Equal(1, customQueue.AcknowledgeCalls);
+            Assert.Equal(2, customQueue.LastAcknowledgeCount);
+            Assert.Equal(["c", "d"], customQueue.RemainingPayloads);
+
+            // Partial ack followed by DeadLetterAsync throws NotSupportedException on custom queue without prefix-ack support
+            var worker2 = new DelegateBoundedBatchWorker(
+                host.Services.GetRequiredService<WorkerContext>(),
+                "cursor-custom-worker",
+                customQueue,
+                host.Services.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
+                async (batch, ct) =>
+                {
+                    await batch.AcknowledgeAsync(1, ct);
+                    await Assert.ThrowsAsync<NotSupportedException>(() => batch.DeadLetterAsync(1, "poison", ct));
+                });
+
+            var r2 = await worker2.RunBatchAsync();
+            Assert.Equal(WorkerIterationStatus.Succeeded, r2.Status);
+            Assert.Empty(customQueue.RemainingPayloads);
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    private static IHost CreateBatchTestHost(string tempDir, string workerName, QueueWorkerOptions options)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton<IInstanceContext>(new TempInstanceContext(tempDir));
+        builder.Services.AddSingleton(WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromAssembly(typeof(QueueConsumerTests).Assembly));
+        builder.Services.AddWorkerKitInfrastructure(builder.Configuration, httpHealthListener: false);
+        builder.Services.Configure<IpcOptions>(o => o.Enabled = false);
+        builder.Services.AddOptions<QueueWorkerOptions>(workerName).Configure(o =>
+        {
+            o.Enabled = options.Enabled;
+            o.BatchSize = options.BatchSize;
+            o.MaxConcurrency = options.MaxConcurrency;
+            o.LeaseDuration = options.LeaseDuration;
+            o.MaxAttempts = options.MaxAttempts;
+            o.RetryDelay = options.RetryDelay;
+            o.MinIdleDelay = options.MinIdleDelay;
+            o.MaxIdleDelay = options.MaxIdleDelay;
+        });
+        return builder.Build();
+    }
+
+    private sealed class SimpleCustomBatchQueue : IBatchMessageQueue<string>
+    {
+        private readonly List<string> _items;
+        private int _pinned;
+        private long _batchId;
+
+        public SimpleCustomBatchQueue(IEnumerable<string> items) => _items = [.. items];
+
+        public int AcknowledgeCalls { get; private set; }
+        public int LastAcknowledgeCount { get; private set; }
+        public string[] RemainingPayloads => _items.ToArray();
+
+        public string Name => "custom-batch";
+        public int Capacity => 100;
+        public int Count => _items.Count;
+        public long EnqueuedCount => _items.Count;
+        public long DroppedCount => 0;
+        public long CompletedCount { get; private set; }
+        public long DeadLetteredCount { get; private set; }
+        public bool IsCompleted => false;
+
+        public ValueTask<MessageEnqueueResult> EnqueueAsync(string item, CancellationToken cancellationToken = default)
+        {
+            _items.Add(item);
+            return ValueTask.FromResult(MessageEnqueueResult.Enqueued);
+        }
+
+        public MessageEnqueueResult TryEnqueue(string item)
+        {
+            _items.Add(item);
+            return MessageEnqueueResult.Enqueued;
+        }
+
+        public ValueTask<string> DequeueAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public bool TryDequeue(out string item) { item = default!; return false; }
+        public void Complete() { }
+        public IAsyncEnumerable<string> ReadAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public ValueTask<MessageBatch<string>> PeekBatchAsync(int maxCount, CancellationToken cancellationToken)
+        {
+            var take = Math.Min(maxCount, _items.Count);
+            _pinned = take;
+            return ValueTask.FromResult(new MessageBatch<string>(_items.Take(take).ToArray(), ++_batchId, IsCompleted: false));
+        }
+
+        public ValueTask<MessageBatch<string>> PeekBatchAsync(int maxCount, TimeSpan waitTimeout, CancellationToken cancellationToken = default) =>
+            PeekBatchAsync(maxCount, cancellationToken);
+
+        public ValueTask AcknowledgeAsync(int count, CancellationToken cancellationToken = default)
+        {
+            AcknowledgeCalls++;
+            LastAcknowledgeCount = count;
+            _items.RemoveRange(0, count);
+            CompletedCount += count;
+            _pinned = 0;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask DeadLetterAsync(int count, string reason, CancellationToken cancellationToken = default)
+        {
+            _items.RemoveRange(0, count);
+            DeadLetteredCount += count;
+            _pinned -= count;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask ReleaseBatchAsync(CancellationToken cancellationToken = default)
+        {
+            _pinned = 0;
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class DelegateBoundedBatchWorker : BatchQueueWorker<string>
