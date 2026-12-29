@@ -72,20 +72,24 @@ public sealed class PipelineTests
         // Concurrent PeekBatchAsync is rejected
         await Assert.ThrowsAsync<InvalidOperationException>(() => queue.PeekBatchAsync(1).AsTask());
 
-        // Partial ack confirms first 2, leaves "poison" and "c" at head in FIFO order
+        // Partial ack confirms first 2 and keeps "poison" pinned in the active batch
         await queue.AcknowledgeAsync(2);
         Assert.Equal(2, queue.CompletedCount);
         Assert.Equal(2, queue.Count);
 
-        var batch2 = await queue.PeekBatchAsync(2);
-        Assert.Equal(["poison", "c"], batch2.Items);
+        // Batch is still active while "poison" remains pinned
+        await Assert.ThrowsAsync<InvalidOperationException>(() => queue.PeekBatchAsync(1).AsTask());
 
-        // Dead-letter first item ("poison"), remaining item "c" stays pinned
+        // Dead-letter the remaining pinned item ("poison") directly in the same batch, ending the batch
         await queue.DeadLetterAsync(1, "malformed");
         Assert.Equal(1, queue.DeadLetteredCount);
         var dl = Assert.Single(sink.Snapshot());
         Assert.Equal("poison", dl.Item);
         Assert.Equal("malformed", dl.Reason);
+
+        // Next peek gets "c"
+        var batch2 = await queue.PeekBatchAsync(2);
+        Assert.Equal(["c"], batch2.Items);
 
         // Release remaining pinned item ("c") back to head
         await queue.ReleaseBatchAsync();

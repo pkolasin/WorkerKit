@@ -70,11 +70,12 @@ public interface IBatchMessageQueue<T> : IBoundedMessageQueue<T>
     }
 
     /// <summary>
-    /// Removes the first <paramref name="count"/> pinned items as completed and unpins any remaining items in FIFO order at the head.
+    /// Removes the first <paramref name="count"/> pinned items as completed while keeping any remaining items pinned in the active batch.
+    /// Ends the active batch when all pinned items have been handled.
     /// </summary>
     /// <param name="count">Number of items from the start of the active batch to acknowledge.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
-    /// <returns>A value task that completes when the batch is acknowledged.</returns>
+    /// <returns>A value task that completes when the items have been acknowledged.</returns>
     ValueTask AcknowledgeAsync(int count, CancellationToken cancellationToken = default);
 
     /// <summary>

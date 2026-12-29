@@ -178,11 +178,12 @@ public sealed class WorkQueueBatch<T>
 
     /// <summary>
     /// Completes the first <paramref name="count"/> unhandled items via <see cref="IWorkQueue{T}.CompleteBatchAsync"/>
-    /// and immediately releases any remaining unhandled items via <see cref="IWorkQueue{T}.ReleaseBatchAsync"/> with no delay.
+    /// while leaving any remaining unhandled items open in the batch for subsequent <see cref="AcknowledgeAsync"/>,
+    /// <see cref="FailItemAsync"/>, <see cref="RenewLeaseAsync"/>, or <see cref="ReleaseRemainingAsync"/> calls.
     /// </summary>
     /// <param name="count">Number of unhandled items from the start of the batch to complete.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
-    /// <returns>A task that completes when completion and release finish.</returns>
+    /// <returns>A task that completes when the items have been completed.</returns>
     public async Task AcknowledgeAsync(int count, CancellationToken cancellationToken = default)
     {
         if (count < 0)
@@ -192,26 +193,16 @@ public sealed class WorkQueueBatch<T>
 
         var toComplete = new List<WorkItem<T>>(count);
         var toCompleteIndices = new List<int>(count);
-        var toRelease = new List<WorkItem<T>>();
-        var toReleaseIndices = new List<int>();
 
-        for (var i = 0; i < Items.Count; i++)
+        for (var i = 0; i < Items.Count && toComplete.Count < count; i++)
         {
             if (_handled[i])
             {
                 continue;
             }
 
-            if (toComplete.Count < count)
-            {
-                toComplete.Add(Items[i]);
-                toCompleteIndices.Add(i);
-            }
-            else
-            {
-                toRelease.Add(Items[i]);
-                toReleaseIndices.Add(i);
-            }
+            toComplete.Add(Items[i]);
+            toCompleteIndices.Add(i);
         }
 
         if (toComplete.Count < count)
@@ -227,15 +218,6 @@ public sealed class WorkQueueBatch<T>
             for (var i = 0; i < toCompleteIndices.Count; i++)
             {
                 _handled[toCompleteIndices[i]] = true;
-            }
-        }
-
-        if (toRelease.Count > 0)
-        {
-            await _queue.ReleaseBatchAsync(toRelease, delay: null, cancellationToken).ConfigureAwait(false);
-            for (var i = 0; i < toReleaseIndices.Count; i++)
-            {
-                _handled[toReleaseIndices[i]] = true;
             }
         }
     }

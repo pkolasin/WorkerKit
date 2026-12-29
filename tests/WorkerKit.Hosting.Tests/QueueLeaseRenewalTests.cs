@@ -116,7 +116,10 @@ public sealed class QueueLeaseRenewalTests
 
         // Advance past original lease so only renewed items are still valid
         time.Advance(TimeSpan.FromSeconds(20));
-        await batch.AcknowledgeAsync(1); // completes b, releases c using updated copies
+        await batch.AcknowledgeAsync(1); // completes b, leaves c open in the batch
+        Assert.Equal(1, batch.RemainingCount);
+        await batch.ReleaseRemainingAsync(); // releases c using updated copy
+        Assert.Equal(0, batch.RemainingCount);
         Assert.Equal(1, queue.PendingCount);
         Assert.Single(queue.DeadLetters);
         Assert.Equal("a", queue.DeadLetters[0].Payload);
