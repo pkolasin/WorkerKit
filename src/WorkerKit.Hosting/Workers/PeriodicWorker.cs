@@ -151,6 +151,8 @@ public abstract class PeriodicWorker : WorkerBase, IWorkerIterations
         RefreshHeartbeatIfRegistered();
     }
 
+    private protected virtual TimeSpan? PostIterationDelayOverride => null;
+
     private protected override WorkerState GetResumedState() =>
         _lastIterationFailed ? WorkerState.Degraded : WorkerState.Running;
 
@@ -208,6 +210,30 @@ public abstract class PeriodicWorker : WorkerBase, IWorkerIterations
             if (Window is not null)
             {
                 skipCurrentOccurrence = true;
+                continue;
+            }
+
+            var overrideDelay = PostIterationDelayOverride;
+            if (overrideDelay is { } explicitDelay)
+            {
+                if (explicitDelay <= TimeSpan.Zero)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var completedOverride = await DelayInterruptibleForPauseAsync(explicitDelay, cancellationToken).ConfigureAwait(false);
+                    if (!completedOverride)
+                    {
+                        await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
                 continue;
             }
 

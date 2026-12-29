@@ -1172,3 +1172,29 @@ WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount, Sy
 static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
 static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
 static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.TimeSpan waitTimeout, System.TimeSpan? pollInterval = null, System.TimeProvider? timeProvider = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+WorkerKit.Hosting.Workers.BatchQueueWorker<T>
+WorkerKit.Hosting.Workers.BatchQueueWorker<T>.BatchQueueWorker(WorkerKit.Hosting.Workers.WorkerContext! context, WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.QueueWorkerOptions!>! options) -> void
+WorkerKit.Hosting.Workers.BatchQueueWorker<T>.BatchQueueWorker(WorkerKit.Hosting.Workers.WorkerContext! context, WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>! queue, Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.QueueWorkerOptions!>! options) -> void
+WorkerKit.Hosting.Workers.BatchQueueWorker<T>.Options.get -> Microsoft.Extensions.Options.IOptionsMonitor<WorkerKit.Abstractions.Options.QueueWorkerOptions!>!
+WorkerKit.Hosting.Workers.BatchQueueWorker<T>.RunBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Workers.WorkerIterationResult!>!
+WorkerKit.Hosting.Workers.QueueBatchContext<T>
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.AcknowledgeAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.Count.get -> int
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.DeadLetterAsync(int count, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.IsCompleted.get -> bool
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.ReleaseRemainingAsync(System.TimeSpan? delay = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.RemainingCount.get -> int
+WorkerKit.Hosting.Workers.QueueBatchContext<T>.WorkItems.get -> System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>?
+abstract WorkerKit.Hosting.Workers.BatchQueueWorker<T>.ProcessBatchAsync(WorkerKit.Hosting.Workers.QueueBatchContext<T>! batch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.Dispose() -> void
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.ExecuteWorkerAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.Interval.get -> System.TimeSpan
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.IsEnabled.get -> bool
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.LogDisabled() -> void
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override WorkerKit.Hosting.Workers.BatchQueueWorker<T>.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override sealed WorkerKit.Hosting.Workers.BatchQueueWorker<T>.RunOnceAsync(System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+static WorkerKit.Hosting.DependencyInjection.QueueServiceCollectionExtensions.AddBatchQueueWorker<TWorker, TPayload>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static WorkerKit.Hosting.DependencyInjection.QueueServiceCollectionExtensions.AddInMemoryBatchQueueWorker<TWorker, TPayload>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! workerName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual WorkerKit.Hosting.Workers.BatchQueueWorker<T>.OnIdleAsync(System.TimeSpan idleFor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
