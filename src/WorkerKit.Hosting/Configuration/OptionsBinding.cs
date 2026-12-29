@@ -64,6 +64,8 @@ internal static class OptionsBinding
         SetTimeSpan(section, nameof(QueueWorkerOptions.RetryDelay), value => options.RetryDelay = value);
         SetTimeSpan(section, nameof(QueueWorkerOptions.MinIdleDelay), value => options.MinIdleDelay = value);
         SetTimeSpan(section, nameof(QueueWorkerOptions.MaxIdleDelay), value => options.MaxIdleDelay = value);
+        SetNullableTimeSpan(section, nameof(QueueWorkerOptions.IdleTimeout), value => options.IdleTimeout = value);
+        SetEnum(section, nameof(QueueWorkerOptions.IdleMode), (QueueIdleMode value) => options.IdleMode = value);
     }
 
     public static void Bind(ScheduledWorkerOptions options, IConfiguration section)
@@ -155,6 +157,27 @@ internal static class OptionsBinding
         if (!bool.TryParse(text, out var value))
         {
             throw new InvalidOperationException($"Failed to bind configuration value '{key}' to '{typeof(bool)}'.");
+        }
+
+        set(value);
+    }
+
+    private static void SetNullableTimeSpan(IConfiguration section, string key, Action<TimeSpan?> set)
+    {
+        if (section[key] is not { } text)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            set(null);
+            return;
+        }
+
+        if (!TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var value))
+        {
+            throw new InvalidOperationException($"Failed to bind configuration value '{key}' to '{typeof(TimeSpan)}'.");
         }
 
         set(value);

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace WorkerKit.Abstractions.Options;
 
 /// <summary>
-/// Settings for one <c>QueueWorker&lt;T&gt;</c>. Bind a named instance per worker: <c>Queue:{worker name}</c>.
+/// Settings for one <c>QueueWorker&lt;T&gt;</c> or <c>BatchQueueWorker&lt;T&gt;</c>. Bind a named instance per worker: <c>Queue:{worker name}</c>.
 /// </summary>
 public sealed class QueueWorkerOptions
 {
@@ -47,4 +47,16 @@ public sealed class QueueWorkerOptions
     /// <summary>Upper bound of the empty-queue backoff. Must stay inside the heartbeat grace period.</summary>
     /// <remarks>The initializer is <c>TimeSpan.FromSeconds(30)</c>.</remarks>
     public TimeSpan MaxIdleDelay { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Optional idle threshold after which <c>OnIdleAsync</c> is invoked when no items have arrived.
+    /// <see langword="null"/> (default) disables idle notifications.
+    /// </summary>
+    public TimeSpan? IdleTimeout { get; set; }
+
+    /// <summary>
+    /// Controls whether <c>OnIdleAsync</c> repeats every <see cref="IdleTimeout"/> while idle or fires once per idle period.
+    /// Default is <see cref="QueueIdleMode.Repeat"/>.
+    /// </summary>
+    public QueueIdleMode IdleMode { get; set; } = QueueIdleMode.Repeat;
 }

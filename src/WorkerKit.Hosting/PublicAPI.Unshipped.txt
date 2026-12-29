@@ -970,7 +970,6 @@ WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.EnqueueAsync(T item, System.Thr
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.EnqueuedCount.get -> long
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.IsCompleted.get -> bool
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.Name.get -> string!
-WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.ReadAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.ReleaseBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.TryDequeue(out T item) -> bool
@@ -988,7 +987,6 @@ WorkerKit.Hosting.Pipeline.BoundedQueueOptions.FullMode.set -> void
 WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>
 WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.AcknowledgeAsync(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.DeadLetterAsync(int count, string! reason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
-WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
 WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.ReleaseBatchAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>
 WorkerKit.Hosting.Pipeline.IBoundedMessageQueue<T>.Capacity.get -> int
@@ -1065,7 +1063,6 @@ static WorkerKit.Hosting.Pipeline.MessageBatch<T>.operator !=(WorkerKit.Hosting.
 static WorkerKit.Hosting.Pipeline.MessageBatch<T>.operator ==(WorkerKit.Hosting.Pipeline.MessageBatch<T>? left, WorkerKit.Hosting.Pipeline.MessageBatch<T>? right) -> bool
 static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator !=(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
 static WorkerKit.Hosting.Pipeline.MessageRouteResult.operator ==(WorkerKit.Hosting.Pipeline.MessageRouteResult? left, WorkerKit.Hosting.Pipeline.MessageRouteResult? right) -> bool
-static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
 WorkerKit.Hosting.DependencyInjection.PipelineShutdownServiceCollectionExtensions
 WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator
 WorkerKit.Hosting.Pipeline.IWorkerShutdownCoordinator.DrainCompleted.get -> bool
@@ -1164,3 +1161,14 @@ virtual WorkerKit.Hosting.Workers.WorkerBase.OnPausedAsync(System.Threading.Canc
 virtual WorkerKit.Hosting.Workers.WorkerBase.OnResumedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 virtual WorkerKit.Hosting.Workers.WorkerBase.PauseTimeout.get -> System.TimeSpan
 virtual WorkerKit.Hosting.Workers.WorkerBase.ShutdownPhase.get -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
+static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.TimeSpan waitTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+virtual WorkerKit.Hosting.Workers.QueueWorker<T>.OnIdleAsync(System.TimeSpan idleFor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.PeekBatchAsync(int maxCount) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.BoundedMemoryQueue<T>.PeekBatchAsync(int maxCount, System.TimeSpan waitTimeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+WorkerKit.Hosting.Pipeline.IBatchMessageQueue<T>.PeekBatchAsync(int maxCount, System.TimeSpan waitTimeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<WorkerKit.Hosting.Pipeline.MessageBatch<T>!>
+static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
+static WorkerKit.Hosting.Pipeline.WorkQueueBatch.ClaimAsync<T>(WorkerKit.Abstractions.Queues.IWorkQueue<T>! queue, int max, System.TimeSpan leaseDuration, System.TimeSpan waitTimeout, System.TimeSpan? pollInterval = null, System.TimeProvider? timeProvider = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Hosting.Pipeline.WorkQueueBatch<T>!>!
