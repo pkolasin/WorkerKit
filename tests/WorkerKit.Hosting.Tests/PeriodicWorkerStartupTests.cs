@@ -40,6 +40,52 @@ public sealed class PeriodicWorkerStartupTests
     }
 
     [Fact]
+    public async Task Pause_during_the_startup_wait_keeps_the_original_deadline()
+    {
+        var worker = new StartupWorker(runOnStartup: false);
+        await using var tester = CreateTester(worker);
+        await tester.Host.StartAsync();
+        await WaitUntil(() => tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
+        var controller = tester.Services.GetRequiredService<IWorkerController>();
+
+        tester.Time.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(WorkerControlOutcome.Applied, (await controller.PauseAsync("startup")).Outcome);
+        tester.Time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(0, worker.Calls);
+        Assert.Equal(WorkerControlOutcome.Applied, (await controller.ResumeAsync("startup")).Outcome);
+
+        await WaitUntil(() => worker.Calls >= 1);
+        Assert.Equal(1, worker.Calls);
+        await tester.Host.StopAsync();
+    }
+
+    [Fact]
+    public async Task Restart_after_stop_waits_one_interval_again()
+    {
+        var worker = new StartupWorker(runOnStartup: false);
+        await using var tester = CreateTester(worker);
+        await tester.Host.StartAsync();
+        await WaitUntil(() => tester.Services.GetRequiredService<IWorkerHeartbeat>().Snapshot().Any(s => s.Name == "startup"));
+        tester.Time.Advance(TimeSpan.FromMinutes(1));
+        await WaitUntil(() => worker.Calls >= 1);
+        var controller = tester.Services.GetRequiredService<IWorkerController>();
+
+        var stopped = await controller.StopAsync("startup");
+        Assert.Equal(WorkerControlOutcome.Applied, stopped.Outcome);
+        Assert.Equal(WorkerState.Stopped, stopped.State);
+        Assert.Equal(WorkerControlOutcome.Applied, (await controller.StartAsync("startup")).Outcome);
+        await Task.Delay(150);
+        Assert.Equal(1, worker.Calls);
+
+        tester.Time.Advance(TimeSpan.FromSeconds(59));
+        await Task.Delay(150);
+        Assert.Equal(1, worker.Calls);
+        tester.Time.Advance(TimeSpan.FromSeconds(1));
+        await WaitUntil(() => worker.Calls >= 2);
+        await tester.Host.StopAsync();
+    }
+
+    [Fact]
     public async Task RunIterationAsync_ignores_RunOnStartup_false()
     {
         var worker = new StartupWorker(runOnStartup: false);

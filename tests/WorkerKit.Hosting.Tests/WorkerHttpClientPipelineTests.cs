@@ -100,6 +100,37 @@ public sealed class WorkerHttpClientPipelineTests
     }
 
     [Fact]
+    public void Defaults_survive_a_configuration_reload()
+    {
+        var source = new ReloadableConfigurationSource();
+        source.Provider.Put("Api:UserAgent", "first");
+        var configuration = new ConfigurationBuilder().Add(source).Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        var calls = 0;
+        services.AddWorkerHttpClient(
+            "api",
+            configuration.GetSection("Api"),
+            defaults =>
+            {
+                calls++;
+                defaults.BaseAddress = "https://default.example.com/";
+            },
+            configure: null);
+        using var provider = services.BuildServiceProvider();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>();
+        Assert.Equal("https://default.example.com/", monitor.Get("api").BaseAddress);
+
+        source.Provider.Put("Api:UserAgent", "second");
+        source.Provider.Reload();
+
+        var reloaded = monitor.Get("api");
+        Assert.Equal("second", reloaded.UserAgent);
+        Assert.Equal("https://default.example.com/", reloaded.BaseAddress);
+        Assert.True(calls >= 2);
+    }
+
+    [Fact]
     public async Task Unsafe_methods_are_not_retried_by_default_but_get_is()
     {
         var postCalls = 0;
@@ -250,5 +281,19 @@ public sealed class WorkerHttpClientPipelineTests
             await Task.Delay(delay, cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
+    }
+
+    private sealed class ReloadableConfigurationSource : IConfigurationSource
+    {
+        public ReloadableConfigurationProvider Provider { get; } = new();
+
+        public IConfigurationProvider Build(IConfigurationBuilder builder) => Provider;
+    }
+
+    private sealed class ReloadableConfigurationProvider : ConfigurationProvider
+    {
+        public void Put(string key, string value) => Data[key] = value;
+
+        public void Reload() => OnReload();
     }
 }
