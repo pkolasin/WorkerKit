@@ -25,6 +25,67 @@ public sealed class SqlQueueIntegrationTests
         await ExerciseParallelClaimsAsync(new SqlServerDialect(), container.GetConnectionString());
     }
 
+    [IntegrationFact]
+    public async Task PostgreSQL_RenewLeaseBatchAsync_renews_held_items_and_omits_lost_items()
+    {
+        await using var container = new PostgreSqlBuilder("postgres:17").Build();
+        await container.StartAsync();
+        await ExerciseRenewLeaseBatchAsync(new PostgreSqlDialect(), container.GetConnectionString());
+    }
+
+    [IntegrationFact]
+    public async Task SqlServer_RenewLeaseBatchAsync_renews_held_items_and_omits_lost_items()
+    {
+        await using var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await container.StartAsync();
+        await ExerciseRenewLeaseBatchAsync(new SqlServerDialect(), container.GetConnectionString());
+    }
+
+    private static async Task ExerciseRenewLeaseBatchAsync(IWorkerKitSqlDialect dialect, string connectionString)
+    {
+        var serializer = new JsonWorkItemSerializer<string>(SqlQueueTestJsonContext.Default.String);
+        var queueName = "renew" + Guid.NewGuid().ToString("N")[..8];
+        var queueA = new SqlWorkQueue<string>(
+            dialect,
+            serializer,
+            new SqlQueueOptions
+            {
+                ConnectionString = connectionString,
+                QueueName = queueName,
+                WorkerId = "worker-a",
+            });
+        var queueB = new SqlWorkQueue<string>(
+            dialect,
+            serializer,
+            new SqlQueueOptions
+            {
+                ConnectionString = connectionString,
+                QueueName = queueName,
+                WorkerId = "worker-b",
+            });
+
+        await queueA.EnsureSchemaAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            await queueA.EnqueueAsync("item-" + i);
+        }
+
+        var claimed = await queueA.ClaimAsync(5, TimeSpan.FromMinutes(1), CancellationToken.None);
+        Assert.Equal(5, claimed.Count);
+        await queueA.CompleteAsync(claimed[0], CancellationToken.None);
+
+        var renewed = await queueA.RenewLeaseBatchAsync(claimed, TimeSpan.FromMinutes(2), CancellationToken.None);
+        Assert.Equal(4, renewed.Count);
+        Assert.False(renewed.ContainsKey(claimed[0].Id));
+        for (var i = 1; i < 5; i++)
+        {
+            Assert.True(renewed.ContainsKey(claimed[i].Id));
+        }
+
+        var wrongWorker = await queueB.RenewLeaseBatchAsync(claimed, TimeSpan.FromMinutes(2), CancellationToken.None);
+        Assert.Empty(wrongWorker);
+    }
+
     private static async Task ExerciseParallelClaimsAsync(IWorkerKitSqlDialect dialect, string connectionString)
     {
         var options = new SqlQueueOptions
