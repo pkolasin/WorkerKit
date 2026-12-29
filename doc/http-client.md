@@ -33,6 +33,54 @@ builder.Services.AddRestClient(
     WeatherJsonContext.Default);
 ```
 
+## Named HTTP pipeline (`AddWorkerHttpClient`)
+
+`AddWorkerHttpClient(name, section)` registers the same pipeline as `AddRestClient`: options bound from the section without reflection, validation on startup and in `check-config`, TLS, authentication, and the standard resilience handler. It does not register `WorkerRestClient` or `IWorkerRestClientFactory`, and it does not add a default `Accept: application/json` header. Resolve the client with `IHttpClientFactory.CreateClient(name)`, or call `AddTypedClient<T>` on the returned builder. `AddRestClient` builds on this pipeline and adds `WorkerRestClient`.
+
+Both methods accept two optional callbacks:
+
+- `configureDefaults` runs before the section is bound, so configured values override it. It runs again on every configuration reload.
+- `configure` runs after the section is bound and before validation.
+
+```csharp
+services.AddWorkerHttpClient(
+    "billing",
+    builder.Configuration.GetSection("Billing"),
+    configureDefaults: options => options.BaseAddress = "https://billing.example/",
+    configure: options => options.Resilience.TotalRequestTimeoutSeconds = 5)
+    .AddHttpMessageHandler<BillingHeadersHandler>()
+    .AddTypedClient<BillingGateway>();
+```
+
+Handlers added to the returned builder run inside the resilience handler, once per attempt.
+
+### Retries, disabling resilience, and short timeouts
+
+- `Resilience:MaxRetryAttempts` accepts 0 through 10. Zero disables retries and keeps the timeouts and the circuit breaker.
+- `Resilience:RetryUnsafeMethods` defaults to `false`: POST, PUT, PATCH, DELETE, and CONNECT requests are not retried. Set it to `true` to retry them as well.
+- `Resilience:Enabled` defaults to `true`. When the effective value after both callbacks is `false`, the resilience strategies do nothing and `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`. Only `TotalRequestTimeoutSeconds` is validated then.
+
+A short total timeout must still satisfy the resilience rules: the total timeout must be greater than the attempt timeout, and the circuit-breaker sampling window must be at least twice the attempt timeout. For a 5-second total timeout:
+
+```json
+"Billing": {
+  "BaseAddress": "https://billing.example/",
+  "Resilience": {
+    "AttemptTimeoutSeconds": 2,
+    "TotalRequestTimeoutSeconds": 5,
+    "CircuitBreakerSamplingSeconds": 4
+  }
+}
+```
+
+### Resilience exceptions
+
+Outside the resilience handler, Polly exceptions are translated for both `AddWorkerHttpClient` and `AddRestClient`:
+
+- A timeout (`TimeoutRejectedException`) becomes `TaskCanceledException` with an inner `TimeoutException`, the same shape `HttpClient` uses for its own timeout. The Polly exception stays inside that `TimeoutException`.
+- An open circuit (`BrokenCircuitException`) or a rejected rate-limiter lease (`RateLimiterRejectedException`) becomes `HttpRequestException` with the original exception as its inner exception.
+- Cancellation requested by the caller is not changed.
+
 ## Calling endpoints with `WorkerRestClient`
 
 `WorkerRestClient` supports both **explicit `JsonTypeInfo<T>`** overloads (compile-time verified for AOT) and **context-backed** convenience overloads (when registered with a `JsonSerializerContext`):
@@ -207,7 +255,7 @@ Configure `Tls` under the same endpoint section:
 - Verifies `BaseAddress` (required for `AddRestClient` and `AddResilientJsonClient`, optional for `AddStreamingClient`).
 - Verifies required `Auth` credential pairs for the selected scheme and rejects empty `DefaultHeaders` names.
 - Verifies that configured `CaCertificatePath` and `ClientCertificatePath` files exist and load cleanly (including private key presence for mTLS), and that every entry in `PinnedServerThumbprints` is a valid 64-character SHA-256 hex string.
-- Verifies `Resilience` bounds (`MaxRetryAttempts`, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings).
+- Verifies `Resilience` bounds (`MaxRetryAttempts` 0 through 10, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings).
 
 ## Samples
 
