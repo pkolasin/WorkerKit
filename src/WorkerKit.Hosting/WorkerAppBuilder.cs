@@ -184,7 +184,10 @@ public sealed class WorkerAppBuilder
         }
 
         _started = true;
-        return await _commands.Parse(_args).InvokeAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        var parseResult = _commands.Parse(_args);
+        return await parseResult
+            .InvokeAsync(_commands.CreateInvocationConfiguration(parseResult), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     internal void EnsureNotStarted() => EnsureOpen();
