@@ -448,6 +448,55 @@ public sealed class BoundedMemoryQueue<T> : IBatchMessageQueue<T>, IWorkQueueWri
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>
+    /// Removes the first <paramref name="count"/> pinned items as completed while keeping any remaining
+    /// items pinned in the active batch. Ends the active batch when all pinned items have been handled.
+    /// </summary>
+    internal ValueTask AcknowledgePrefixAsync(int count, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (count < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Acknowledge count must not be negative.");
+        }
+
+        lock (_gate)
+        {
+            if (!_hasActiveBatch)
+            {
+                throw new InvalidOperationException("No active batch to acknowledge.");
+            }
+
+            if (count > _pinnedCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), $"Cannot acknowledge {count} items when only {_pinnedCount} are pinned.");
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                _items.RemoveFirst();
+            }
+
+            if (count > 0)
+            {
+                Interlocked.Add(ref _completedCount, count);
+                SignalManyLocked(_writeWaiters, count);
+            }
+
+            _pinnedCount -= count;
+            if (_pinnedCount == 0)
+            {
+                _hasActiveBatch = false;
+                if (_items.Count > 0)
+                {
+                    SignalOneLocked(_readWaiters);
+                }
+            }
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
     /// <inheritdoc />
     public async ValueTask DeadLetterAsync(int count, string reason, CancellationToken cancellationToken = default)
     {
