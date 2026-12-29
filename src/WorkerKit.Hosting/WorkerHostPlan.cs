@@ -101,6 +101,7 @@ internal sealed class WorkerHostPlan
                 WorkerModuleCatalog.Attach(builder.Services, _modules);
             }
 
+            WorkerCommandConfiguratorState.MarkCommandSelectedBeforeBuild(builder.Services);
             WorkerHostSetup.Apply(
                 builder,
                 Args,

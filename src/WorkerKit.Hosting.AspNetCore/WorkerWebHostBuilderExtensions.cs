@@ -69,13 +69,6 @@ public static class WorkerWebHostBuilderExtensions
             state.Commands = commands;
             builder.Services.TryAddSingleton(commands);
             builder.Services.TryAddSingleton(commands.Catalog);
-
-            foreach (var deferred in state.DeferredCommandConfigurators)
-            {
-                deferred(commands);
-            }
-
-            state.DeferredCommandConfigurators.Clear();
         }
 
         if (options.EnableTelemetry)
@@ -172,16 +165,7 @@ public static class WorkerWebHostBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var state = WorkerWebHostState.GetOrCreate(builder.Services);
-        if (state.Commands is { } commands)
-        {
-            configure(commands);
-        }
-        else
-        {
-            state.DeferredCommandConfigurators.Add(configure);
-        }
-
+        ((IHostApplicationBuilder)builder).ConfigureWorkerCommands(configure);
         return builder;
     }
 }

@@ -88,6 +88,7 @@ public sealed class WorkerCommands
         ArgumentNullException.ThrowIfNull(builder);
         EnsureOpen();
         _plan.AttachBuilder(builder);
+        WorkerCommandConfiguratorState.GetOrCreate(builder.Services).Attach(this);
         return this;
     }
 
@@ -112,6 +113,7 @@ public sealed class WorkerCommands
 
     internal void ApplyHost(IHostApplicationBuilder builder)
     {
+        WorkerCommandConfiguratorState.MarkCommandSelectedBeforeBuild(builder.Services);
         WorkerModuleCatalog.Attach(builder.Services, _modules);
         _plan.Apply(builder);
     }

@@ -84,6 +84,20 @@ public static class WorkerModuleBuilderExtensions
         return catalog.TryAdd(descriptor);
     }
 
+    /// <summary>Returns whether a module with <paramref name="name"/> is registered in the module catalog of <paramref name="builder"/>.</summary>
+    /// <param name="builder">Host application builder. It can be called before or after WorkerKit is added to the builder.</param>
+    /// <param name="name">Module name. Comparison ignores case.</param>
+    /// <returns><see langword="true"/> when the module is registered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
+    /// <remarks>Uses the same catalog and name comparison as <see cref="TryRegisterWorkerModule"/>.</remarks>
+    public static bool IsWorkerModuleRegistered(this IHostApplicationBuilder builder, string name)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return WorkerModuleCatalog.Find(builder.Services)?.Contains(name) ?? false;
+    }
+
     /// <summary>Adds a module named <paramref name="name"/> to the module catalog of <paramref name="builder"/>.</summary>
     /// <param name="builder">Host application builder. It can be called before or after WorkerKit is added to the builder.</param>
     /// <param name="name">Module name.</param>
