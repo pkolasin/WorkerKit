@@ -694,7 +694,28 @@ WorkerKit provides an AOT-safe, zero-external-dependency in-process pipeline and
 - Supports optional `Predicate`, `Clone` (to isolate mutable payloads across routes), and `DeliveryMode` (`Required` vs `BestEffort`).
 - `WorkQueueFullException` thrown by a target maps cleanly to `MessageEnqueueResult.DroppedWrite` (`Delivered: false`).
 
-### 2. Two-Phase Ordered Shutdown (`IWorkerShutdownCoordinator`)
+
+### 2. Queue Consumers: `QueueWorker<T>`, `BatchQueueWorker<T>`, Idle Handling, and Multiple Consumers
+
+#### Per-Item vs. Batch Consumers
+- **`QueueWorker<T>`** processes items one-by-one through a scoped `IWorkItemHandler<T>` (up to `MaxConcurrency`) over `IWorkQueue<T>`. Register with `AddQueueWorker<TWorker, TPayload, THandler>`.
+- **`BatchQueueWorker<T>`** (`: PeriodicWorker, IQueueBatches`) delivers the entire claimed or pinned batch to `ProcessBatchAsync(QueueBatchContext<T> batch, CancellationToken ct)` over either `IWorkQueue<T>` or `IBatchMessageQueue<T>` — ideal for bulk writes, framed protocol sends, or prefix partial acknowledgments. Register with `AddBatchQueueWorker<TWorker, TPayload>` (or `AddInMemoryBatchQueueWorker<TWorker, TPayload>`) without needing an `IWorkItemHandler<T>`.
+  - `QueueBatchContext<T>` exposes `Items`, optional `WorkItems` (IDs, attempts, partition keys, leases, and headers when backed by `IWorkQueue<T>`), `AcknowledgeAsync(count)` (completes prefix and releases remainder), `DeadLetterAsync(count, reason)`, and `ReleaseRemainingAsync(delay)`.
+  - **Default settlement:** untouched items after a normal return are completed automatically; an exception retries or quarantines/dead-letters remaining items according to `MaxAttempts` / `RetryDelay` (immediately quarantining/dead-lettering on `PermanentWorkItemException`); cancellation releases remaining items. Over `IBatchMessageQueue<T>`, the worker wakes promptly on item arrival, interrupts blocking peeks immediately on `Pause`/`Stop`, and avoids hot-looping on completed empty queues or immediately re-released remainders.
+
+#### Idle Handling (`IdleTimeout` / `OnIdleAsync`)
+- Both `QueueWorker<T>` and `BatchQueueWorker<T>` support optional `QueueWorkerOptions.IdleTimeout` (default `null` = disabled) and `QueueWorkerOptions.IdleMode` (`Repeat` for periodic keep-alive pings, or `OncePerIdlePeriod` for a single idle action until work arrives).
+- Override `OnIdleAsync(TimeSpan idleFor, CancellationToken ct)`. Idle sleep is capped against `WorkerContext.Time` so the hook fires close to `IdleTimeout` even when `MaxIdleDelay` is larger. The hook does not fire while paused or stopped, and starting/restarting/resuming begins a fresh idle period. An exception from `OnIdleAsync` fails the iteration (degrading worker status) so subclasses can surface or recover from dropped connections.
+
+#### Multiple Consumers & Lease Renewal
+- **Competing consumers (`IWorkQueue<T>`):** safe for multiple worker instances.
+  - `InMemoryWorkQueue<T>` enforces lock-guarded leases in-process.
+  - `SqlWorkQueue<T>` supports cross-process competing consumers (PostgreSQL `FOR UPDATE SKIP LOCKED`, SQL Server `UPDLOCK, READPAST, ROWLOCK`, and SQLite write transactions).
+  - Global FIFO order is not guaranteed across competing consumers, while `PartitionKey` prevents two items with the same key from being leased concurrently (`SqlQueueOptions.EnforcePartitionKeyOrdering` is enabled by default). Delivery is at-least-once: if a lease expires before completion, another consumer may claim the item, so handlers must be idempotent.
+  - **Long-running jobs (`RenewLeaseAsync`):** both `InMemoryWorkQueue<T>` and `SqlWorkQueue<T>` implement `IWorkQueue<T>.RenewLeaseAsync(item, leaseDuration, ct)`. When it returns a non-null `DateTimeOffset newLeaseUntil`, update your `WorkItem<T>` copy (`item = item with { LeaseUntil = newLeaseUntil }`) before subsequent `RenewLeaseAsync`, `CompleteAsync`, `ReleaseAsync`, or `FailAsync` calls (required by `InMemoryWorkQueue<T>`, which validates `item.LeaseUntil` against the active lease).
+- **Single-consumer FIFO (`IBatchMessageQueue<T>` / `BoundedMemoryQueue<T>`):** intentionally supports only one active consumer to preserve strict FIFO order and partial acknowledgment. Attaching a second `BatchQueueWorker<T>` to the same `IBatchMessageQueue<T>` fails early on `StartAsync` (while allowing `Restart`/`Start` of the same worker and manual raw callers), and concurrent `PeekBatchAsync` calls throw `InvalidOperationException`. Use `MessageRouter<T>` with a separate `BoundedMemoryQueue<T>` per consumer for fan-out.
+
+### 3. Two-Phase Ordered Shutdown (`IWorkerShutdownCoordinator`)
 
 Register with `services.AddWorkerPipelineShutdown(configuration)` (bound from `Workers:Shutdown`):
 
