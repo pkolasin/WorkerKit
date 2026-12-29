@@ -257,6 +257,7 @@ virtual WorkerKit.Hosting.Workers.ContinuousWorker.OnStoppingAsync(System.Thread
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.RestartPolicy.get -> WorkerKit.Hosting.Workers.WorkerRestartPolicy!
 virtual WorkerKit.Hosting.Workers.ContinuousWorker.WatchdogOptions.get -> WorkerKit.Hosting.Workers.ActivityWatchdogOptions?
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual WorkerKit.Hosting.Workers.PeriodicWorker.RunOnStartup.get -> bool
 virtual WorkerKit.Hosting.Workers.PeriodicWorker.Window.get -> WorkerKit.Hosting.Workers.Window?
 virtual WorkerKit.Hosting.Workers.QueueWorker<T>.OnIdleAsync(System.TimeSpan idleFor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual WorkerKit.Hosting.Workers.ScheduledWorker.OnStartingAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

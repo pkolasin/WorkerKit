@@ -59,6 +59,18 @@ public abstract class PeriodicWorker : WorkerBase, IWorkerIterations
     protected abstract TimeSpan Interval { get; }
 
     /// <summary>
+    /// When false, the hosted loop in interval mode waits one <see cref="Interval"/> before the first iteration.
+    /// The default is true, which runs the first iteration immediately.
+    /// </summary>
+    /// <remarks>
+    /// The heartbeat is registered before the wait, so the worker is visible to health checks while it waits.
+    /// <see cref="OnStartingAsync"/> still runs at the first iteration. A pause during the wait does not move the deadline,
+    /// and a restart waits again. The setting is ignored when <see cref="Window"/> is set, because the window already
+    /// waits for its next occurrence. <see cref="RunIterationAsync"/> ignores this setting and runs immediately.
+    /// </remarks>
+    protected virtual bool RunOnStartup => true;
+
+    /// <summary>
     /// When non-null, the hosted loop waits until <see cref="Workers.Window.NextOccurrence"/> before each iteration
     /// instead of waiting <see cref="Interval"/> after each iteration.
     /// The heartbeat interval is the gap between two occurrences when that gap is longer than <see cref="Interval"/>.
@@ -169,6 +181,14 @@ public abstract class PeriodicWorker : WorkerBase, IWorkerIterations
         {
             EnsureRegistered();
         }
+        else if (!RunOnStartup)
+        {
+            EnsureRegistered();
+            if (!await WaitForStartupDelayAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
 
         var skipCurrentOccurrence = false;
         while (!cancellationToken.IsCancellationRequested)
@@ -254,6 +274,34 @@ public abstract class PeriodicWorker : WorkerBase, IWorkerIterations
             catch (OperationCanceledException)
             {
                 break;
+            }
+        }
+    }
+
+    private async Task<bool> WaitForStartupDelayAsync(CancellationToken cancellationToken)
+    {
+        var deadline = Context.Time.GetUtcNow() + Interval;
+        while (true)
+        {
+            await WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            var remaining = deadline - Context.Time.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
+            {
+                return true;
+            }
+
+            try
+            {
+                await DelayInterruptibleForPauseAsync(remaining, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
             }
         }
     }

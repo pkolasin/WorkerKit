@@ -187,10 +187,6 @@ public static class HttpClientRegistration
         {
             var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
             ConfigureClientBase(client, options, requireBaseAddress: true);
-            if (!options.Resilience.Enabled)
-            {
-                client.Timeout = TimeSpan.FromSeconds(options.Resilience.TotalRequestTimeoutSeconds);
-            }
         });
 
         builder.ConfigurePrimaryHttpMessageHandler(serviceProvider =>
@@ -212,6 +208,16 @@ public static class HttpClientRegistration
         {
             var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
             ResilienceConfigurator.Apply(resilience, options.Resilience);
+        });
+
+        // Registered after the resilience handler, which sets HttpClient.Timeout to infinite.
+        builder.ConfigureHttpClient((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
+            if (!options.Resilience.Enabled)
+            {
+                client.Timeout = TimeSpan.FromSeconds(options.Resilience.TotalRequestTimeoutSeconds);
+            }
         });
 
         return builder;
