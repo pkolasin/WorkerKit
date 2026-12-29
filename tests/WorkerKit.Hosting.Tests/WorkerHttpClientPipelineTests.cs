@@ -207,7 +207,7 @@ public sealed class WorkerHttpClientPipelineTests
     }
 
     [Fact]
-    public async Task Disabled_resilience_validates_only_total_timeout_and_sets_client_timeout()
+    public async Task Disabled_resilience_skips_cross_field_validation_and_sets_client_timeout()
     {
         var calls = 0;
         var stub = new StubHttpMessageHandler(_ =>

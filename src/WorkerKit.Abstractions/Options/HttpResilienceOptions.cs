@@ -12,7 +12,7 @@ public sealed class HttpResilienceOptions
     /// When false, the client does not use the standard resilience handler: no retries, timeouts, or circuit breaker from
     /// <see cref="HttpResilienceOptions"/>. <see cref="HttpClient.Timeout"/> is then <see cref="TotalRequestTimeoutSeconds"/>.
     /// </summary>
-    /// <remarks>The initializer is <see langword="true"/>. When false, only <see cref="TotalRequestTimeoutSeconds"/> is validated.</remarks>
+    /// <remarks>The initializer is <see langword="true"/>. When false, only the ranges of <see cref="TotalRequestTimeoutSeconds"/> and <see cref="AttemptTimeoutSeconds"/> are validated, because every client uses the latter as its connection timeout.</remarks>
     public bool Enabled { get; set; } = true;
 
     /// <summary>Maximum number of retries. Zero disables retries.</summary>

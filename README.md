@@ -362,7 +362,7 @@ services.AddResilientJsonClient<IMyClient, MyClient, MyClientOptions>(
     configuration.GetSection(MyClientOptions.SectionName));
 ```
 
-`AddResilientJsonClient` binds the options section, validates it on start, and attaches `Microsoft.Extensions.Http.Resilience`'s standard handler. Retry uses exponential backoff with jitter. Per-attempt timeout, total timeout, and the circuit breaker come from the `Resilience` object on that client, so two clients can differ. `HttpClient.Timeout` is `InfiniteTimeSpan` because the resilience handler owns both timeouts; the default 100 second client timeout would race them.
+`AddResilientJsonClient` binds the options section, validates it on start, and attaches `Microsoft.Extensions.Http.Resilience`'s standard handler. Retry uses exponential backoff with jitter. Per-attempt timeout, total timeout, and the circuit breaker come from the `Resilience` object on that client, so two clients can differ. `HttpClient.Timeout` is `InfiniteTimeSpan` because the resilience handler owns both timeouts; the default 100 second client timeout would race them. With `Resilience:Enabled` set to `false`, `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`.
 
 The Open-Meteo client (`GET https://api.open-meteo.com/v1/forecast?latitude=&longitude=&current=temperature_2m`) is the sample. It needs no API key. Latitude and longitude are optional; the worker skips the call when either is missing.
 

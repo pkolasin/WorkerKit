@@ -35,6 +35,8 @@ public static class HttpResilienceRules
         var failures = new List<string>();
         if (!options.Enabled)
         {
+            // Every client still uses AttemptTimeoutSeconds as its connection timeout.
+            AddRange(failures, prefix, options.AttemptTimeoutSeconds, 1, 300, "AttemptTimeoutSeconds must be between 1 and 300.");
             AddRange(failures, prefix, options.TotalRequestTimeoutSeconds, 1, 600, "TotalRequestTimeoutSeconds must be between 1 and 600.");
             return failures;
         }

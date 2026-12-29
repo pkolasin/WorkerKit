@@ -57,8 +57,9 @@ Handlers added to the returned builder run inside the resilience handler, once p
 ### Retries, disabling resilience, and short timeouts
 
 - `Resilience:MaxRetryAttempts` accepts 0 through 10. Zero disables retries and keeps the timeouts and the circuit breaker.
-- `Resilience:RetryUnsafeMethods` defaults to `false`: POST, PUT, PATCH, DELETE, and CONNECT requests are not retried. Set it to `true` to retry them as well.
-- `Resilience:Enabled` defaults to `true`. When the effective value after both callbacks is `false`, the resilience strategies do nothing and `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`. Only `TotalRequestTimeoutSeconds` is validated then.
+- `Resilience:RetryUnsafeMethods` defaults to `false`: POST, PUT, PATCH, DELETE, and CONNECT requests are not retried. Set it to `true` to retry them as well. This applies to `AddWorkerHttpClient`, `AddRestClient`, and `AddResilientJsonClient`, which share these retry rules. `AddResilientJsonClient` shipped in `0.3.0-preview`, where unsafe methods were retried as well. To keep the `0.3.0-preview` behavior, set `Resilience:RetryUnsafeMethods` to `true`.
+- `Resilience:Enabled` defaults to `true`. When the effective value after both callbacks is `false`, the resilience strategies do nothing and `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`. This applies to `AddWorkerHttpClient`, `AddRestClient`, and `AddResilientJsonClient`. The relationships between the timeouts and the circuit-breaker sampling window are not validated then, and retry and circuit-breaker settings are not checked.
+- Even with `Resilience:Enabled` set to `false`, `TotalRequestTimeoutSeconds` must be between 1 and 600 and `AttemptTimeoutSeconds` must be between 1 and 300. The default primary handler of every client still uses `AttemptTimeoutSeconds` as its connection timeout. `AddStreamingClient` never adds the resilience handler: regardless of `Resilience:Enabled`, its `HttpClient.Timeout` remains infinite and `AttemptTimeoutSeconds` remains its connection timeout.
 
 A short total timeout must still satisfy the resilience rules: the total timeout must be greater than the attempt timeout, and the circuit-breaker sampling window must be at least twice the attempt timeout. For a 5-second total timeout:
 
@@ -80,6 +81,8 @@ Outside the resilience handler, Polly exceptions are translated for both `AddWor
 - A timeout (`TimeoutRejectedException`) becomes `TaskCanceledException` with an inner `TimeoutException`, the same shape `HttpClient` uses for its own timeout. The Polly exception stays inside that `TimeoutException`.
 - An open circuit (`BrokenCircuitException`) or a rejected rate-limiter lease (`RateLimiterRejectedException`) becomes `HttpRequestException` with the original exception as its inner exception.
 - Cancellation requested by the caller is not changed.
+
+`AddResilientJsonClient`, which shipped in `0.3.0-preview`, does not translate these exceptions and continues to throw the original Polly exceptions. With `Resilience:Enabled` set to `false`, its timeout comes from `HttpClient.Timeout` and is reported as `TaskCanceledException` with an inner `TimeoutException`.
 
 ## Calling endpoints with `WorkerRestClient`
 
@@ -255,7 +258,7 @@ Configure `Tls` under the same endpoint section:
 - Verifies `BaseAddress` (required for `AddRestClient` and `AddResilientJsonClient`, optional for `AddStreamingClient`).
 - Verifies required `Auth` credential pairs for the selected scheme and rejects empty `DefaultHeaders` names.
 - Verifies that configured `CaCertificatePath` and `ClientCertificatePath` files exist and load cleanly (including private key presence for mTLS), and that every entry in `PinnedServerThumbprints` is a valid 64-character SHA-256 hex string.
-- Verifies `Resilience` bounds (`MaxRetryAttempts` 0 through 10, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings).
+- Verifies `Resilience` bounds (`MaxRetryAttempts` 0 through 10, `RetryDelaySeconds`, `AttemptTimeoutSeconds`, `TotalRequestTimeoutSeconds`, circuit-breaker settings), or only the ranges of both timeouts when `Resilience:Enabled` is `false`.
 
 ## Samples
 

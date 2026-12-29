@@ -342,7 +342,7 @@ public static class HttpClientRegistration
     /// Registers a typed <see cref="IHttpClientFactory"/> client and the standard resilience handler.
     /// Options, including retry, timeout, circuit breaker, auth, and TLS, come from <paramref name="section"/>.
     /// Typed clients are transient: resolve them from a scope, not from a singleton.
-    /// <see cref="HttpClient.Timeout"/> is infinite because the resilience handler owns the timeouts.
+    /// <see cref="HttpClient.Timeout"/> is infinite because the resilience handler owns the timeouts. When <see cref="HttpResilienceOptions.Enabled"/> is false, <see cref="HttpClient.Timeout"/> is <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/>.
     /// </summary>
     /// <typeparam name="TClient">Client type resolved by callers.</typeparam>
     /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>.</typeparam>
@@ -401,6 +401,16 @@ public static class HttpClientRegistration
         {
             var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
             ResilienceConfigurator.Apply(resilience, options.Resilience);
+        });
+
+        // Registered after the resilience handler, which sets HttpClient.Timeout to infinite.
+        builder.ConfigureHttpClient((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
+            if (!options.Resilience.Enabled)
+            {
+                client.Timeout = TimeSpan.FromSeconds(options.Resilience.TotalRequestTimeoutSeconds);
+            }
         });
 
         return builder;
