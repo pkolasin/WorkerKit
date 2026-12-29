@@ -10,7 +10,7 @@ public static class HttpResilienceRules
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     /// <remarks>
     /// <para>
-    /// Inclusive bounds: <see cref="HttpResilienceOptions.MaxRetryAttempts"/> 1 through 10,
+    /// Inclusive bounds: <see cref="HttpResilienceOptions.MaxRetryAttempts"/> 0 through 10,
     /// <see cref="HttpResilienceOptions.RetryDelaySeconds"/> 0 through 60,
     /// <see cref="HttpResilienceOptions.AttemptTimeoutSeconds"/> 1 through 300,
     /// <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/> 1 through 600,
@@ -33,7 +33,15 @@ public static class HttpResilienceRules
     {
         ArgumentNullException.ThrowIfNull(options);
         var failures = new List<string>();
-        AddRange(failures, prefix, options.MaxRetryAttempts, 1, 10, "MaxRetryAttempts must be between 1 and 10.");
+        if (!options.Enabled)
+        {
+            // Every client still uses AttemptTimeoutSeconds as its connection timeout.
+            AddRange(failures, prefix, options.AttemptTimeoutSeconds, 1, 300, "AttemptTimeoutSeconds must be between 1 and 300.");
+            AddRange(failures, prefix, options.TotalRequestTimeoutSeconds, 1, 600, "TotalRequestTimeoutSeconds must be between 1 and 600.");
+            return failures;
+        }
+
+        AddRange(failures, prefix, options.MaxRetryAttempts, 0, 10, "MaxRetryAttempts must be between 0 and 10.");
         AddRange(failures, prefix, options.RetryDelaySeconds, 0, 60, "RetryDelaySeconds must be between 0 and 60.");
         AddRange(failures, prefix, options.AttemptTimeoutSeconds, 1, 300, "AttemptTimeoutSeconds must be between 1 and 300.");
         AddRange(failures, prefix, options.TotalRequestTimeoutSeconds, 1, 600, "TotalRequestTimeoutSeconds must be between 1 and 600.");

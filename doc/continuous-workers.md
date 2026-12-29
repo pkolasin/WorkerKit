@@ -115,6 +115,18 @@ Observers receive `WorkerStateChangedEvent` (`StateChanged`, `RestartScheduled`,
 - **CLI**: run `workers` or `workers --json` (exit codes: 0 Healthy/Degraded, 1 Unhealthy, 2 missing, 3 stale, 4 unreadable).
 - **MCP**: opt in with `mcp.Resources.AddWorkers()` to expose `workerkit://workers`.
 
+## PeriodicWorker startup
+
+By default, `PeriodicWorker` runs its first iteration immediately after start. Override `RunOnStartup` and return `false` to wait one `Interval` before the first iteration in interval mode.
+
+- The heartbeat is registered before the wait, so health checks see the worker while it waits.
+- `OnStartingAsync` still runs at the first iteration.
+- A pause during the wait does not move the deadline. After resume, the worker waits only for the remaining time.
+- A restart waits one interval again.
+- When `Window` is set, `RunOnStartup` is ignored, because the window already waits for its next occurrence.
+- `RunIterationAsync` ignores `RunOnStartup` and runs immediately.
+- `QueueWorker<T>` and `BatchQueueWorker<T>` inherit the setting. The default `true` keeps the immediate first claim.
+
 ## Related
 
 - [Unified Pipeline, Ordered Shutdown, and Local IPC Control](pipeline-and-control.md)

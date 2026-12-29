@@ -162,6 +162,60 @@ All `AddModule` and `AddWebModule` calls are idempotent by module name: when a m
 
 `samples/ModularHost` uses `IWorkerModule` with `AddModule<T>()`. `samples/AspNetCoreHost` combines an extension-method module (`AddCatalogModule`, which calls `RegisterWorkerModule`) with a class-based web module (`DiagnosticsWebModule`).
 
+### Splitting a module core from its optional HTTP surface
+
+A module that one host uses in-process and another host exposes over HTTP can be split with extension methods. No extra module interface is needed.
+
+- The core registers services, in-process contracts, workers, and CLI commands. Write it on `IHostApplicationBuilder`, so the core project does not need an ASP.NET Core reference. It records itself with `TryRegisterWorkerModule`, which is idempotent by module name, the same rule as `AddModule<T>()`.
+- `builder.IsWorkerModuleRegistered(name)` reports whether a module is registered, ignoring case. It uses the same catalog as `TryRegisterWorkerModule`.
+- `builder.ConfigureWorkerCommands(commands => ...)` on `IHostApplicationBuilder` adds CLI commands from a core that does not reference ASP.NET Core. When a command catalog is already attached, the callback runs immediately. Otherwise it is queued and runs, in registration order, when `AddWorkerKitWebHost` or `WorkerCommands.AttachHostBuilder` attaches the catalog. The `WebApplicationBuilder` overload shares the same queue, so callbacks from both overloads keep their relative order.
+- A host built by a `WorkerAppBuilder` command (`ConfigureHost` or `UseHostBuilder`) is created after the command was selected, so commands can no longer be added. A `ConfigureWorkerCommands` callback on such a builder is not applied, and a warning is written to standard error through a temporary console logger. The warning does not reach the host's logging, such as the file log or Serilog. Register those commands before the host is built, through `app.Commands`. A plain `AddWorkerKit` host that never attaches a command catalog leaves queued callbacks unused.
+- The optional HTTP part registers its own services in `AddBillingHttpEndpoints`, maps endpoints in `MapBillingEndpoints`, and adds middleware in `UseBillingMiddleware`. Make it idempotent with a marker service owned by the application. It does not write to the module catalog again.
+- Check for a missing core with the marker service that the core registers, and throw `InvalidOperationException` when it is absent. After the host is built, `IWorkerModuleCatalog.Contains(name)` answers the same question.
+- The host decides middleware order. A module limits its middleware to its own paths with `UseWhen`.
+
+```csharp
+public static TBuilder AddBillingModule<TBuilder>(this TBuilder builder)
+    where TBuilder : IHostApplicationBuilder
+{
+    if (!builder.TryRegisterWorkerModule(new WorkerModuleDescriptor("billing", "Billing.")))
+    {
+        return builder;
+    }
+
+    builder.Services.AddSingleton<BillingCoreMarker>();
+    builder.Services.AddSingleton<BillingService>();
+    builder.ConfigureWorkerCommands(commands =>
+        commands.AddGroup("billing", group => group.Add<BillingStatusCommand>()));
+    return builder;
+}
+
+public static WebApplicationBuilder AddBillingHttpEndpoints(this WebApplicationBuilder builder)
+{
+    if (builder.Services.All(descriptor => descriptor.ServiceType != typeof(BillingCoreMarker)))
+    {
+        throw new InvalidOperationException("AddBillingModule must be called before AddBillingHttpEndpoints.");
+    }
+
+    if (builder.Services.Any(descriptor => descriptor.ServiceType == typeof(BillingHttpMarker)))
+    {
+        return builder;
+    }
+
+    builder.Services.AddSingleton<BillingHttpMarker>();
+    // Register authentication schemes and other HTTP-only services here.
+    return builder;
+}
+
+public static WebApplication UseBillingMiddleware(this WebApplication app)
+{
+    app.UseWhen(
+        context => context.Request.Path.StartsWithSegments("/billing"),
+        branch => branch.UseMiddleware<BillingMiddleware>());
+    return app;
+}
+```
+
 ### Additive `AddGroup`
 
 `AddGroup` merges when a group with the same name already exists instead of failing. The first non-empty description wins. Separate modules, or one module split across calls, can therefore contribute commands to the same group. `samples/ModularHost` reopens the `audit` group to add `audit purge`. A name that is already used by a command or alias in the same group is still an error.

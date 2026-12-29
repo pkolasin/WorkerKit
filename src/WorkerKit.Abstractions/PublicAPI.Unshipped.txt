@@ -146,11 +146,15 @@ WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerMinimumThroug
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerMinimumThroughput.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerSamplingSeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.CircuitBreakerSamplingSeconds.set -> void
+WorkerKit.Abstractions.Options.HttpResilienceOptions.Enabled.get -> bool
+WorkerKit.Abstractions.Options.HttpResilienceOptions.Enabled.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.HttpResilienceOptions() -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.MaxRetryAttempts.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.MaxRetryAttempts.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryDelaySeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryDelaySeconds.set -> void
+WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryUnsafeMethods.get -> bool
+WorkerKit.Abstractions.Options.HttpResilienceOptions.RetryUnsafeMethods.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceOptions.TotalRequestTimeoutSeconds.get -> int
 WorkerKit.Abstractions.Options.HttpResilienceOptions.TotalRequestTimeoutSeconds.set -> void
 WorkerKit.Abstractions.Options.HttpResilienceRules

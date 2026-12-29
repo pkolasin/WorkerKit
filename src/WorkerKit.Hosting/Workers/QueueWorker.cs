@@ -610,6 +610,17 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
 
                 consecutiveErrors = 0;
                 nextWait = renewalInterval;
+                // Mark every lost lease before cancelling any handler. Cancelling a handler frees a
+                // concurrency slot, and the dispatcher must not start another item whose lease is lost.
+                for (var i = 0; i < acquired.Count; i++)
+                {
+                    if (!renewed.ContainsKey(acquired[i].Current.Id) && acquired[i].State == TrackedItemState.Active)
+                    {
+                        acquired[i].State = TrackedItemState.LeaseLost;
+                        acquired[i].PendingLeaseLost = true;
+                    }
+                }
+
                 var renewedAny = false;
                 for (var i = 0; i < acquired.Count; i++)
                 {
@@ -647,9 +658,20 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
                 var anyStillActive = false;
                 for (var i = 0; i < acquired.Count; i++)
                 {
+                    var expired = acquired[i];
+                    if (expired.State == TrackedItemState.Active
+                        && options.LeaseDuration - Context.Time.GetElapsedTime(expired.LeaseStartTimestamp) <= TimeSpan.Zero)
+                    {
+                        expired.State = TrackedItemState.LeaseLost;
+                        expired.PendingLeaseLost = true;
+                    }
+                }
+
+                for (var i = 0; i < acquired.Count; i++)
+                {
                     var tracked = acquired[i];
                     var remaining = options.LeaseDuration - Context.Time.GetElapsedTime(tracked.LeaseStartTimestamp);
-                    if (remaining <= TimeSpan.Zero)
+                    if (tracked.PendingLeaseLost || remaining <= TimeSpan.Zero)
                     {
                         MarkItemLeaseLost(tracked);
                     }
@@ -691,7 +713,11 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
 
     private void MarkItemLeaseLost(TrackedItem tracked)
     {
-        if (tracked.State != TrackedItemState.Active)
+        if (tracked.PendingLeaseLost)
+        {
+            tracked.PendingLeaseLost = false;
+        }
+        else if (tracked.State != TrackedItemState.Active)
         {
             return;
         }
@@ -746,6 +772,12 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         {
             await using var scope = _scopes.CreateAsyncScope();
             var handler = scope.ServiceProvider.GetRequiredService<IWorkItemHandler<T>>();
+            if (tracked.State == TrackedItemState.LeaseLost)
+            {
+                activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+                return;
+            }
+
             await handler.HandleAsync(initialItem, tracked.ItemCts.Token).ConfigureAwait(false);
 
             await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
@@ -898,6 +930,9 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         }
 
         public bool IsTerminal => _state != TrackedItemState.Active || _capReached;
+
+        // Written and read under Gate during one renewal.
+        public bool PendingLeaseLost { get; set; }
 
         public void CancelHandler()
         {
