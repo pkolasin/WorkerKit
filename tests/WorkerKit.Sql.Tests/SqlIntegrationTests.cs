@@ -18,19 +18,17 @@ public sealed class SqlIntegrationTests
     [IntegrationFact]
     public async Task Sql_server_queue_bulk_and_migrations()
     {
-        await using var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
-        await container.StartAsync();
+        await using var container = await IntegrationServer.StartSqlServerAsync();
         var dialect = new SqlServerDialect();
-        await SqlScenario.RunAsync(dialect, new SqlServerBulkStageWriter(), container.GetConnectionString());
+        await SqlScenario.RunAsync(dialect, new SqlServerBulkStageWriter(), container.ConnectionString);
     }
 
     [IntegrationFact]
     public async Task PostgreSQL_queue_bulk_and_migrations()
     {
-        await using var container = new PostgreSqlBuilder("postgres:17").Build();
-        await container.StartAsync();
+        await using var container = await IntegrationServer.StartPostgreSqlAsync();
         var dialect = new PostgreSqlDialect();
-        await SqlScenario.RunAsync(dialect, new NpgsqlBulkStageWriter(), container.GetConnectionString());
+        await SqlScenario.RunAsync(dialect, new NpgsqlBulkStageWriter(), container.ConnectionString);
     }
 
     internal static class SqlScenario

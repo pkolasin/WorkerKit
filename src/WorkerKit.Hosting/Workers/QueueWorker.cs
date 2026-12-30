@@ -236,6 +236,8 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
             outstanding.Add(item.Id, item);
         }
 
+        var started = new HashSet<string>(StringComparer.Ordinal);
+
         using var gate = new SemaphoreSlim(options.MaxConcurrency);
         var tasks = new List<Task>(batch.Count);
         foreach (var item in batch)
@@ -252,6 +254,11 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
             catch (OperationCanceledException)
             {
                 break;
+            }
+
+            lock (started)
+            {
+                started.Add(item.Id);
             }
 
             tasks.Add(Task.Run(async () =>
@@ -291,7 +298,21 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
 
             foreach (var item in leftover)
             {
-                await _queue.ReleaseAsync(item, null, CancellationToken.None).ConfigureAwait(false);
+                bool wasStarted;
+                lock (started)
+                {
+                    wasStarted = started.Contains(item.Id);
+                }
+
+                if (wasStarted)
+                {
+                    // The handler ran and settling it failed. Keep the attempt counted.
+                    await _queue.ReleaseAsync(item, null, CancellationToken.None).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _queue.ReturnUnprocessedAsync(item, null, CancellationToken.None).ConfigureAwait(false);
+                }
             }
         }
 
@@ -301,6 +322,16 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         }
 
         return 0;
+    }
+
+    private async Task QuarantineOverLimitAsync(WorkItem<T> item, QueueWorkerOptions options, Activity? activity)
+    {
+        var reason = $"Attempt {item.Attempt} exceeds MaxAttempts ({options.MaxAttempts}); quarantined without running the handler.";
+        Logger.LogError("Item {Id} exceeded MaxAttempts (attempt {Attempt} > {MaxAttempts}); quarantined without running the handler", item.Id, item.Attempt, options.MaxAttempts);
+        activity?.SetTag("work.item.outcome", "failed");
+        activity?.SetStatus(ActivityStatusCode.Error, reason);
+        await _queue.FailAsync(item, reason, CancellationToken.None).ConfigureAwait(false);
+        _telemetry?.RecordItem(WorkerName, "failed");
     }
 
     private async Task HandleItemAsync(
@@ -317,6 +348,12 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
             activity?.SetTag("work.item.partition", item.PartitionKey);
         }
 
+        if (item.Attempt > options.MaxAttempts)
+        {
+            await QuarantineOverLimitAsync(item, options, activity).ConfigureAwait(false);
+            return;
+        }
+
         try
         {
             await using var scope = _scopes.CreateAsyncScope();
@@ -330,7 +367,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
         catch (Exception exception) when (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
         {
             activity?.SetTag("work.item.outcome", "released");
-            await _queue.ReleaseAsync(item, null, CancellationToken.None).ConfigureAwait(false);
+            await _queue.ReturnUnprocessedAsync(item, null, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is PermanentWorkItemException || item.Attempt >= options.MaxAttempts)
         {
@@ -502,7 +539,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
                         if (tracked.State == TrackedItemState.Active)
                         {
                             tracked.State = TrackedItemState.Settling;
-                            await _queue.ReleaseAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
+                            await _queue.ReturnUnprocessedAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
                             tracked.State = TrackedItemState.Settled;
                         }
                     }
@@ -768,6 +805,29 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
             activity?.SetTag("work.item.partition", initialItem.PartitionKey);
         }
 
+        if (initialItem.Attempt > options.MaxAttempts)
+        {
+            await tracked.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                if (tracked.State == TrackedItemState.LeaseLost)
+                {
+                    activity?.SetTag("work.item.outcome", QueueLeaseRenewal.LeaseLostOutcome);
+                    return;
+                }
+
+                tracked.State = TrackedItemState.Settling;
+                await QuarantineOverLimitAsync(tracked.Current, options, activity).ConfigureAwait(false);
+                tracked.State = TrackedItemState.Settled;
+            }
+            finally
+            {
+                tracked.Gate.Release();
+            }
+
+            return;
+        }
+
         try
         {
             await using var scope = _scopes.CreateAsyncScope();
@@ -824,7 +884,7 @@ public abstract class QueueWorker<T> : PeriodicWorker, IQueueBatches
                 }
 
                 tracked.State = TrackedItemState.Settling;
-                await _queue.ReleaseAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
+                await _queue.ReturnUnprocessedAsync(tracked.Current, null, CancellationToken.None).ConfigureAwait(false);
                 tracked.State = TrackedItemState.Settled;
             }
             finally

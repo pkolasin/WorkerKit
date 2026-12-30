@@ -295,6 +295,8 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
         var items = await _workQueue!.ClaimAsync(options.BatchSize, options.LeaseDuration, cancellationToken)
             .ConfigureAwait(false);
 
+        items = await QuarantineOverLimitAsync(items, options).ConfigureAwait(false);
+
         if (items.Count == 0)
         {
             NoteIdle(options, empty: true);
@@ -314,6 +316,33 @@ public abstract class BatchQueueWorker<T> : PeriodicWorker, IQueueBatches
 
         return await RunWorkQueueBatchWithRenewalAsync(items, options, claimTimestamp, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<WorkItem<T>>> QuarantineOverLimitAsync(
+        IReadOnlyList<WorkItem<T>> items,
+        QueueWorkerOptions options)
+    {
+        List<WorkItem<T>>? runnable = null;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item.Attempt > options.MaxAttempts)
+            {
+                var reason = $"Attempt {item.Attempt} exceeds MaxAttempts ({options.MaxAttempts}); quarantined without running the handler.";
+                Logger.LogError(
+                    "Item {Id} exceeded MaxAttempts (attempt {Attempt} > {MaxAttempts}); quarantined without running the handler",
+                    item.Id,
+                    item.Attempt,
+                    options.MaxAttempts);
+                await _workQueue!.FailAsync(item, reason, CancellationToken.None).ConfigureAwait(false);
+                runnable ??= new List<WorkItem<T>>(items.Take(i));
+                continue;
+            }
+
+            runnable?.Add(item);
+        }
+
+        return runnable ?? items;
     }
 
     private async Task<int> RunWorkQueueBatchDirectAsync(

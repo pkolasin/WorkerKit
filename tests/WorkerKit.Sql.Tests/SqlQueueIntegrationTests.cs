@@ -12,33 +12,43 @@ public sealed class SqlQueueIntegrationTests
     [IntegrationFact]
     public async Task PostgreSQL_parallel_claims_do_not_hand_out_the_same_row()
     {
-        await using var container = new PostgreSqlBuilder("postgres:17").Build();
-        await container.StartAsync();
-        await ExerciseParallelClaimsAsync(new PostgreSqlDialect(), container.GetConnectionString());
+        await using var container = await IntegrationServer.StartPostgreSqlAsync();
+        await ExerciseParallelClaimsAsync(new PostgreSqlDialect(), container.ConnectionString);
     }
 
     [IntegrationFact]
     public async Task SqlServer_parallel_claims_do_not_hand_out_the_same_row()
     {
-        await using var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
-        await container.StartAsync();
-        await ExerciseParallelClaimsAsync(new SqlServerDialect(), container.GetConnectionString());
+        await using var container = await IntegrationServer.StartSqlServerAsync();
+        await ExerciseParallelClaimsAsync(new SqlServerDialect(), container.ConnectionString);
     }
 
     [IntegrationFact]
     public async Task PostgreSQL_RenewLeaseBatchAsync_renews_held_items_and_omits_lost_items()
     {
-        await using var container = new PostgreSqlBuilder("postgres:17").Build();
-        await container.StartAsync();
-        await ExerciseRenewLeaseBatchAsync(new PostgreSqlDialect(), container.GetConnectionString());
+        await using var container = await IntegrationServer.StartPostgreSqlAsync();
+        await ExerciseRenewLeaseBatchAsync(new PostgreSqlDialect(), container.ConnectionString);
     }
 
     [IntegrationFact]
     public async Task SqlServer_RenewLeaseBatchAsync_renews_held_items_and_omits_lost_items()
     {
-        await using var container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
-        await container.StartAsync();
-        await ExerciseRenewLeaseBatchAsync(new SqlServerDialect(), container.GetConnectionString());
+        await using var container = await IntegrationServer.StartSqlServerAsync();
+        await ExerciseRenewLeaseBatchAsync(new SqlServerDialect(), container.ConnectionString);
+    }
+
+    [IntegrationFact]
+    public async Task PostgreSQL_lease_ids_and_attempt_counting()
+    {
+        await using var container = await IntegrationServer.StartPostgreSqlAsync();
+        await LeaseAttemptScenario.RunAsync(new PostgreSqlDialect(), container.ConnectionString);
+    }
+
+    [IntegrationFact]
+    public async Task SqlServer_lease_ids_and_attempt_counting()
+    {
+        await using var container = await IntegrationServer.StartSqlServerAsync();
+        await LeaseAttemptScenario.RunAsync(new SqlServerDialect(), container.ConnectionString);
     }
 
     private static async Task ExerciseRenewLeaseBatchAsync(IWorkerKitSqlDialect dialect, string connectionString)
@@ -82,7 +92,9 @@ public sealed class SqlQueueIntegrationTests
             Assert.True(renewed.ContainsKey(claimed[i].Id));
         }
 
-        var wrongWorker = await queueB.RenewLeaseBatchAsync(claimed, TimeSpan.FromMinutes(2), CancellationToken.None);
+        // The lease id identifies the claim. A copy carrying another lease id cannot renew, even with the same attempt.
+        var foreign = claimed.Select(item => item with { LeaseId = "worker-b#" + Guid.NewGuid().ToString("N") }).ToArray();
+        var wrongWorker = await queueB.RenewLeaseBatchAsync(foreign, TimeSpan.FromMinutes(2), CancellationToken.None);
         Assert.Empty(wrongWorker);
     }
 

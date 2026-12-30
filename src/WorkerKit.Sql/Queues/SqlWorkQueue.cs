@@ -19,6 +19,9 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
     private readonly SqlQueueOptions _options;
     private readonly TimeProvider _time;
     private readonly string _connectionString;
+    /// <summary>Maximum worker id length: 400 characters of <c>leased_by</c> minus '#' and a 32-character guid.</summary>
+    internal const int MaxWorkerIdLength = 400 - 1 - 32;
+
     private readonly string _workerId;
     private readonly string _table;
     private readonly WorkLeaseSql _lease;
@@ -56,6 +59,12 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         _time = time ?? TimeProvider.System;
         _connectionString = ResolveConnectionString(_options, dialect, data, instance);
         _workerId = ResolveWorkerId(_options, instance);
+        if (_workerId.Length > MaxWorkerIdLength)
+        {
+            throw new ArgumentException(
+                $"SqlQueueOptions.WorkerId must be at most {MaxWorkerIdLength} characters so the lease id '{{workerId}}#{{guid}}' fits leased_by (NVARCHAR(400)).",
+                nameof(options));
+        }
         _table = dialect.QuoteIdentifier(SqlQueueSchema.QualifiedTable(_options));
         _lease = SqlQueueSchema.CreateLease(dialect, _options);
         _claimSql = dialect.BuildClaimSql(_lease);
@@ -200,6 +209,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
 
         await ReadyAsync(cancellationToken).ConfigureAwait(false);
         var leaseUntil = _time.GetUtcNow() + leaseDuration;
+        var leaseId = CreateLeaseId();
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await _dialect.BeginWriteTransactionAsync(connection, cancellationToken)
             .ConfigureAwait(false);
@@ -213,13 +223,13 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                 [
                     new KeyValuePair<string, object?>("Max", max),
                     new KeyValuePair<string, object?>("LeaseUntil", SqlQueueTime.Bind(_dialect, leaseUntil)),
-                    new KeyValuePair<string, object?>("Worker", _workerId),
+                    new KeyValuePair<string, object?>("Worker", leaseId),
                     new KeyValuePair<string, object?>("QueueName", _options.QueueName),
                 ]);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                claimed.Add(ReadClaimed(reader));
+                claimed.Add(ReadClaimed(reader) with { LeaseId = leaseId });
             }
 
             await reader.DisposeAsync().ConfigureAwait(false);
@@ -283,7 +293,14 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
     }
 
     /// <inheritdoc />
-    public async Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken)
+    public Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCoreAsync(item, delay, returnAttempt: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCoreAsync(item, delay, returnAttempt: true, cancellationToken);
+
+    private async Task ReleaseCoreAsync(WorkItem<T> item, TimeSpan? delay, bool returnAttempt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         await ReadyAsync(cancellationToken).ConfigureAwait(false);
@@ -291,10 +308,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         // Without a delay the item is available now on the database clock; see InsertOneAsync.
         var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
+        var attemptAssignment = returnAttempt ? AttemptReturnAssignment() : "";
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = {availableAt},
+                {Col("available_at")} = {availableAt},{attemptAssignment}
                 {Col("lease_until")} = NULL,
                 {Col("leased_by")} = NULL
             WHERE {Col("id")} = @Id
@@ -369,7 +387,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                         [
                             new KeyValuePair<string, object?>("Id", item.Id),
                             new KeyValuePair<string, object?>("QueueName", _options.QueueName),
-                            new KeyValuePair<string, object?>("Worker", _workerId),
+                            new KeyValuePair<string, object?>("Worker", FenceValue(item)),
                             new KeyValuePair<string, object?>("Attempt", item.Attempt),
                             new KeyValuePair<string, object?>("Now", now),
                         ],
@@ -406,7 +424,14 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
     }
 
     /// <inheritdoc />
-    public async Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken)
+    public Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseBatchCoreAsync(items, delay, returnAttempt: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseBatchCoreAsync(items, delay, returnAttempt: true, cancellationToken);
+
+    private async Task ReleaseBatchCoreAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, bool returnAttempt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0)
@@ -418,10 +443,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var wait = delay is { } value && value > TimeSpan.Zero ? value : TimeSpan.Zero;
         var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
+        var attemptAssignment = returnAttempt ? AttemptReturnAssignment() : "";
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = {availableAt},
+                {Col("available_at")} = {availableAt},{attemptAssignment}
                 {Col("lease_until")} = NULL,
                 {Col("leased_by")} = NULL
             WHERE {Col("id")} = @Id
@@ -446,7 +472,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                         [
                             new KeyValuePair<string, object?>("Id", item.Id),
                             new KeyValuePair<string, object?>("QueueName", _options.QueueName),
-                            new KeyValuePair<string, object?>("Worker", _workerId),
+                            new KeyValuePair<string, object?>("Worker", FenceValue(item)),
                             new KeyValuePair<string, object?>("Attempt", item.Attempt),
                             new KeyValuePair<string, object?>("AvailableAt", available),
                         ],
@@ -536,7 +562,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                     new KeyValuePair<string, object?>("LeaseUntil", SqlQueueTime.Bind(_dialect, until)),
                     new KeyValuePair<string, object?>("Id", item.Id),
                     new KeyValuePair<string, object?>("QueueName", _options.QueueName),
-                    new KeyValuePair<string, object?>("Worker", _workerId),
+                    new KeyValuePair<string, object?>("Worker", FenceValue(item)),
                     new KeyValuePair<string, object?>("Attempt", item.Attempt),
                     new KeyValuePair<string, object?>("Now", SqlQueueTime.Bind(_dialect, _time.GetUtcNow())),
                 ],
@@ -596,11 +622,10 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
             {
                 var count = Math.Min(RenewLeaseBatchChunkSize, items.Count - offset);
                 var sql = BuildRenewLeaseBatchSql(_dialect, _table, count);
-                var parameters = new List<KeyValuePair<string, object?>>(4 + (count * 2))
+                var parameters = new List<KeyValuePair<string, object?>>(3 + (count * 3))
                 {
                     new("LeaseUntil", boundUntil),
                     new("QueueName", _options.QueueName),
-                    new("Worker", _workerId),
                     new("Now", boundNow),
                 };
                 for (var i = 0; i < count; i++)
@@ -608,6 +633,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                     var item = items[offset + i];
                     parameters.Add(new($"Id{i}", item.Id));
                     parameters.Add(new($"Att{i}", item.Attempt));
+                    parameters.Add(new($"Lease{i}", FenceValue(item)));
                 }
 
                 var updatedIds = await SqlCommands.QueryScalarsAsync<string>(
@@ -645,7 +671,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var pairs = new string[count];
         for (var i = 0; i < count; i++)
         {
-            pairs[i] = $"({idCol} = @Id{i} AND {attemptCol} = @Att{i})";
+            pairs[i] = $"({idCol} = @Id{i} AND {attemptCol} = @Att{i} AND {leasedByCol} = @Lease{i})";
         }
 
         var itemPredicate = string.Join(" OR ", pairs);
@@ -656,7 +682,6 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
                 SET {leaseUntilCol} = @LeaseUntil
                 OUTPUT INSERTED.{idCol}
                 WHERE {queueCol} = @QueueName
-                  AND {leasedByCol} = @Worker
                   AND {leaseUntilCol} IS NOT NULL
                   AND {leaseUntilCol} >= @Now
                   AND ({itemPredicate});
@@ -667,7 +692,6 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
             UPDATE {quotedTable}
             SET {leaseUntilCol} = @LeaseUntil
             WHERE {queueCol} = @QueueName
-              AND {leasedByCol} = @Worker
               AND {leaseUntilCol} IS NOT NULL
               AND {leaseUntilCol} >= @Now
               AND ({itemPredicate})
@@ -1032,6 +1056,21 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         return new WorkItem<T>(id, payload, attempt, leaseUntil, partition, headers);
     }
 
+    private string AttemptReturnAssignment()
+    {
+        var attempt = Col("attempt");
+        return $"\n                {attempt} = CASE WHEN {attempt} > 0 THEN {attempt} - 1 ELSE 0 END,";
+    }
+
+    /// <summary>
+    /// A value that no lease id can equal. An item without <see cref="WorkItem{T}.LeaseId"/> is therefore stale.
+    /// </summary>
+    private const string NoLease = "";
+
+    private string CreateLeaseId() => _workerId + "#" + Guid.NewGuid().ToString("n");
+
+    private static string FenceValue(WorkItem<T> item) => item.LeaseId ?? NoLease;
+
     private async Task<int> ExecuteFencedAsync(
         string sql,
         WorkItem<T> item,
@@ -1042,7 +1081,7 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         {
             new("Id", item.Id),
             new("QueueName", _options.QueueName),
-            new("Worker", _workerId),
+            new("Worker", FenceValue(item)),
             new("Attempt", item.Attempt),
         };
         parameters.AddRange(extra);

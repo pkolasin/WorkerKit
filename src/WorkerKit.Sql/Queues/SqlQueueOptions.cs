@@ -58,8 +58,9 @@ public sealed class SqlQueueOptions
     public TimeSpan PendingCountCacheDuration { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Worker id written to <c>leased_by</c>.
+    /// Worker id written to <c>leased_by</c> as the prefix of each lease id, <c>{workerId}#{guid}</c>.
     /// Null builds <c>{InstanceName}:{MachineName}:{PID}:{Guid8}</c> when the queue is constructed.
+    /// At most 367 characters, so the lease id fits <c>leased_by</c> (<c>NVARCHAR(400)</c> on SQL Server).
     /// </summary>
     public string? WorkerId { get; set; }
 

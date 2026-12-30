@@ -35,7 +35,8 @@ public interface IWorkQueue<T>
     /// <returns>A task that completes when <paramref name="item"/> is finished.</returns>
     Task CompleteAsync(WorkItem<T> item, CancellationToken cancellationToken);
 
-    /// <summary>Returns <paramref name="item"/> to the queue after a transient failure or a shutdown.</summary>
+    /// <summary>Returns <paramref name="item"/> to the queue for another attempt, keeping this attempt counted.</summary>
+    /// <remarks>Use <see cref="ReturnUnprocessedAsync"/> when the item was claimed but not processed, for example on a graceful shutdown.</remarks>
     /// <param name="item">Item to return.</param>
     /// <param name="delay">Optional delay before the item can be claimed again.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the release.</param>
@@ -82,6 +83,38 @@ public interface IWorkQueue<T>
             await ReleaseAsync(items[i], delay, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Returns <paramref name="item"/> to the queue without counting this claim as a processing attempt.
+    /// Use it when the item was claimed but not processed, for example on a graceful shutdown.
+    /// </summary>
+    /// <param name="item">Item to return.</param>
+    /// <param name="delay">Optional delay before the item can be claimed again.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the return.</param>
+    /// <returns>A task that completes when <paramref name="item"/> is back on the queue.</returns>
+    /// <remarks>
+    /// <para>
+    /// Queues that count attempts decrease <see cref="WorkItem{T}.Attempt"/> by one, never below zero, so the next claim
+    /// reports the same attempt number. <see cref="ReleaseAsync"/> keeps the attempt counted and is the right call after a failed attempt.
+    /// </para>
+    /// <para>The default implementation calls <see cref="ReleaseAsync"/>, so a custom queue keeps its current behavior.</para>
+    /// </remarks>
+    Task ReturnUnprocessedAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseAsync(item, delay, cancellationToken);
+
+    /// <summary>
+    /// Returns every item in <paramref name="items"/> to the queue without counting these claims as processing attempts.
+    /// </summary>
+    /// <param name="items">Items to return. They may come from different claims.</param>
+    /// <param name="delay">Optional delay before the items can be claimed again.</param>
+    /// <param name="cancellationToken">Token the caller can use to cancel the return.</param>
+    /// <returns>A task that completes when all items have been returned to the queue.</returns>
+    /// <remarks>
+    /// The default implementation calls <see cref="ReleaseBatchAsync"/>, so a custom queue keeps its current behavior.
+    /// See <see cref="ReturnUnprocessedAsync"/>.
+    /// </remarks>
+    Task ReturnUnprocessedBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseBatchAsync(items, delay, cancellationToken);
 
     /// <summary>
     /// Items that are not completed and not quarantined, including leased and delayed ones when the implementation counts them as waiting.
