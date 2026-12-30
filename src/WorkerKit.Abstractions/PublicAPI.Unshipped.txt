@@ -236,6 +236,8 @@ WorkerKit.Abstractions.Queues.WorkItem<T>.Id.get -> string!
 WorkerKit.Abstractions.Queues.WorkItem<T>.Id.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.LeaseUntil.get -> System.DateTimeOffset
 WorkerKit.Abstractions.Queues.WorkItem<T>.LeaseUntil.init -> void
+WorkerKit.Abstractions.Queues.WorkItem<T>.LeaseId.get -> string?
+WorkerKit.Abstractions.Queues.WorkItem<T>.LeaseId.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.PartitionKey.get -> string?
 WorkerKit.Abstractions.Queues.WorkItem<T>.PartitionKey.init -> void
 WorkerKit.Abstractions.Queues.WorkItem<T>.Payload.get -> T
