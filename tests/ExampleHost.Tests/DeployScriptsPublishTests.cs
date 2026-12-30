@@ -357,7 +357,9 @@ internal static class DeployPublish
         };
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["DOTNET_NOLOGO"] = "1";
-        start.Environment["DOTNET_CLI_HOME"] = Path.Combine(Path.GetTempPath(), "wk-cli-home");
+        // Do not point DOTNET_CLI_HOME at a shared temp directory. On Windows that directory
+        // is also the NuGet package cache, and a partial temp cleanup can leave package metadata
+        // while removing assemblies, so publish then fails to copy those files.
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + fileName);
         var stdout = process.StandardOutput.ReadToEndAsync();
