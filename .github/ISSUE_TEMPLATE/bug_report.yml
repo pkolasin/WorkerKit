@@ -18,7 +18,7 @@ body:
     id: packages
     attributes:
       label: Package(s) and version
-      description: For example WorkerKit.Hosting 0.3.0-preview, WorkerKit.Sql 0.3.0-preview.
+      description: For example WorkerKit.Hosting 0.4.0-preview, WorkerKit.Sql 0.4.0-preview.
       placeholder: WorkerKit.Hosting <version>
     validations:
       required: true
