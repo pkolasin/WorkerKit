@@ -25,21 +25,21 @@ public sealed class SqliteLeaseRenewalTests
         var sqlite = new SqliteDialect();
         var sqliteSql = SqlWorkQueue<string>.BuildRenewLeaseBatchSql(sqlite, sqlite.QuoteIdentifier("worker_queue"), 2);
         Assert.Contains(@"RETURNING ""id""", sqliteSql, StringComparison.Ordinal);
-        Assert.Contains(@"""leased_by"" = @Worker", sqliteSql, StringComparison.Ordinal);
+        Assert.Contains(@"""leased_by"" = @Lease0", sqliteSql, StringComparison.Ordinal);
         Assert.Contains(@"""lease_until"" IS NOT NULL", sqliteSql, StringComparison.Ordinal);
         Assert.Contains(@"""lease_until"" >= @Now", sqliteSql, StringComparison.Ordinal);
-        Assert.Contains(@"(""id"" = @Id0 AND ""attempt"" = @Att0) OR (""id"" = @Id1 AND ""attempt"" = @Att1)", sqliteSql, StringComparison.Ordinal);
+        Assert.Contains(@"(""id"" = @Id0 AND ""attempt"" = @Att0 AND ""leased_by"" = @Lease0) OR (""id"" = @Id1 AND ""attempt"" = @Att1 AND ""leased_by"" = @Lease1)", sqliteSql, StringComparison.Ordinal);
 
         var pg = new PostgreSqlDialect();
         var pgSql = SqlWorkQueue<string>.BuildRenewLeaseBatchSql(pg, pg.QuoteIdentifier("worker_queue"), 2);
         Assert.Contains(@"RETURNING ""id""", pgSql, StringComparison.Ordinal);
-        Assert.Contains(@"(""id"" = @Id0 AND ""attempt"" = @Att0) OR (""id"" = @Id1 AND ""attempt"" = @Att1)", pgSql, StringComparison.Ordinal);
+        Assert.Contains(@"(""id"" = @Id0 AND ""attempt"" = @Att0 AND ""leased_by"" = @Lease0) OR (""id"" = @Id1 AND ""attempt"" = @Att1 AND ""leased_by"" = @Lease1)", pgSql, StringComparison.Ordinal);
 
         var ss = new SqlServerDialect();
         var ssSql = SqlWorkQueue<string>.BuildRenewLeaseBatchSql(ss, ss.QuoteIdentifier("worker_queue"), 2);
         Assert.Contains("OUTPUT INSERTED.[id]", ssSql, StringComparison.Ordinal);
         Assert.DoesNotContain("RETURNING", ssSql, StringComparison.Ordinal);
-        Assert.Contains("([id] = @Id0 AND [attempt] = @Att0) OR ([id] = @Id1 AND [attempt] = @Att1)", ssSql, StringComparison.Ordinal);
+        Assert.Contains("([id] = @Id0 AND [attempt] = @Att0 AND [leased_by] = @Lease0) OR ([id] = @Id1 AND [attempt] = @Att1 AND [leased_by] = @Lease1)", ssSql, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -85,7 +85,11 @@ public sealed class SqliteLeaseRenewalTests
             var renewedAfterOriginal = await queueA.RenewLeaseBatchAsync([claimed[2]], TimeSpan.FromSeconds(30), CancellationToken.None);
             Assert.Single(renewedAfterOriginal);
 
-            // Different worker cannot renew worker-a's leases
+            // A copy that does not carry the lease id cannot renew, even from the same worker id.
+            var withoutLeaseId = await queueA.RenewLeaseBatchAsync([claimed[2] with { LeaseId = null }], TimeSpan.FromSeconds(30), CancellationToken.None);
+            Assert.Empty(withoutLeaseId);
+
+            // A different lease id cannot renew worker-a's leases.
             var queueB = new SqlWorkQueue<string>(
                 new SqliteDialect(),
                 serializer,
@@ -96,7 +100,7 @@ public sealed class SqliteLeaseRenewalTests
                     WorkerId = "worker-b",
                 },
                 time: time);
-            var stolenAttempt = await queueB.RenewLeaseBatchAsync([claimed[2]], TimeSpan.FromSeconds(30), CancellationToken.None);
+            var stolenAttempt = await queueB.RenewLeaseBatchAsync([claimed[2] with { LeaseId = "worker-b#" + Guid.NewGuid().ToString("n") }], TimeSpan.FromSeconds(30), CancellationToken.None);
             Assert.Empty(stolenAttempt);
         }
         finally

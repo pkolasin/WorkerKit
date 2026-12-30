@@ -166,6 +166,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
                 }
 
                 entry.Attempt++;
+                entry.LeaseId = "memory#" + Guid.NewGuid().ToString("n");
                 entry.LeaseUntil = leaseUntil;
                 entry.AvailableAt = DateTimeOffset.MinValue;
                 claimed.Add(entry.ToItem());
@@ -220,7 +221,26 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
     /// <exception cref="InvalidOperationException">
     /// The id is not in the queue, the entry is quarantined, or the lease and attempt do not match <paramref name="item"/>.
     /// </exception>
-    public Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken)
+    public Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCore(item, delay, returnAttempt: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCore(item, delay, returnAttempt: true, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        for (var i = 0; i < items.Count; i++)
+        {
+            ReturnUnprocessedAsync(items[i], delay, cancellationToken).GetAwaiter().GetResult();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task ReleaseCore(WorkItem<T> item, TimeSpan? delay, bool returnAttempt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         cancellationToken.ThrowIfCancellationRequested();
@@ -235,6 +255,12 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
 
             var entry = Find(item.Id) ?? throw Unknown(item.Id);
             EnsureCurrentLease(entry, item);
+            if (returnAttempt && entry.Attempt > 0)
+            {
+                entry.Attempt--;
+            }
+
+            entry.LeaseId = null;
             entry.LeaseUntil = null;
             entry.AvailableAt = now + wait;
             return Task.CompletedTask;
@@ -306,7 +332,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
         lock (_gate)
         {
             var entry = Find(item.Id);
-            if (entry is null || entry.LeaseUntil != item.LeaseUntil || entry.Attempt != item.Attempt || !entry.IsLeased(now))
+            if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseMatches(entry, item) || !entry.IsLeased(now))
             {
                 return Task.FromResult<DateTimeOffset?>(null);
             }
@@ -353,7 +379,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
             {
                 var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
                 var entry = Find(item.Id);
-                if (entry is null || entry.LeaseUntil != item.LeaseUntil || entry.Attempt != item.Attempt || !entry.IsLeased(now))
+                if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseMatches(entry, item) || !entry.IsLeased(now))
                 {
                     continue;
                 }
@@ -444,11 +470,20 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
             throw new InvalidOperationException($"Work item '{item.Id}' is quarantined.");
         }
 
-        if (entry.LeaseUntil != item.LeaseUntil || entry.Attempt != item.Attempt)
+        if (!LeaseMatches(entry, item))
         {
             throw new InvalidOperationException($"Work item '{item.Id}' lease is no longer current.");
         }
     }
+
+    /// <summary>
+    /// Complete, release, and fail match the lease id of this claim and the attempt.
+    /// An item without <see cref="WorkItem{T}.LeaseId"/> is stale, because it cannot identify its claim.
+    /// </summary>
+    private static bool LeaseMatches(Entry entry, WorkItem<T> item) =>
+        item.LeaseId is not null
+        && string.Equals(entry.LeaseId, item.LeaseId, StringComparison.Ordinal)
+        && entry.Attempt == item.Attempt;
 
     private static InvalidOperationException Unknown(string id) =>
         new($"Work item '{id}' is not in the queue.");
@@ -472,6 +507,8 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
 
         public int Attempt { get; set; }
 
+        public string? LeaseId { get; set; }
+
         public DateTimeOffset? LeaseUntil { get; set; }
 
         public DateTimeOffset AvailableAt { get; set; } = DateTimeOffset.MinValue;
@@ -490,6 +527,6 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
             !IsLeased(now);
 
         public WorkItem<T> ToItem() =>
-            new(Id, Payload, Attempt, LeaseUntil ?? DateTimeOffset.MinValue, PartitionKey, Headers);
+            new WorkItem<T>(Id, Payload, Attempt, LeaseUntil ?? DateTimeOffset.MinValue, PartitionKey, Headers) { LeaseId = LeaseId };
     }
 }

@@ -293,7 +293,14 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
     }
 
     /// <inheritdoc />
-    public async Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken)
+    public Task ReleaseAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCoreAsync(item, delay, returnAttempt: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedAsync(WorkItem<T> item, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseCoreAsync(item, delay, returnAttempt: true, cancellationToken);
+
+    private async Task ReleaseCoreAsync(WorkItem<T> item, TimeSpan? delay, bool returnAttempt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         await ReadyAsync(cancellationToken).ConfigureAwait(false);
@@ -301,10 +308,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         // Without a delay the item is available now on the database clock; see InsertOneAsync.
         var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
+        var attemptAssignment = returnAttempt ? AttemptReturnAssignment() : "";
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = {availableAt},
+                {Col("available_at")} = {availableAt},{attemptAssignment}
                 {Col("lease_until")} = NULL,
                 {Col("leased_by")} = NULL
             WHERE {Col("id")} = @Id
@@ -416,7 +424,14 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
     }
 
     /// <inheritdoc />
-    public async Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken)
+    public Task ReleaseBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseBatchCoreAsync(items, delay, returnAttempt: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task ReturnUnprocessedBatchAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, CancellationToken cancellationToken) =>
+        ReleaseBatchCoreAsync(items, delay, returnAttempt: true, cancellationToken);
+
+    private async Task ReleaseBatchCoreAsync(IReadOnlyList<WorkItem<T>> items, TimeSpan? delay, bool returnAttempt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0)
@@ -428,10 +443,11 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var wait = delay is { } value && value > TimeSpan.Zero ? value : TimeSpan.Zero;
         var availableAt = wait == TimeSpan.Zero ? _dialect.UtcNowExpression : "@AvailableAt";
         var available = SqlQueueTime.Bind(_dialect, _time.GetUtcNow() + wait);
+        var attemptAssignment = returnAttempt ? AttemptReturnAssignment() : "";
         var sql = $"""
             UPDATE {_table}
             SET {Col("status")} = 'pending',
-                {Col("available_at")} = {availableAt},
+                {Col("available_at")} = {availableAt},{attemptAssignment}
                 {Col("lease_until")} = NULL,
                 {Col("leased_by")} = NULL
             WHERE {Col("id")} = @Id
@@ -1038,6 +1054,12 @@ public sealed class SqlWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, IQueue
         var leaseUntil = SqlQueueTime.Read(reader.GetValue(4));
         var partition = reader.IsDBNull(5) ? null : Convert.ToString(reader.GetValue(5), CultureInfo.InvariantCulture);
         return new WorkItem<T>(id, payload, attempt, leaseUntil, partition, headers);
+    }
+
+    private string AttemptReturnAssignment()
+    {
+        var attempt = Col("attempt");
+        return $"\n                {attempt} = CASE WHEN {attempt} > 0 THEN {attempt} - 1 ELSE 0 END,";
     }
 
     /// <summary>

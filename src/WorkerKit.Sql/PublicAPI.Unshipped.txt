@@ -470,6 +470,7 @@ WorkerKit.Sql.Queues.SqlWorkQueue<T>.FailAsync(WorkerKit.Abstractions.Queues.Wor
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetPendingCountAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<long?>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReturnUnprocessedAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetStatsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<WorkerKit.Sql.Queues.SqlQueueStats!>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.GetDeadLettersAsync(int limit = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<WorkerKit.Sql.Queues.SqlQueueDeadLetter<T>!>!>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.RequeueDeadLetterAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
@@ -479,5 +480,6 @@ WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.get -> long?
 WorkerKit.Sql.Queues.SqlQueueOptions.MaxPendingItems.set -> void
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Sql.Queues.SqlWorkQueue<T>.ReturnUnprocessedBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.RenewLeaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>!>!
 WorkerKit.Sql.Queues.SqlWorkQueue<T>.SupportsLeaseRenewal.get -> bool

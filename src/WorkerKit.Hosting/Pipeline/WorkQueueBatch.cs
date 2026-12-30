@@ -265,7 +265,7 @@ public sealed class WorkQueueBatch<T>
             return;
         }
 
-        await _queue.ReleaseBatchAsync(toRelease, delay, cancellationToken).ConfigureAwait(false);
+        await _queue.ReturnUnprocessedBatchAsync(toRelease, delay, cancellationToken).ConfigureAwait(false);
         for (var i = 0; i < indices.Count; i++)
         {
             _handled[indices[i]] = true;

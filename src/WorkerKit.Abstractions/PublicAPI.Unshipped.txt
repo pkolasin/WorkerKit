@@ -564,6 +564,8 @@ WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.None = 0 -> WorkerKit.Abstra
 WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase.Output = 2 -> WorkerKit.Abstractions.Pipeline.WorkerPipelinePhase
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.CompleteBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReleaseBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReturnUnprocessedAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Abstractions.Queues.IWorkQueue<T>.ReturnUnprocessedBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Abstractions.Queues.WorkQueueFullException
 WorkerKit.Abstractions.Queues.WorkQueueFullException.MaxPendingItems.get -> long
 WorkerKit.Abstractions.Queues.WorkQueueFullException.QueueName.get -> string!

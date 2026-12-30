@@ -170,6 +170,8 @@ WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.InMemoryWorkQueue(System.TimeProvi
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.Name.get -> string!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.PendingCount.get -> long?
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ReleaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ReturnUnprocessedAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.ReturnUnprocessedBatchAsync(System.Collections.Generic.IReadOnlyList<WorkerKit.Abstractions.Queues.WorkItem<T>!>! items, System.TimeSpan? delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 WorkerKit.Hosting.Queues.InMemoryWorkQueue<T>.RenewLeaseAsync(WorkerKit.Abstractions.Queues.WorkItem<T>! item, System.TimeSpan leaseDuration, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.DateTimeOffset?>!
 WorkerKit.Hosting.Logging.FileLoggingBuilderExtensions
 WorkerKit.Hosting.Logging.ILogFileLocation
