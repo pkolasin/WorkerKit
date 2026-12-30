@@ -3,6 +3,12 @@
 All notable changes to WorkerKit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [SemVer](https://semver.org/); preview releases may contain breaking changes.
 
+## [Unreleased]
+
+### Changed
+
+- **A total-only HTTP timeout is allowed when retries are disabled.** When `Resilience:MaxRetryAttempts` is 0, `TotalRequestTimeoutSeconds` may be less than or equal to `AttemptTimeoutSeconds`. If the attempt timeout is longer than the total timeout, the effective attempt timeout is clamped to the total timeout. When retries are enabled, the total timeout must still be greater than the attempt timeout. The circuit-breaker sampling rule is unchanged. Configurations that were valid before remain valid.
+
 ## [0.4.0-preview] - 2026-12-30
 
 ### Breaking and behavior changes

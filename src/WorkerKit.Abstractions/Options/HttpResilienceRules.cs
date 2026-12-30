@@ -22,8 +22,10 @@ public static class HttpResilienceRules
     /// <paramref name="prefix"/>, then <c>: </c>, then the message.
     /// </para>
     /// <para>
+    /// When <see cref="HttpResilienceOptions.MaxRetryAttempts"/> is greater than 0,
     /// <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/> must be greater than
     /// <see cref="HttpResilienceOptions.AttemptTimeoutSeconds"/>.
+    /// When <see cref="HttpResilienceOptions.MaxRetryAttempts"/> is 0, the total timeout may be less than or equal to the attempt timeout.
     /// <see cref="HttpResilienceOptions.CircuitBreakerSamplingSeconds"/> must be at least twice
     /// <see cref="HttpResilienceOptions.AttemptTimeoutSeconds"/>.
     /// Those two messages are always prefixed with <paramref name="prefix"/> and <c>: </c>.
@@ -50,7 +52,8 @@ public static class HttpResilienceRules
         AddRange(failures, prefix, options.CircuitBreakerMinimumThroughput, 2, 10_000, "CircuitBreakerMinimumThroughput must be between 2 and 10000.");
         AddRange(failures, prefix, options.CircuitBreakerBreakDurationSeconds, 1, 600, "CircuitBreakerBreakDurationSeconds must be between 1 and 600.");
 
-        if (options.TotalRequestTimeoutSeconds <= options.AttemptTimeoutSeconds)
+        // When retries are disabled, a total-only limit is allowed and the attempt timeout is clamped to the total.
+        if (options.MaxRetryAttempts > 0 && options.TotalRequestTimeoutSeconds <= options.AttemptTimeoutSeconds)
         {
             failures.Add($"{prefix}: TotalRequestTimeoutSeconds must be greater than AttemptTimeoutSeconds.");
         }
