@@ -3,6 +3,12 @@
 All notable changes to WorkerKit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [SemVer](https://semver.org/); preview releases may contain breaking changes.
 
+## [Unreleased]
+
+### Breaking and behavior changes
+
+- **HTTP total timeout covers the response body.** `AddWorkerHttpClient`, `AddRestClient`, and `AddResilientJsonClient` now enforce `Resilience:TotalRequestTimeoutSeconds` until the response body has been read, including reads after `ResponseHeadersRead`, with resilience enabled or disabled. A legitimate response that is still being read when the total limit expires now times out. Previously the configured timeouts stopped when the response headers arrived, and a stalled or slow body could continue past the limit. Long transfers belong to `AddStreamingClient`, which is unchanged. A body timeout uses the same exception type as a timeout before the headers for that registration, is distinguishable from caller cancellation, and does not retry the request.
+
 ## [0.4.0-preview] - 2026-12-30
 
 ### Breaking and behavior changes

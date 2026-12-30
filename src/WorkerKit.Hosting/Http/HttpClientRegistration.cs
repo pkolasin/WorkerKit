@@ -124,6 +124,8 @@ public static class HttpClientRegistration
     /// Polly exceptions are translated outside the resilience handler: a timeout becomes <see cref="TaskCanceledException"/>
     /// with an inner <see cref="TimeoutException"/>, and an open circuit or a rejected rate-limiter lease becomes <see cref="HttpRequestException"/>.
     /// The original Polly exception stays in the inner chain. Cancellation requested by the caller is not changed.
+    /// <see cref="HttpResilienceOptions.TotalRequestTimeoutSeconds"/> also covers reading the response body, including a read after <see cref="HttpCompletionOption.ResponseHeadersRead"/>.
+    /// A legitimate response that is still being read when that limit expires times out. Use <see cref="AddStreamingClient{TClient, TImplementation, TOptions}"/> for long transfers.
     /// </remarks>
     public static IHttpClientBuilder AddWorkerHttpClient(
         this IServiceCollection services,
@@ -194,6 +196,23 @@ public static class HttpClientRegistration
             var options = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>().Get(name);
             var logger = serviceProvider.GetService<ILoggerFactory>()?.CreateLogger("WorkerKit.Hosting.Http.Tls");
             return HttpClientTlsHelper.CreatePrimaryHandler(options, logger, name);
+        });
+
+        // Registered first, so it is the outermost handler and sees the response body after the resilience handler returns.
+        builder.AddHttpMessageHandler(serviceProvider =>
+        {
+            var monitor = serviceProvider.GetRequiredService<IOptionsMonitor<HttpClientEndpointOptions>>();
+            var timeProvider = serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
+            return new HttpResponseDeadlineHandler(
+                () =>
+                {
+                    var resilience = monitor.Get(name).Resilience;
+                    return new HttpResponseDeadlineHandler.DeadlineSettings(
+                        TimeSpan.FromSeconds(resilience.TotalRequestTimeoutSeconds),
+                        resilience.Enabled);
+                },
+                timeProvider,
+                pollyTimeoutWhenEnabled: false);
         });
 
         builder.AddHttpMessageHandler(serviceProvider =>
@@ -389,6 +408,23 @@ public static class HttpClientRegistration
             var options = serviceProvider.GetRequiredService<IOptions<TOptions>>().Value;
             var logger = serviceProvider.GetService<ILoggerFactory>()?.CreateLogger("WorkerKit.Hosting.Http.Tls");
             return HttpClientTlsHelper.CreatePrimaryHandler(options, logger, typeof(TClient).Name);
+        });
+
+        // Registered first, so it is the outermost handler and sees the response body after the resilience handler returns.
+        builder.AddHttpMessageHandler(serviceProvider =>
+        {
+            var monitor = serviceProvider.GetRequiredService<IOptionsMonitor<TOptions>>();
+            var timeProvider = serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
+            return new HttpResponseDeadlineHandler(
+                () =>
+                {
+                    var resilience = monitor.CurrentValue.Resilience;
+                    return new HttpResponseDeadlineHandler.DeadlineSettings(
+                        TimeSpan.FromSeconds(resilience.TotalRequestTimeoutSeconds),
+                        resilience.Enabled);
+                },
+                timeProvider,
+                pollyTimeoutWhenEnabled: true);
         });
 
         builder.AddHttpMessageHandler(serviceProvider =>
