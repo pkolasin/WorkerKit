@@ -76,7 +76,7 @@ The script writes `samples/Vies/Generated/CheckVatService.cs` and removes the ne
 
 ## Optional integration tests
 
-SQL integration tests in `tests/WorkerKit.Sql.Tests/SqlIntegrationTests.cs` use `IntegrationFact` and the trait `Category=Integration`. They skip unless `WORKERKIT_INTEGRATION` is `1`. They start Testcontainers (`mcr.microsoft.com/mssql/server:2022-latest` and `postgres:17`) and need Docker. The default `dotnet test WorkerKit.sln --nologo -warnaserror` does not start a container.
+SQL integration tests in `tests/WorkerKit.Sql.Tests/SqlIntegrationTests.cs` use `IntegrationFact` and the trait `Category=Integration`. They skip unless `WORKERKIT_INTEGRATION` is `1`. They start Testcontainers (`mcr.microsoft.com/mssql/server:2022-latest` and `postgres:17`) and need Docker. The default `dotnet test WorkerKit.sln --nologo -warnaserror` does not start a container. To run them against an existing server without Docker, also set `WORKERKIT_TEST_POSTGRESQL` and/or `WORKERKIT_TEST_SQLSERVER` to a connection string; a test for that provider then uses that server instead of starting a container.
 
 ```bash
 WORKERKIT_INTEGRATION=1 dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warnaserror --filter Category=Integration

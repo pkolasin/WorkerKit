@@ -247,8 +247,8 @@ public sealed class WorkQueueBatch<T>
     /// <param name="delay">Optional retry delay.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
     /// <returns>A task that completes when all remaining items have been released.</returns>
-        /// <remarks>On <see cref="IWorkQueue{T}"/> the remaining items are returned with <see cref="IWorkQueue{T}.ReturnUnprocessedBatchAsync"/>, so their attempt is given back.</remarks>
-public async Task ReleaseRemainingAsync(TimeSpan? delay = null, CancellationToken cancellationToken = default)
+    /// <remarks>On <see cref="IWorkQueue{T}"/> the remaining items are returned with <see cref="IWorkQueue{T}.ReturnUnprocessedBatchAsync"/>, so their attempt is given back.</remarks>
+    public async Task ReleaseRemainingAsync(TimeSpan? delay = null, CancellationToken cancellationToken = default)
     {
         var toRelease = new List<WorkItem<T>>();
         var indices = new List<int>();
