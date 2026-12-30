@@ -153,7 +153,7 @@ public sealed class SpectreDashboardTests
     [Fact]
     public async Task Live_mode_stops_cleanly_on_cancellation()
     {
-        var liveBuffer = new StringWriter();
+        var liveBuffer = new LockedStringWriter();
         IAnsiConsole CreateInteractiveConsole()
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
@@ -179,9 +179,10 @@ public sealed class SpectreDashboardTests
                 isDumbTerminal: false))
             .Build();
 
-        // 1) Verify live loop via WorkerAppTester with --duration (cancels linked CTS after ~3 ticks).
+        // 1) Verify live loop via WorkerAppTester with --duration. The duration starts before the first frame,
+        // so it must be long enough for that frame under load.
         var result = await tester.RunCommandAsync(
-            "dashboard", "--mode", "demo", "--refresh-ms", "100", "--duration", "0.35");
+            "dashboard", "--mode", "demo", "--refresh-ms", "100", "--duration", "2");
 
         Assert.Equal(0, result.ExitCode);
         var rendered = liveBuffer.ToString();
@@ -189,7 +190,8 @@ public sealed class SpectreDashboardTests
         Assert.Contains("ingest-worker", rendered, StringComparison.Ordinal);
 
         // 2) Verify external CancellationTokenSource cancellation (simulating Ctrl+C) via WorkerCommandRegistration.
-        var directBuffer = new StringWriter();
+        // Cancel only after the first frame is written, so a slow start cannot finish before anything is rendered.
+        var directBuffer = new LockedStringWriter();
         await using var directTester = WorkerAppTester.Create<SpectreDashboardTests>()
             .ConfigureApp(app => app.AddSpectreDashboardSample(
                 () =>
@@ -213,10 +215,20 @@ public sealed class SpectreDashboardTests
                 isDumbTerminal: false))
             .Build();
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(260));
-        var exitCode = await directTester.Commands
+        using var cts = new CancellationTokenSource();
+        var run = directTester.Commands
             .Parse(["dashboard", "--mode", "demo", "--refresh-ms", "100"])
             .InvokeAsync(cancellationToken: cts.Token);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!directBuffer.ToString().Contains("WorkerKit Dashboard", StringComparison.Ordinal)
+            && !run.IsCompleted
+            && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+
+        cts.Cancel();
+        var exitCode = await run;
         Assert.Equal(0, exitCode);
         Assert.Contains("WorkerKit Dashboard", directBuffer.ToString(), StringComparison.Ordinal);
     }
@@ -392,3 +404,47 @@ public sealed class SpectreDashboardTests
     }
 }
 
+file sealed class LockedStringWriter : StringWriter
+{
+    private readonly object _gate = new();
+
+    public override void Write(char value)
+    {
+        lock (_gate)
+        {
+            base.Write(value);
+        }
+    }
+
+    public override void Write(string? value)
+    {
+        lock (_gate)
+        {
+            base.Write(value);
+        }
+    }
+
+    public override void Write(char[] buffer, int index, int count)
+    {
+        lock (_gate)
+        {
+            base.Write(buffer, index, count);
+        }
+    }
+
+    public override void Write(ReadOnlySpan<char> buffer)
+    {
+        lock (_gate)
+        {
+            base.Write(buffer);
+        }
+    }
+
+    public override string ToString()
+    {
+        lock (_gate)
+        {
+            return base.ToString();
+        }
+    }
+}
