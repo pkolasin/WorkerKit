@@ -86,13 +86,13 @@ internal sealed class DeadlineHttpContent : HttpContent
     protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
     {
         var stream = await ReadInnerStreamAsync(cancellationToken).ConfigureAwait(false);
-        return new DeadlineReadStream(stream, _inner, _deadline, _callerToken, _pollyTimeout);
+        return new DeadlineReadStream(stream, _deadline, _callerToken, _pollyTimeout);
     }
 
     protected override Stream CreateContentReadStream(CancellationToken cancellationToken)
     {
         var stream = ReadInnerStream(cancellationToken);
-        return new DeadlineReadStream(stream, _inner, _deadline, _callerToken, _pollyTimeout);
+        return new DeadlineReadStream(stream, _deadline, _callerToken, _pollyTimeout);
     }
 
     private async Task<Stream> ReadInnerStreamAsync(CancellationToken cancellationToken)
@@ -148,16 +148,14 @@ internal sealed class DeadlineHttpContent : HttpContent
 internal sealed class DeadlineReadStream : Stream
 {
     private readonly Stream _inner;
-    private readonly HttpContent _innerContent;
     private readonly ResponseDeadline _deadline;
     private readonly CancellationToken _callerToken;
     private readonly bool _pollyTimeout;
     private readonly CancellationTokenRegistration _abort;
 
-    public DeadlineReadStream(Stream inner, HttpContent innerContent, ResponseDeadline deadline, CancellationToken callerToken, bool pollyTimeout)
+    public DeadlineReadStream(Stream inner, ResponseDeadline deadline, CancellationToken callerToken, bool pollyTimeout)
     {
         _inner = inner;
-        _innerContent = innerContent;
         _deadline = deadline;
         _callerToken = callerToken;
         _pollyTimeout = pollyTimeout;
