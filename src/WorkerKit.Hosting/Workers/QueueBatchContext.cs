@@ -208,7 +208,8 @@ public sealed class QueueBatchContext<T>
     /// </param>
     /// <param name="cancellationToken">Token the caller can use to cancel the operation.</param>
     /// <returns>A task that completes when all remaining items have been released.</returns>
-    public async Task ReleaseRemainingAsync(TimeSpan? delay = null, CancellationToken cancellationToken = default)
+        /// <remarks>On <see cref="IWorkQueue{T}"/> the remaining items are returned with <see cref="IWorkQueue{T}.ReturnUnprocessedBatchAsync"/>, so their attempt is given back.</remarks>
+public async Task ReleaseRemainingAsync(TimeSpan? delay = null, CancellationToken cancellationToken = default)
     {
         await _settlementGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

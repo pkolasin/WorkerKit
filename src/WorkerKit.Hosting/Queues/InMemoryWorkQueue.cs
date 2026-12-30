@@ -332,7 +332,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
         lock (_gate)
         {
             var entry = Find(item.Id);
-            if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseMatches(entry, item) || !entry.IsLeased(now))
+            if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseIdMatches(entry, item) || !entry.IsLeased(now))
             {
                 return Task.FromResult<DateTimeOffset?>(null);
             }
@@ -379,7 +379,7 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
             {
                 var item = items[i] ?? throw new ArgumentException("Batch items must not contain null.", nameof(items));
                 var entry = Find(item.Id);
-                if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseMatches(entry, item) || !entry.IsLeased(now))
+                if (entry is null || entry.LeaseUntil != item.LeaseUntil || !LeaseIdMatches(entry, item) || !entry.IsLeased(now))
                 {
                     continue;
                 }
@@ -480,6 +480,10 @@ public sealed class InMemoryWorkQueue<T> : IWorkQueue<T>, IWorkQueueWriter<T>, I
     /// Complete, release, and fail match the lease id of this claim and the attempt.
     /// An item without <see cref="WorkItem{T}.LeaseId"/> is stale, because it cannot identify its claim.
     /// </summary>
+    private static bool LeaseIdMatches(Entry entry, WorkItem<T> item) =>
+        item.LeaseId is not null
+        && string.Equals(entry.LeaseId, item.LeaseId, StringComparison.Ordinal);
+
     private static bool LeaseMatches(Entry entry, WorkItem<T> item) =>
         item.LeaseId is not null
         && string.Equals(entry.LeaseId, item.LeaseId, StringComparison.Ordinal)

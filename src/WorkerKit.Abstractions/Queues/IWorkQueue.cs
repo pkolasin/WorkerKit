@@ -35,7 +35,8 @@ public interface IWorkQueue<T>
     /// <returns>A task that completes when <paramref name="item"/> is finished.</returns>
     Task CompleteAsync(WorkItem<T> item, CancellationToken cancellationToken);
 
-    /// <summary>Returns <paramref name="item"/> to the queue after a transient failure or a shutdown.</summary>
+    /// <summary>Returns <paramref name="item"/> to the queue for another attempt, keeping this attempt counted.</summary>
+    /// <remarks>Use <see cref="ReturnUnprocessedAsync"/> when the item was claimed but not processed, for example on a graceful shutdown.</remarks>
     /// <param name="item">Item to return.</param>
     /// <param name="delay">Optional delay before the item can be claimed again.</param>
     /// <param name="cancellationToken">Token the caller can use to cancel the release.</param>
