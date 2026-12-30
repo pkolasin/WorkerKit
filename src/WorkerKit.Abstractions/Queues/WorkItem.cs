@@ -44,4 +44,14 @@ public sealed record WorkItem<T>(
         LeaseUntil = this.LeaseUntil;
         PartitionKey = this.PartitionKey;
     }
+
+    /// <summary>
+    /// Identifies the lease that a claim gave this item, or <see langword="null"/> when the queue does not use lease ids.
+    /// Queues that issue lease ids accept complete, release, fail, and renew calls only when this value still matches the current lease.
+    /// </summary>
+    /// <remarks>
+    /// This property is not part of the positional constructor or of <see cref="Deconstruct(out string, out T, out int, out DateTimeOffset, out string?)"/>.
+    /// Copy the item with <c>with</c> so the lease id is kept.
+    /// </remarks>
+    public string? LeaseId { get; init; }
 }
