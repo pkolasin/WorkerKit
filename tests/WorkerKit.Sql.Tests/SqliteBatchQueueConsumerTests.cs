@@ -81,9 +81,20 @@ public sealed class SqliteBatchQueueConsumerTests
             using var host = builder.Build();
             await host.StartAsync();
 
+            // The handler records items before the worker acknowledges the batch.
+            // GetPendingCountAsync excludes items that are still leased, so also wait until no item is processing.
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-            while (DateTime.UtcNow < deadline && processed.Count < totalItems)
+            while (DateTime.UtcNow < deadline)
             {
+                if (processed.Count >= totalItems)
+                {
+                    var stats = await queue1.GetStatsAsync(CancellationToken.None);
+                    if (stats.Pending + stats.Delayed + stats.Processing == 0)
+                    {
+                        break;
+                    }
+                }
+
                 await Task.Delay(25);
             }
 
