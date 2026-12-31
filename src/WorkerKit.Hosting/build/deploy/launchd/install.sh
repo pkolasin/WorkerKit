@@ -168,6 +168,7 @@ if [[ "$agent" -eq 0 ]]; then
       [[ -e "$settings" ]] || continue
       chown "${wk_user}:${wk_group}" "$settings"
     done
+    workerkit_grant_default_access "$install_dir" "$wk_user"
   fi
 fi
 

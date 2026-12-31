@@ -169,7 +169,7 @@ workerkit_render_plist() {
   local group="$9"
   local agent="${10}"
   local line user_block=""
-  local esc_install esc_exe esc_instance esc_instance_dir esc_user esc_group
+  local esc_install esc_exe esc_instance esc_instance_dir esc_user esc_group dotnet_root
 
   if [[ ! -f "$template" ]]; then
     echo "Missing plist template ${template}." >&2
@@ -201,8 +201,73 @@ workerkit_render_plist() {
     line="$(workerkit_replace "$line" "{{Executable}}" "$esc_exe")"
     line="$(workerkit_replace "$line" "{{InstanceDir}}" "$esc_instance_dir")"
     line="$(workerkit_replace "$line" "{{Instance}}" "$esc_instance")"
+    if [[ "$line" == "        <key>DOTNET_NOLOGO</key>" && -n "${DOTNET_ROOT:-}" ]]; then
+      # launchd does not inherit the shell environment. Keep a custom .NET installation discoverable.
+      printf '%s\n' '        <key>DOTNET_ROOT</key>' >> "$output"
+      dotnet_root="$(workerkit_xml_escape "$DOTNET_ROOT")"
+      printf '        <string>%s</string>\n' "$dotnet_root" >> "$output"
+    fi
     printf '%s\n' "$line" >> "$output"
   done < "$template"
+}
+
+# Prints the users that received access to the install directory for the default instance.
+workerkit_default_access_users() {
+  local dir="$1"
+  [[ "$(uname -s)" == "Darwin" && -d "$dir" ]] || return 0
+  # shellcheck disable=SC2012
+  ls -lde "$dir" | awk '/^ *[0-9]+: user:[^ ]+ allow / && /add_file/ {sub(/^ *[0-9]+: user:/,""); sub(/ allow .*/,""); print}'
+}
+
+# The default instance creates .lock, instance.pid, control.sock, and status files
+# directly in the install directory. macOS ACLs give the service account only the
+# access needed for those files. The directory and the binaries remain owned by root.
+workerkit_grant_default_access() {
+  local dir="$1"
+  local service_user="$2"
+  local previous name file owner uid
+  [[ "$(uname -s)" == "Darwin" ]] || return 0
+
+  while IFS= read -r previous; do
+    [[ -n "$previous" ]] || continue
+    if [[ "$previous" != "$service_user" ]]; then
+      chmod -a "user:${previous} allow list,search,add_file" "$dir"
+      chmod -a "user:${previous} allow delete,file_inherit,only_inherit" "$dir"
+    fi
+  done < <(workerkit_default_access_users "$dir")
+
+  chmod +t "$dir"
+  chmod +a "user:${service_user} allow list,search,add_file" "$dir"
+  chmod +a "user:${service_user} allow delete,file_inherit,only_inherit" "$dir"
+
+  # Files left by an earlier run do not inherit a newly added ACL.
+  uid="$(id -u "$service_user")"
+  for name in instance.pid control.sock workers.json health.json; do
+    file="$dir/$name"
+    if [[ ( -e "$file" || -S "$file" ) && ! -L "$file" ]]; then
+      owner="$(stat -f '%u' "$file")"
+      if [[ "$owner" == "$uid" ]]; then
+        chmod +a "user:${service_user} allow delete" "$file"
+      fi
+    fi
+  done
+}
+
+# A newly copied application file must not inherit permission for the service account to delete it.
+workerkit_clear_copied_access() {
+  local dir="$1"
+  local target="$2"
+  local service_user entry
+  [[ "$(uname -s)" == "Darwin" && -d "$dir" ]] || return 0
+  [[ ! -L "$target" ]] || return 0
+  while IFS= read -r service_user; do
+    [[ -n "$service_user" ]] || continue
+    # shellcheck disable=SC2012
+    entry="$(ls -lde "$target" | awk -v who="user:${service_user}" '{sub(/^ *[0-9]+: /,""); if ($1 == who && $2 == "inherited" && $3 == "allow") print}')"
+    if [[ -n "$entry" ]]; then
+      chmod -a "user:${service_user} allow delete" "$target"
+    fi
+  done < <(workerkit_default_access_users "$dir")
 }
 
 # Copies a publish directory into the install directory without replacing existing appsettings files.
@@ -231,6 +296,7 @@ workerkit_copy_publish() {
     esac
     rm -rf "${dest:?}/${base}"
     cp -Rp "$file" "${dest}/${base}"
+    workerkit_clear_copied_access "$dest" "${dest}/${base}"
   done
 }
 

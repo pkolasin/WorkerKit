@@ -116,7 +116,7 @@ launchd has no readiness protocol like systemd `Type=notify`. The process stays 
 
 A LaunchDaemon in `/Library/LaunchDaemons` starts at boot, before anyone logs in. It runs as the user in `UserName`, which must be an existing non-privileged account. The scripts refuse `--user root`. A LaunchAgent in `~/Library/LaunchAgents` is for development: it starts when that user logs in and stops when the user logs out. Pass `--agent` for that mode.
 
-Publish for Apple silicon. A framework-dependent publish needs the .NET runtime on the Mac. A self-contained publish does not. Native AOT for `osx-arm64` must be published on a Mac, because Native AOT cannot cross-compile to another operating system.
+Publish for Apple silicon. A framework-dependent publish needs the .NET runtime on the Mac. launchd does not inherit the environment of your shell. If .NET is not in the default location, run the installer with DOTNET_ROOT set to that directory; install.sh writes it into the plist. With sudo, pass it explicitly, for example sudo DOTNET_ROOT=/path/to/dotnet ./deploy/launchd/install.sh --user worker-kit-example. The service account must be able to read and execute files in that directory. A self-contained publish does not. Native AOT for `osx-arm64` must be published on a Mac, because Native AOT cannot cross-compile to another operating system. ExampleHost includes SQL Server and reflection-based configuration binding and is not a Native AOT host. An AOT-compatible sample is `samples/IngestGateway/WorkerKit.Samples.IngestGateway.csproj`.
 
 ```bash
 dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained true -o /tmp/workerkit-example
@@ -131,6 +131,8 @@ sudo ./deploy/launchd/install.sh --instance ares --user worker-kit-example
 ```
 
 The default instance stores configuration, logs, and data in the install directory. A named instance stores them in `<instances-root>/<instance>`. The plist writes launchd stdout and stderr to `<instance>/logs/launchd-stdout.log` and `launchd-stderr.log`. Those files are not rotated by launchd. The rolling WorkerKit log remains `<instance>/logs/worker-YYYYMMDD.json`. `Umask` is 23 (octal 027), so new files are not world-readable.
+
+For a LaunchDaemon, the install directory and its binaries are owned by root. The default instance creates its lock file, PID file, control socket, and status files directly in that directory, so `install.sh` adds a macOS ACL that lets the service account create those files and delete the files it creates. The service account cannot delete or replace the application files. The logs, data, and temp directories and `appsettings*.json` are owned by the service account, and `update.sh` keeps their owners.
 
 Update copies a new publish directory over the install directory, keeps `appsettings*.json`, `logs`, `data`, and `temp`, and reloads jobs that were loaded. It refuses instance `default` unless `--default-instance` is set, matching the systemd update script.
 

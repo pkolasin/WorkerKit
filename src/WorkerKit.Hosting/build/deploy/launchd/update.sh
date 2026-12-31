@@ -135,6 +135,7 @@ else
     esac
     rm -rf "${install_dir:?}/${base}"
     cp -Rp "$file" "${install_dir}/${base}"
+    workerkit_clear_copied_access "$install_dir" "$install_dir/$base"
   done
   if [[ -x "$install_dir/$exe" ]]; then
     "$install_dir/$exe" version
