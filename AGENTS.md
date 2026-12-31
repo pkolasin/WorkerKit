@@ -16,7 +16,7 @@ In-repo projects reference WorkerKit with `ProjectReference`. A `PackageReferenc
 
 ## Packages
 
-Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Those workflows pack Abstractions, Hosting, Mcp, Soap, Sql, Testing, and Templates. WorkerKit.Logging.Serilog and the three SQL provider packages are packed from this repository; adding them to those workflow pack lines is an owner change.
+Publishable projects are WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCore, WorkerKit.Logging.Serilog, WorkerKit.Mcp, WorkerKit.Soap, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, WorkerKit.Sql.SqlServer, WorkerKit.Testing, and WorkerKit.Templates. Projects under `samples/` (including `samples/ExampleHost`) are not packed. Local and CI packs are `0.1.1-dev.<build>`. A version with no `-dev` suffix is produced only by the release workflow from a tag. CI and release pack lines live in `.github/workflows` and are maintained outside agent changes. Both workflows pack all 12 publishable packages: Abstractions, Hosting, Hosting.AspNetCore, Logging.Serilog, Mcp, Soap, Sql, Sql.PostgreSql, Sql.Sqlite, Sql.SqlServer, Testing, and Templates.
 
 ## Public API and XML docs
 

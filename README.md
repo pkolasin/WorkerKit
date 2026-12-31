@@ -496,9 +496,12 @@ SQL Server and PostgreSQL integration tests are `Category=Integration` and skip 
 
 In Visual Studio, select **Test → Configure Run Settings → Select Solution Wide runsettings File** and choose [`integration.runsettings`](integration.runsettings) at the repository root. It sets `WORKERKIT_INTEGRATION=1` for the test run, so `SqlIntegrationTests` run in Test Explorer when Docker is available. Clear the selection to return to the default suite.
 
-```bat
-set WORKERKIT_INTEGRATION=1
+Windows PowerShell 5.1:
+
+```powershell
+$env:WORKERKIT_INTEGRATION="1"
 dotnet test tests/WorkerKit.Sql.Tests/WorkerKit.Sql.Tests.csproj --nologo -warnaserror --filter Category=Integration
+Remove-Item Env:WORKERKIT_INTEGRATION
 ```
 
 ## Design decisions
