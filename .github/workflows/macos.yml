@@ -30,18 +30,19 @@ jobs:
         id: fd
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained false -o "$RUNNER_TEMP/fd" --nologo
+      # ExampleHost includes SQL Server and reflection-based configuration, which are not Native AOT compatible.
       - name: Publish Native AOT osx-arm64
         id: aot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 -p:PublishAot=true --self-contained true -o "$RUNNER_TEMP/aot" --nologo
+        run: dotnet publish samples/IngestGateway/WorkerKit.Samples.IngestGateway.csproj -c Release -r osx-arm64 -p:PublishAot=true --self-contained true -o "$RUNNER_TEMP/aot" --nologo
       - name: Run version and check-config
         if: ${{ !cancelled() && steps.fd.outcome == 'success' && steps.aot.outcome == 'success' }}
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/fd/ExampleHost" version
           "$RUNNER_TEMP/fd/ExampleHost" check-config
-          "$RUNNER_TEMP/aot/ExampleHost" version
-          "$RUNNER_TEMP/aot/ExampleHost" check-config
+          "$RUNNER_TEMP/aot/WorkerKit.Samples.IngestGateway" version
+          "$RUNNER_TEMP/aot/WorkerKit.Samples.IngestGateway" check-config
       - name: Lint generated plists and dry-run launchd scripts
         if: ${{ !cancelled() && steps.fd.outcome == 'success' }}
         run: |
@@ -149,3 +150,82 @@ jobs:
           fi
           test -f "$install/appsettings.json"
           echo "LaunchAgent smoke test finished."
+      - name: LaunchDaemon permission smoke test
+        if: ${{ !cancelled() && steps.aot.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          install="/Users/Shared/workerkit-daemon-test"
+          pub="$RUNNER_TEMP/aot"
+          user="$(id -un)"
+          target="system/worker-kit-ingest-gateway"
+          scripts="$pub/deploy/launchd"
+          sudo rm -rf "$install"
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              sudo launchctl print "$target" || true
+              sudo ls -lae "$install" || true
+              for f in "$install"/logs/launchd-*.log; do
+                if sudo test -f "$f"; then echo "--- $f"; sudo tail -n 40 "$f" || true; fi
+              done
+            fi
+            sudo launchctl bootout "$target" >/dev/null 2>&1 || true
+            sudo rm -f /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+            sudo rm -rf "$install"
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          wait_started() {
+            pid=""
+            for i in $(seq 1 30); do
+              pid="$(sudo launchctl print "$target" 2>/dev/null | awk '/^[[:space:]]*pid = /{print $3; exit}' || true)"
+              if [ -n "$pid" ] && [ "$(sudo cat "$install/instance.pid" 2>/dev/null || true)" = "$pid" ]; then
+                test "$(ps -p "$pid" -o user= | tr -d ' ')" = "$user"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "LaunchDaemon did not start." >&2
+            return 1
+          }
+
+          cp samples/IngestGateway/appsettings.json "$pub/appsettings.json"
+          echo protected > "$pub/wk-protection-check"
+          sudo /bin/bash "$scripts/install.sh" --publish-dir "$pub" --install-dir "$install" --user "$user"
+          sudo plutil -lint /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+          wait_started
+          echo "LaunchDaemon started with pid $pid as $user."
+          test "$(stat -f '%Su' "$install/WorkerKit.Samples.IngestGateway")" = root
+          if rm "$install/wk-protection-check" 2>/dev/null; then
+            echo "The service account could delete an application file." >&2
+            exit 1
+          fi
+
+          sudo /bin/bash "$scripts/update.sh" "$pub" --install-dir "$install" --default-instance
+          wait_started
+          test "$(stat -f '%Su' "$install/appsettings.json")" = "$user"
+          test "$(stat -f '%Su' "$install/WorkerKit.Samples.IngestGateway")" = root
+          if rm "$install/wk-protection-check" 2>/dev/null; then
+            echo "The service account could delete an application file after update." >&2
+            exit 1
+          fi
+          echo "LaunchDaemon restarted after update with pid $pid."
+
+          sudo launchctl kill SIGTERM "$target"
+          for i in $(seq 1 40); do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "LaunchDaemon did not stop after SIGTERM." >&2
+            exit 1
+          fi
+          sleep 1
+          sudo launchctl print "$target" | grep -E 'last exit code = 0([[:space:]]|$)'
+          sudo test ! -f "$install/instance.pid"
+
+          sudo /bin/bash "$scripts/uninstall.sh" --install-dir "$install"
+          sudo test ! -f /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+          sudo test -f "$install/appsettings.json"
+          echo "LaunchDaemon smoke test finished."

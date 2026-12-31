@@ -187,7 +187,36 @@ public sealed class QueueConsumerTests
             queue.Enqueue("wake-up");
             await WaitUntilAsync(() => processed.Contains("wake-up"), TimeSpan.FromSeconds(5));
 
-            await WaitUntilAsync(() => Volatile.Read(ref idleCount) == 2, TimeSpan.FromSeconds(5));
+            try
+            {
+                await WaitUntilAsync(() => Volatile.Read(ref idleCount) == 2, TimeSpan.FromSeconds(5));
+            }
+            catch (Xunit.Sdk.XunitException exception)
+            {
+                statusRegistry.TryGet("idle-once", out var status);
+                var files = new System.Text.StringBuilder();
+                if (Directory.Exists(tempDir))
+                {
+                    foreach (var file in Directory.EnumerateFiles(tempDir, "*", SearchOption.AllDirectories))
+                    {
+                        files.Append(file).Append(": ");
+                        try
+                        {
+                            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                            using var reader = new StreamReader(stream);
+                            var content = await reader.ReadToEndAsync();
+                            files.AppendLine(content.Length > 4000 ? content[^4000..] : content);
+                        }
+                        catch (IOException io)
+                        {
+                            files.AppendLine(io.Message);
+                        }
+                    }
+                }
+
+                throw new Xunit.Sdk.XunitException(
+                    $"Second idle callback did not run. Idle count: {Volatile.Read(ref idleCount)}. Pending items: {queue.PendingCount}. Status: {status}. Thread pool pending: {ThreadPool.PendingWorkItemCount}." + Environment.NewLine + files + Environment.NewLine + exception.Message);
+            }
             await WaitUntilAsync(
                 () => statusRegistry.TryGet("idle-once", out var s) && s.ConsecutiveFailures > 0,
                 TimeSpan.FromSeconds(5));
