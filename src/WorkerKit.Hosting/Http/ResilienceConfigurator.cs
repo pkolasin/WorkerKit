@@ -46,7 +46,14 @@ internal static class ResilienceConfigurator
         target.Retry.Delay = TimeSpan.FromSeconds(source.RetryDelaySeconds);
         target.Retry.BackoffType = DelayBackoffType.Exponential;
         target.Retry.UseJitter = true;
-        target.AttemptTimeout.Timeout = TimeSpan.FromSeconds(source.AttemptTimeoutSeconds);
+        var attemptTimeoutSeconds = source.AttemptTimeoutSeconds;
+        if (source.MaxRetryAttempts == 0 && attemptTimeoutSeconds > source.TotalRequestTimeoutSeconds)
+        {
+            // Polly rejects an attempt timeout longer than the total timeout. With retries disabled, the total is the only limit.
+            attemptTimeoutSeconds = source.TotalRequestTimeoutSeconds;
+        }
+
+        target.AttemptTimeout.Timeout = TimeSpan.FromSeconds(attemptTimeoutSeconds);
         target.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(source.TotalRequestTimeoutSeconds);
         target.CircuitBreaker.FailureRatio = source.CircuitBreakerFailureRatio;
         target.CircuitBreaker.MinimumThroughput = source.CircuitBreakerMinimumThroughput;
