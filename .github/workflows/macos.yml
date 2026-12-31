@@ -1,0 +1,74 @@
+name: macOS
+
+# Manual verification of WorkerKit on Apple silicon. macOS support is experimental.
+on:
+  workflow_dispatch:
+  # Temporary: validate on the pull request. Remove before marking ready for review.
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build
+        run: dotnet build WorkerKit.sln --nologo -warnaserror
+      - name: Test
+        run: dotnet test WorkerKit.sln --nologo -warnaserror --no-build
+      - name: Publish framework-dependent osx-arm64
+        run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained false -o "$RUNNER_TEMP/fd" --nologo
+      - name: Publish Native AOT osx-arm64
+        run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 -p:PublishAot=true --self-contained true -o "$RUNNER_TEMP/aot" --nologo
+      - name: Run version and check-config
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/fd/ExampleHost" version
+          "$RUNNER_TEMP/fd/ExampleHost" check-config
+          "$RUNNER_TEMP/aot/ExampleHost" version
+          "$RUNNER_TEMP/aot/ExampleHost" check-config
+      - name: Lint generated plists and dry-run launchd scripts
+        run: |
+          set -euo pipefail
+          pub="$RUNNER_TEMP/fd"
+          ls -l "$pub/deploy/launchd"
+          echo "Bash ${BASH_VERSION}"
+          /bin/bash --version | head -n 1
+          for f in "$pub"/deploy/launchd/*.sh; do /bin/bash -n "$f"; done
+          /bin/bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run > "$RUNNER_TEMP/install-dry-run.txt"
+          awk '/^dry-run: rendered plist follows$/{p=1;next} p{print} /^<\/plist>$/{p=0}' "$RUNNER_TEMP/install-dry-run.txt" > "$RUNNER_TEMP/rendered.plist"
+          plutil -lint "$RUNNER_TEMP/rendered.plist"
+          bash "$pub/deploy/launchd/install.sh" --user "$(id -un)" --dry-run
+          bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run
+          bash "$pub/deploy/launchd/update.sh" "$pub" --default-instance --dry-run
+          bash "$pub/deploy/launchd/uninstall.sh" --dry-run
+      - name: LaunchAgent smoke test
+        run: |
+          set -euo pipefail
+          install="$RUNNER_TEMP/agent-install"
+          mkdir -p "$install"
+          cp -R "$RUNNER_TEMP/fd/." "$install/"
+          domain="gui/$(id -u)"
+          if ! launchctl print "$domain" >/dev/null 2>&1; then
+            echo "gui domain is not available; falling back to a direct SIGTERM check."
+            "$install/ExampleHost" run --instance-dir "$install" --instance default &
+            pid=$!
+            sleep 5
+            kill -TERM "$pid"
+            wait "$pid" || true
+            exit 0
+          fi
+          bash "$install/deploy/launchd/install.sh" --agent --install-dir "$install"
+          label="worker-kit-example"
+          launchctl print "${domain}/${label}"
+          launchctl kill SIGTERM "${domain}/${label}"
+          sleep 3
+          bash "$install/deploy/launchd/uninstall.sh" --agent
