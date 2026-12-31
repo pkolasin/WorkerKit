@@ -176,7 +176,9 @@ try {
     }
 
     $bash = (Get-Command bash -ErrorAction SilentlyContinue).Source
-    if ($bash) {
+    # These are Windows deployment scripts. macOS does not provide /proc or Win32_Process command lines.
+    $onMacOS = (Test-Path variable:IsMacOS) -and $IsMacOS
+    if ($bash -and -not $onMacOS) {
         # Quotes survive Start-Process joining arguments on spaces. The trailing builtin keeps bash
         # from exec'ing sleep, so this process's command line still contains --instance-dir.
         $named = Start-Process -FilePath $bash -ArgumentList @("-c", '"sleep 30; true"', "--", "--instance-dir", "/tmp/ares") -PassThru

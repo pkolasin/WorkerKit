@@ -408,11 +408,12 @@ public sealed class FileLoggerTests
         var blocked = NewRoot();
         var logs = Path.Combine(blocked, "logs");
         Directory.CreateDirectory(logs);
+        // macOS does not support FileStream.Lock; the writer takes an exclusive FileShare.None handle there.
         using var held = new FileStream(
             Path.Combine(logs, "worker-.lock"),
             FileMode.OpenOrCreate,
             FileAccess.ReadWrite,
-            FileShare.ReadWrite);
+            OperatingSystem.IsMacOS() ? FileShare.None : FileShare.ReadWrite);
         if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
         {
             held.Lock(0, 1);
@@ -423,6 +424,10 @@ public sealed class FileLoggerTests
         if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
         {
             held.Unlock(0, 1);
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            held.Dispose();
         }
         Assert.True(waiting.WaitForExit(15_000));
         Assert.Equal(0, waiting.ExitCode);

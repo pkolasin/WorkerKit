@@ -99,7 +99,9 @@ public sealed class InstanceLocatorTests
             var location = InstanceLocator.Resolve(["--instance-dir", "."], _ => null, "/opt/Contoso");
 
             Assert.Equal("ares", location.Name);
-            Assert.Equal(Path.GetFullPath(instance.FullName), location.Directory);
+            // macOS reports the physical path (/private/var/...) for a current directory under /var, which is a symlink.
+            Assert.Equal(Path.GetFullPath(Directory.GetCurrentDirectory()), location.Directory);
+            Assert.Equal(instance.Name, new DirectoryInfo(location.Directory).Name);
         }
         finally
         {

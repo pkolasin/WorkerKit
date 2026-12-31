@@ -21,14 +21,21 @@ jobs:
             8.0.x
             10.0.x
       - name: Build
+        id: build
         run: dotnet build WorkerKit.sln --nologo -warnaserror
       - name: Test
+        id: test
         run: dotnet test WorkerKit.sln --nologo -warnaserror --no-build
       - name: Publish framework-dependent osx-arm64
+        id: fd
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained false -o "$RUNNER_TEMP/fd" --nologo
       - name: Publish Native AOT osx-arm64
+        id: aot
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 -p:PublishAot=true --self-contained true -o "$RUNNER_TEMP/aot" --nologo
       - name: Run version and check-config
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' && steps.aot.outcome == 'success' }}
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/fd/ExampleHost" version
@@ -36,6 +43,7 @@ jobs:
           "$RUNNER_TEMP/aot/ExampleHost" version
           "$RUNNER_TEMP/aot/ExampleHost" check-config
       - name: Lint generated plists and dry-run launchd scripts
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' }}
         run: |
           set -euo pipefail
           pub="$RUNNER_TEMP/fd"
@@ -46,29 +54,98 @@ jobs:
           /bin/bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run > "$RUNNER_TEMP/install-dry-run.txt"
           awk '/^dry-run: rendered plist follows$/{p=1;next} p{print} /^<\/plist>$/{p=0}' "$RUNNER_TEMP/install-dry-run.txt" > "$RUNNER_TEMP/rendered.plist"
           plutil -lint "$RUNNER_TEMP/rendered.plist"
-          bash "$pub/deploy/launchd/install.sh" --user "$(id -un)" --dry-run
-          bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run
-          bash "$pub/deploy/launchd/update.sh" "$pub" --default-instance --dry-run
-          bash "$pub/deploy/launchd/uninstall.sh" --dry-run
+          /bin/bash "$pub/deploy/launchd/install.sh" --user "$(id -un)" --dry-run
+          /bin/bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run
+          /bin/bash "$pub/deploy/launchd/update.sh" "$pub" --default-instance --dry-run
+          /bin/bash "$pub/deploy/launchd/uninstall.sh" --dry-run
       - name: LaunchAgent smoke test
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' }}
         run: |
           set -euo pipefail
           install="$RUNNER_TEMP/agent-install"
           mkdir -p "$install"
           cp -R "$RUNNER_TEMP/fd/." "$install/"
+          label="worker-kit-example"
           domain="gui/$(id -u)"
           if ! launchctl print "$domain" >/dev/null 2>&1; then
-            echo "gui domain is not available; falling back to a direct SIGTERM check."
+            domain="user/$(id -u)"
+          fi
+          dump_logs() {
+            for f in "$install"/logs/*; do
+              if [ -f "$f" ]; then echo "--- $f"; tail -n 40 "$f" || true; fi
+            done
+          }
+          if ! launchctl print "$domain" >/dev/null 2>&1; then
+            echo "launchd user domains are not available; falling back to a direct SIGTERM check."
             "$install/ExampleHost" run --instance-dir "$install" --instance default &
             pid=$!
             sleep 5
+            kill -0 "$pid"
             kill -TERM "$pid"
-            wait "$pid" || true
+            wait "$pid"
+            echo "Direct SIGTERM check passed."
             exit 0
           fi
-          bash "$install/deploy/launchd/install.sh" --agent --install-dir "$install"
-          label="worker-kit-example"
-          launchctl print "${domain}/${label}"
-          launchctl kill SIGTERM "${domain}/${label}"
-          sleep 3
-          bash "$install/deploy/launchd/uninstall.sh" --agent
+
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              launchctl print "$domain/$label" || true
+              dump_logs
+            fi
+            launchctl bootout "$domain/$label" >/dev/null 2>&1 || true
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          plist="$HOME/Library/LaunchAgents/$label.plist"
+          if [ "$domain" = "gui/$(id -u)" ]; then
+            /bin/bash "$install/deploy/launchd/install.sh" --agent --install-dir "$install"
+          else
+            echo "gui domain is not available; bootstrapping the rendered plist into $domain."
+            mkdir -p "$install/logs"
+            /bin/bash -c 'source "$1/deploy/launchd/workerkit-app.sh"; workerkit_render_plist "$1/deploy/launchd/worker-kit-example.plist.template" "$1/agent.plist" worker-kit-example "$1" ExampleHost default "$1" "" "" 1' _ "$install"
+            plist="$install/agent.plist"
+            launchctl bootstrap "$domain" "$plist"
+          fi
+          plutil -lint "$plist"
+
+          job_pid() { launchctl print "$domain/$label" 2>/dev/null | awk '/^[[:space:]]*pid = /{print $3; exit}'; }
+          pid=""
+          for i in $(seq 1 30); do
+            pid="$(job_pid || true)"
+            if [ -n "$pid" ] && [ -f "$install/instance.pid" ]; then break; fi
+            sleep 1
+          done
+          if [ -z "$pid" ] || [ ! -f "$install/instance.pid" ]; then
+            echo "LaunchAgent did not start." >&2
+            exit 1
+          fi
+          echo "LaunchAgent started in $domain with pid $pid."
+
+          launchctl kill SIGTERM "$domain/$label"
+          for i in $(seq 1 40); do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "LaunchAgent did not stop after SIGTERM." >&2
+            exit 1
+          fi
+          sleep 1
+          launchctl print "$domain/$label"
+          launchctl print "$domain/$label" | grep -E 'last exit code = 0([[:space:]]|$)'
+          test ! -f "$install/instance.pid"
+
+          if [ "$domain" = "gui/$(id -u)" ]; then
+            /bin/bash "$install/deploy/launchd/uninstall.sh" --agent
+            test ! -f "$plist"
+          else
+            launchctl bootout "$domain/$label"
+          fi
+          if launchctl print "$domain/$label" >/dev/null 2>&1; then
+            echo "Job is still loaded after uninstall." >&2
+            exit 1
+          fi
+          test -f "$install/appsettings.json"
+          echo "LaunchAgent smoke test finished."
