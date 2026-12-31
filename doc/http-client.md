@@ -74,6 +74,16 @@ A short total timeout must still satisfy the resilience rules: when retries are 
 }
 ```
 
+### Response body and the total timeout
+
+`AddWorkerHttpClient`, `AddRestClient`, and `AddResilientJsonClient` apply `Resilience:TotalRequestTimeoutSeconds` from the start of the send until the response body has been read. This includes a body that stalls or arrives slowly after the response headers, both when `SendAsync` buffers the body (`ResponseContentRead`, the default) and when the caller reads the body after `ResponseHeadersRead`. The limit applies whether `Resilience:Enabled` is `true` or `false`. When resilience is enabled, `HttpClient.Timeout` stays infinite, so it does not race this deadline.
+
+A timeout while the body is read is reported the same way as a timeout before the headers: `AddWorkerHttpClient` and `AddRestClient` throw `TaskCanceledException` with an inner `TimeoutException`. `AddResilientJsonClient` throws `TimeoutRejectedException` when resilience is enabled, and `TaskCanceledException` with an inner `TimeoutException` when resilience is disabled. Cancellation requested by the caller is not reported as a timeout. A body timeout happens outside the retry strategy, so the request is not sent again, including POST when `RetryUnsafeMethods` is `true`.
+
+**Behavior change:** a legitimate response whose body is still being read when the total limit expires now times out. Previously that read could continue until the server finished the body. Use `AddStreamingClient` for long transfers. `AddStreamingClient` does not apply this deadline.
+
+Timeouts that happen before the response headers keep the exceptions they produced before this change.
+
 ### Resilience exceptions
 
 Outside the resilience handler, Polly exceptions are translated for both `AddWorkerHttpClient` and `AddRestClient`:

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking and behavior changes
+
+- **HTTP total timeout covers the response body.** `AddWorkerHttpClient`, `AddRestClient`, and `AddResilientJsonClient` now enforce `Resilience:TotalRequestTimeoutSeconds` until the response body has been read, including reads after `ResponseHeadersRead`, with resilience enabled or disabled. A legitimate response that is still being read when the total limit expires now times out. Previously the configured timeouts stopped when the response headers arrived, and a stalled or slow body could continue past the limit. Long transfers belong to `AddStreamingClient`, which is unchanged. A body timeout uses the same exception type as a timeout before the headers for that registration, is distinguishable from caller cancellation, and does not retry the request.
+
 ### Changed
 
 - **A total-only HTTP timeout is allowed when retries are disabled.** When `Resilience:MaxRetryAttempts` is 0, `TotalRequestTimeoutSeconds` may be less than or equal to `AttemptTimeoutSeconds`. If the attempt timeout is longer than the total timeout, the effective attempt timeout is clamped to the total timeout. When retries are enabled, the total timeout must still be greater than the attempt timeout. The circuit-breaker sampling rule is unchanged. Configurations that were valid before remain valid.
