@@ -164,8 +164,8 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
         Assert.True(result.ExitCode == 0, result.Output);
 
         var launchdScripts = Directory.GetFiles(launchd, "*.sh");
-        var launchdArguments = new List<string> { "-x", "-P", """ + launchd + """ };
-        launchdArguments.AddRange(launchdScripts.Select(script => """ + script + """));
+        var launchdArguments = new List<string> { "-x", "-P", "\"" + launchd + "\"" };
+        launchdArguments.AddRange(launchdScripts.Select(script => "\"" + script + "\""));
         var launchdResult = DeployPublish.Run(shellcheck, "", launchdArguments);
         Assert.True(launchdResult.ExitCode == 0, launchdResult.Output);
     }
