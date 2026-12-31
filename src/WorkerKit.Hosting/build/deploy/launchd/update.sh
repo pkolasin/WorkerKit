@@ -146,22 +146,31 @@ else
   fi
   workerkit_verify_signature "$install_dir/$exe"
   if [[ "$agent" -eq 0 ]]; then
-    saved=""
-    for sub in logs data temp; do
-      if [[ -e "$install_dir/$sub" ]]; then
-        saved="${saved} ${sub}:$(stat -f '%Su:%Sg' "$install_dir/$sub" 2>/dev/null || stat -c '%U:%G' "$install_dir/$sub")"
+    # Remember who owned instance files. Preserve those owners after resetting the binaries to root.
+    saved_paths=()
+    saved_owners=()
+    for item in "$install_dir/logs" "$install_dir/data" "$install_dir/temp" "$install_dir"/appsettings*.json; do
+      if [[ -e "$item" && ! -L "$item" ]]; then
+        if [[ "$(uname -s)" == "Darwin" ]]; then
+          owner="$(stat -f '%u:%g' "$item")"
+        else
+          owner="$(stat -c '%u:%g' "$item")"
+        fi
+        saved_paths[${#saved_paths[@]}]="$item"
+        saved_owners[${#saved_owners[@]}]="$owner"
       fi
     done
     chown -R root:wheel "$install_dir"
     chmod -R go-w "$install_dir"
-    for item in $saved; do
-      sub="${item%%:*}"
-      owner="${item#*:}"
-      chown -R "$owner" "$install_dir/$sub"
-    done
-    for settings in "$install_dir"/appsettings*.json; do
-      [[ -e "$settings" ]] || continue
-      :
+    index=0
+    while [[ "$index" -lt "${#saved_paths[@]}" ]]; do
+      item="${saved_paths[$index]}"
+      if [[ -d "$item" ]]; then
+        chown -R "${saved_owners[$index]}" "$item"
+      else
+        chown "${saved_owners[$index]}" "$item"
+      fi
+      index=$((index + 1))
     done
   fi
 fi
