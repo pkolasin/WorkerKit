@@ -156,11 +156,18 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
         }
 
         var directory = RepoPaths.RepoFile("src/WorkerKit.Hosting/build/deploy/systemd");
+        var launchd = RepoPaths.RepoFile("src/WorkerKit.Hosting/build/deploy/launchd");
         var scripts = Directory.GetFiles(directory, "*.sh");
         var arguments = new List<string> { "-x", "-P", "\"" + directory + "\"" };
         arguments.AddRange(scripts.Select(script => "\"" + script + "\""));
         var result = DeployPublish.Run(shellcheck, "", arguments);
         Assert.True(result.ExitCode == 0, result.Output);
+
+        var launchdScripts = Directory.GetFiles(launchd, "*.sh");
+        var launchdArguments = new List<string> { "-x", "-P", """ + launchd + """ };
+        launchdArguments.AddRange(launchdScripts.Select(script => """ + script + """));
+        var launchdResult = DeployPublish.Run(shellcheck, "", launchdArguments);
+        Assert.True(launchdResult.ExitCode == 0, launchdResult.Output);
     }
 
     [Fact]
@@ -246,6 +253,100 @@ public sealed class DeployScriptsPublishTests : IClassFixture<DeployScriptsPubli
 
             sleeper?.Dispose();
             Directory.Delete(installDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Launchd_publish_writes_scripts_and_dry_run_renders_a_plist()
+    {
+        var publishDir = _fixture.PublishDir;
+        var launchd = Path.Combine(publishDir, "deploy", "launchd");
+        Assert.True(File.Exists(Path.Combine(launchd, "install.sh")));
+        Assert.True(File.Exists(Path.Combine(launchd, "update.sh")));
+        Assert.True(File.Exists(Path.Combine(launchd, "uninstall.sh")));
+        Assert.True(File.Exists(Path.Combine(launchd, "workerkit-app.sh")));
+        Assert.True(File.Exists(Path.Combine(launchd, "worker-kit-example.plist.template")));
+        Assert.True(File.Exists(Path.Combine(launchd, "worker-kit-example.instance.plist.template")));
+
+        if (!OperatingSystem.IsLinux() || !File.Exists("/bin/bash"))
+        {
+            return;
+        }
+
+        var install = Path.Combine(launchd, "install.sh");
+        var refused = DeployPublish.Run("bash", "", [install, "--user", "root", "--dry-run"]);
+        Assert.Equal(1, refused.ExitCode);
+        Assert.Contains("Refusing to run the daemon as root", refused.Output, StringComparison.Ordinal);
+
+        var daemon = DeployPublish.Run("bash", "", [install, "--user", "wkexample", "--dry-run"]);
+        Assert.True(daemon.ExitCode == 0, daemon.Output);
+        Assert.Contains("--instance-dir /opt/worker-kit-example --instance default", daemon.Output, StringComparison.Ordinal);
+        Assert.Contains("UserName wkexample", daemon.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("xattr", daemon.Output, StringComparison.Ordinal);
+        AssertPlist(daemon.Output, "worker-kit-example", "/opt/worker-kit-example", "default", expectUser: true);
+
+        var named = DeployPublish.Run("bash", "", [install, "--user", "wkexample", "--instance", "ares", "--dry-run"]);
+        Assert.True(named.ExitCode == 0, named.Output);
+        AssertPlist(named.Output, "worker-kit-example.ares", "/var/lib/worker-kit-example/ares", "ares", expectUser: true);
+
+        var agent = DeployPublish.Run("bash", "", [install, "--agent", "--install-dir", "/tmp/agent-home", "--dry-run"]);
+        Assert.True(agent.ExitCode == 0, agent.Output);
+        Assert.Contains("LaunchAgent", agent.Output, StringComparison.Ordinal);
+        AssertPlist(agent.Output, "worker-kit-example", "/tmp/agent-home", "default", expectUser: false);
+
+        var update = Path.Combine(launchd, "update.sh");
+        var blocked = DeployPublish.Run("bash", "", [update, publishDir, "--install-dir", Path.Combine(Path.GetTempPath(), "wk-macos-missing"), "--instances-root", Path.Combine(Path.GetTempPath(), "wk-macos-missing-inst"), "--dry-run"]);
+        Assert.Equal(1, blocked.ExitCode);
+        Assert.Contains("Use --default-instance", blocked.Output, StringComparison.Ordinal);
+
+        var allowed = DeployPublish.Run("bash", "", [update, publishDir, "--install-dir", Path.Combine(Path.GetTempPath(), "wk-macos-missing"), "--instances-root", Path.Combine(Path.GetTempPath(), "wk-macos-missing-inst"), "--default-instance", "--dry-run"]);
+        Assert.True(allowed.ExitCode == 0, allowed.Output);
+        Assert.Contains("appsettings*.json", allowed.Output, StringComparison.Ordinal);
+
+        var uninstall = DeployPublish.Run("bash", "", [Path.Combine(launchd, "uninstall.sh"), "--dry-run"]);
+        Assert.True(uninstall.ExitCode == 0, uninstall.Output);
+        Assert.Contains("Kept configuration and data", uninstall.Output, StringComparison.Ordinal);
+    }
+
+    private static void AssertPlist(string output, string label, string instanceDir, string instance, bool expectUser)
+    {
+        const string marker = "dry-run: rendered plist follows";
+        var start = output.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(start >= 0, output);
+        var xml = output[(start + marker.Length)..];
+        var end = xml.IndexOf("</plist>", StringComparison.Ordinal);
+        Assert.True(end >= 0, output);
+        xml = xml[..(end + "</plist>".Length)].Trim();
+        var document = System.Xml.Linq.XDocument.Parse(xml);
+        var dict = document.Root!.Element("dict")!;
+        var values = new Dictionary<string, System.Xml.Linq.XElement>(StringComparer.Ordinal);
+        System.Xml.Linq.XElement? key = null;
+        foreach (var element in dict.Elements())
+        {
+            if (element.Name == "key")
+            {
+                key = element;
+                continue;
+            }
+
+            values[key!.Value] = element;
+        }
+
+        Assert.Equal(label, values["Label"].Value);
+        var args = values["ProgramArguments"].Elements("string").Select(item => item.Value).ToArray();
+        Assert.Contains("--instance-dir", args);
+        Assert.Contains(instanceDir, args);
+        Assert.Contains(instance, args);
+        Assert.Equal("45", values["ExitTimeOut"].Value);
+        Assert.Equal("false", values["KeepAlive"].Element("false") is null ? "true" : "false");
+        if (expectUser)
+        {
+            Assert.Equal("wkexample", values["UserName"].Value);
+            Assert.NotEqual("root", values["UserName"].Value);
+        }
+        else
+        {
+            Assert.False(values.ContainsKey("UserName"));
         }
     }
 

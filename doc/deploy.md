@@ -107,3 +107,46 @@ sudo systemctl daemon-reload
 ```
 
 `--install-dir` on `install.sh` and `update.sh` overrides the manifest path. `install.sh --dry-run` prints the `useradd` and `systemctl` steps.
+
+## macOS (experimental)
+
+macOS support is experimental until it has been verified on a real Mac. `dotnet publish` also writes `deploy/launchd/`: `install.sh`, `update.sh`, `uninstall.sh`, `workerkit-app.sh`, and two plist templates named after the kebab name. The scripts are written for the Bash 3.2 that ships with macOS. They read names from `workerkit.app.json`. macOS has no separate manifest paths, so the install directory defaults to `linuxInstallPath` (`/opt/<kebab>`) and named instances default to `linuxInstancesRoot` (`/var/lib/<kebab>`). The runtime default instances root on macOS is the same Linux path. The plist always passes `--instance-dir`, so the job does not depend on the process working directory.
+
+launchd has no readiness protocol like systemd `Type=notify`. The process stays in the foreground, and launchd stops it with `SIGTERM`. The host lifetime already handles `SIGTERM`. The generated plist sets `ExitTimeOut` to 45 seconds, which is longer than the default `HostOptions:ShutdownTimeout` of 30 seconds. If you raise `ShutdownTimeout`, raise `ExitTimeOut` above it. `RunAtLoad` starts the job when it is loaded. `KeepAlive` with `SuccessfulExit` false restarts the job after a non-zero exit, and not after exit code 0.
+
+A LaunchDaemon in `/Library/LaunchDaemons` starts at boot, before anyone logs in. It runs as the user in `UserName`, which must be an existing non-privileged account. The scripts refuse `--user root`. A LaunchAgent in `~/Library/LaunchAgents` is for development: it starts when that user logs in and stops when the user logs out. Pass `--agent` for that mode.
+
+Publish for Apple silicon. A framework-dependent publish needs the .NET runtime on the Mac. A self-contained publish does not. Native AOT for `osx-arm64` must be published on a Mac, because Native AOT cannot cross-compile to another operating system.
+
+```bash
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained true -o /tmp/workerkit-example
+sudo /tmp/workerkit-example/deploy/launchd/install.sh --publish-dir /tmp/workerkit-example --user worker-kit-example
+```
+
+Create the service account before installing the daemon. `install.sh` without `--publish-dir` expects the binaries to already be in the install directory. `--install-dir` and `--instances-root` override the manifest paths. `--instance ares` installs a named instance. `--dry-run` prints the planned steps and the rendered plist, and does not call `launchctl`.
+
+```bash
+./deploy/launchd/install.sh --agent --install-dir "$HOME/worker-kit-example" --dry-run
+sudo ./deploy/launchd/install.sh --instance ares --user worker-kit-example
+```
+
+The default instance stores configuration, logs, and data in the install directory. A named instance stores them in `<instances-root>/<instance>`. The plist writes launchd stdout and stderr to `<instance>/logs/launchd-stdout.log` and `launchd-stderr.log`. Those files are not rotated by launchd. The rolling WorkerKit log remains `<instance>/logs/worker-YYYYMMDD.json`. `Umask` is 23 (octal 027), so new files are not world-readable.
+
+Update copies a new publish directory over the install directory, keeps `appsettings*.json`, `logs`, `data`, and `temp`, and reloads jobs that were loaded. It refuses instance `default` unless `--default-instance` is set, matching the systemd update script.
+
+```bash
+sudo /opt/worker-kit-example/deploy/launchd/update.sh /tmp/workerkit-example --default-instance
+```
+
+Uninstall unloads the job and removes its plist. Configuration and data stay unless `--purge` is set.
+
+```bash
+sudo ./deploy/launchd/uninstall.sh --instance ares
+sudo ./deploy/launchd/uninstall.sh --purge
+```
+
+The scripts may check a code signature with `codesign --verify`. They do not sign the app, do not replace a signature with an ad-hoc signature, and do not remove the quarantine attribute. Sign every native binary with a Developer ID certificate, enable the hardened runtime, and notarize the archive before distribution. A download that is still quarantined is checked by Gatekeeper. Approve it through the normal macOS prompt, or build it locally.
+
+Docker on a Mac runs Linux containers in a virtual machine. That is useful when the same image is used on Linux, but the container does not see a model server bound to `127.0.0.1` on the Mac, and GPU access stays on the host. For a long-running worker next to a local model, prefer the native launchd job. Put instance data on a mounted volume when using Docker, as described for Linux containers.
+
+Still unverified on a real Mac: LaunchDaemon start before login, `SIGTERM` and `ExitTimeOut`, file ownership, Bash 3.2, Native AOT `osx-arm64`, signing, notarization, and Gatekeeper.
