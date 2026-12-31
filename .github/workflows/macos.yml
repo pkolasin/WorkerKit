@@ -3,8 +3,6 @@ name: macOS
 # Manual verification of WorkerKit on Apple silicon. macOS support is experimental.
 on:
   workflow_dispatch:
-  # Temporary: validate on the pull request. Remove before marking ready for review.
-  pull_request:
 
 permissions:
   contents: read

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the published host as a macOS launchd job. Experimental: not yet verified on a Mac.
+# Installs the published host as a macOS launchd job. Experimental: verified on a macOS CI runner, not yet on a real Mac.
 # A LaunchDaemon runs as a non-privileged user (UserName). --agent installs a LaunchAgent
 # for the current user, which starts only after that user logs in.
 # Names and the default paths come from workerkit.app.json. The plist always passes --instance-dir.

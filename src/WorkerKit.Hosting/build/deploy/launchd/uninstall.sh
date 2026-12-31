@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Unloads one launchd job and removes its plist. Instance data and configuration stay
-# unless --purge is given. Experimental: not yet verified on a Mac.
+# unless --purge is given. Experimental: verified on a macOS CI runner, not yet on a real Mac.
 #
 #   sudo ./deploy/launchd/uninstall.sh
 #   sudo ./deploy/launchd/uninstall.sh --instance ares

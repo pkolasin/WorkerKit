@@ -2,7 +2,7 @@
 # Updates binaries in the install directory. Same rules as deploy/systemd/update.sh:
 # instance "default" (configuration in the install directory) is refused unless --default-instance
 # is set. With that flag, appsettings*.json and instance data are kept.
-# Experimental: not yet verified on a Mac.
+# Experimental: verified on a macOS CI runner, not yet on a real Mac.
 #
 #   sudo ./deploy/launchd/update.sh /tmp/publish
 #   sudo ./deploy/launchd/update.sh /tmp/publish --default-instance
