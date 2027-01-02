@@ -93,7 +93,7 @@ internal static class OptionsBinding
             options.BackgroundServiceExceptionBehavior = value);
     }
 
-    public static IServiceCollection AddBoundOptions<
+    public static IServiceCollection AddOptionsWithBinder<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
         this IServiceCollection services,
         IConfiguration section,
