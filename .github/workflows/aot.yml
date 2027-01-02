@@ -27,9 +27,11 @@ jobs:
           dotnet publish samples/SpectreDashboard/WorkerKit.Samples.SpectreDashboard.csproj -c Release -r linux-x64 -p:PublishAot=true --self-contained true -warnaserror -o "$RUNNER_TEMP/aot-spectre" --nologo
           "$RUNNER_TEMP/aot-ingest/WorkerKit.Samples.IngestGateway" version
           "$RUNNER_TEMP/aot-spectre/WorkerKit.Samples.SpectreDashboard" version
-      - name: Pack and install the connector template
+      - name: Pack the libraries and the connector template
         run: |
-          dotnet pack src/WorkerKit.Templates/WorkerKit.Templates.csproj -c Release -o "$RUNNER_TEMP/template-feed" --nologo
+          for project in WorkerKit.Abstractions WorkerKit.Hosting WorkerKit.Mcp WorkerKit.Testing WorkerKit.Templates; do
+            dotnet pack "src/$project/$project.csproj" -c Release -o "$RUNNER_TEMP/template-feed" --nologo
+          done
           dotnet new install "$RUNNER_TEMP"/template-feed/WorkerKit.Templates.*.nupkg
       - name: Publish the generated connector
         run: |
@@ -37,7 +39,9 @@ jobs:
             out="$RUNNER_TEMP/connector-$framework"
             dotnet new workerkit-connector -n Contoso.Billing --framework "$framework" -o "$out"
             grep -q '<EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>' "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj"
-            dotnet publish "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj" -c Release -r linux-x64 -p:PublishAot=true --self-contained true -warnaserror -o "$RUNNER_TEMP/aot-connector-$framework" --nologo
+            # Restore from the packages built in this run, then publish without restoring again.
+            dotnet restore "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj" --source "$RUNNER_TEMP/template-feed" --source https://api.nuget.org/v3/index.json -r linux-x64 --nologo
+            dotnet publish "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj" -c Release -r linux-x64 -p:PublishAot=true --self-contained true --no-restore -warnaserror -o "$RUNNER_TEMP/aot-connector-$framework" --nologo
             "$RUNNER_TEMP/aot-connector-$framework/Contoso.Billing.Host" check-config
           done
       - name: Uninstall the connector template
