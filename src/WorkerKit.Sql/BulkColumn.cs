@@ -6,6 +6,10 @@ namespace WorkerKit.Sql;
 /// <typeparam name="T">Row type.</typeparam>
 public sealed class BulkColumn<T>
 {
+    // The compiler does not copy trimming annotations from an auto-property to its backing field.
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
+    private readonly Type _clrType;
+
     /// <summary>Stores the column name, the CLR type, and the value selector.</summary>
     /// <param name="name">Column name.</param>
     /// <param name="clrType">CLR type of the value. <see cref="Nullable{T}"/> is stored as <c>T</c>.</param>
@@ -18,7 +22,7 @@ public sealed class BulkColumn<T>
         ArgumentNullException.ThrowIfNull(clrType);
         ArgumentNullException.ThrowIfNull(value);
         Name = name;
-        ClrType = Nullable.GetUnderlyingType(clrType) ?? clrType;
+        _clrType = Nullable.GetUnderlyingType(clrType) ?? clrType;
         Value = value;
     }
 
@@ -27,7 +31,7 @@ public sealed class BulkColumn<T>
 
     /// <summary>CLR type used to choose the provider type.</summary>
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
-    public Type ClrType { get; }
+    public Type ClrType => _clrType;
 
     /// <summary>Reads the column value from one row.</summary>
     public Func<T, object?> Value { get; }
