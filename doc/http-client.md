@@ -2,6 +2,17 @@
 
 `WorkerKit.Hosting.Http` provides an AOT-compatible REST client (`WorkerRestClient`) alongside declarative authentication (`Auth`), TLS/mTLS (`Tls`), and resilience (`Resilience`) configuration on `HttpClientEndpointOptions`.
 
+## Choosing an HTTP client
+
+| | `AddRestClient` | `AddWorkerHttpClient` | `AddResilientJsonClient` | `AddStreamingClient` |
+| --- | --- | --- | --- | --- |
+| Native AOT and trimming | Compatible when JSON uses source generation. Binds options without reflection. | Compatible when your code avoids reflection. Binds options without reflection. | **Not compatible.** Options binding and validation use reflection (`RequiresUnreferencedCode`, `RequiresDynamicCode`). | **Not compatible.** Options binding and validation use reflection (`RequiresUnreferencedCode`, `RequiresDynamicCode`). |
+| What is registered | Typed `TClient`, or a named `WorkerRestClient`. Both get the HTTP pipeline and `IWorkerRestClientFactory`. Adds `Accept: application/json` when no `Accept` header is set. Binds `HttpClientEndpointOptions`. | Named `HttpClient` with the HTTP pipeline. Add a typed client with `AddTypedClient`. Binds `HttpClientEndpointOptions`. | Typed `TClient` backed by an `HttpClient`. Binds your custom `TOptions` derived from `HttpClientEndpointOptions`. | Typed `TClient` backed by an `HttpClient`, with TLS and authentication. Binds your custom `TOptions` derived from `HttpClientEndpointOptions`. `BaseAddress` is optional. |
+| JSON | `WorkerRestClient` serializes and deserializes with an explicit `JsonTypeInfo<T>` or the registered source-generated `JsonSerializerContext`. | None built in. Handle JSON yourself, with `JsonTypeInfo<T>` for AOT. | None built in, despite the name. Handle JSON yourself. | None built in. Read the body stream with `SendStreamingAsync` or `GetStreamAsync`. |
+| Resilience and buffering | Standard resilience: retries, attempt and total timeouts, circuit breaker, rate limiting. `WorkerRestClient` reads the whole body. The total timeout covers reading the body. | Same standard resilience pipeline. The total timeout covers reading the body. | Same standard resilience pipeline. The total timeout covers reading the body. | No resilience handler: no retries, circuit breaker, or total timeout. The body is not buffered when read as a stream. Only the connection timeout applies. |
+| Exception on timeout | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | Polly `TimeoutRejectedException` when resilience is enabled. `TaskCanceledException` with an inner `TimeoutException` when it is disabled. | No total-timeout exception. The caller cancels with the request token. A connection timeout from `AttemptTimeoutSeconds` surfaces as the underlying `HttpClient` error. |
+| When to use | Default choice for JSON REST APIs, including Native AOT. | Custom or non-JSON clients that need the shared pipeline, or extra message handlers. | Existing non-AOT clients, or clients that bind a custom options type. | Large downloads and long transfers. |
+
 ## Native AOT registration (`AddRestClient`)
 
 `AddRestClient` binds `HttpClientEndpointOptions` without reflection, validates it on startup and in `check-config`, configures `SocketsHttpHandler` (TLS, mTLS, automatic decompression, pooled connection lifetime), attaches an `IOptionsMonitor`-backed auth handler, and adds `Microsoft.Extensions.Http.Resilience`.

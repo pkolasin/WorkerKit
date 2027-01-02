@@ -383,6 +383,7 @@ public sealed class MyClient(WorkerRestClient restClient) : IMyClient
 
 public sealed record MyResponse(string Id, string Name);
 
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(MyResponse))]
 internal sealed partial class MyJsonContext : JsonSerializerContext;
 ```
