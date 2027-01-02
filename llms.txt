@@ -21,6 +21,7 @@ Packages: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCor
 - [Pipeline, shutdown, and IPC control](https://github.com/pkolasin/WorkerKit/blob/main/doc/pipeline-and-control.md): `BoundedMemoryQueue<T>`, `MessageRouter<T>`, `WorkQueueBatch<T>`, `BatchQueueWorker<T>`, `IdleTimeout`/`OnIdleAsync`, shutdown drain, `IWorkerController`, local IPC
 - [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): `help --markdown` of the example host
 - [HTTP and AOT REST clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md): use `AddRestClient` with a source-generated `JsonSerializerContext` for Native AOT; compares all HTTP client registrations
+- [Native AOT and trimming](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md): reflection-based APIs and their replacements, `AddBoundOptions` with the configuration binding generator
 - [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)
 - [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): Windows Service, systemd, and experimental macOS launchd
 - [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md)

@@ -4,7 +4,7 @@ WorkerKit connector. The sample worker and the sample HTTP client stay offline u
 
 ## Implement a connector
 
-1. Add the connector's options next to `SampleWorkerOptions` and bind them with `AddValidatedOptions`. A Native AOT connector binds a concrete options type in the host project instead, and serializes a command result with `JsonTypeInfo<T>`.
+1. Add the connector's options next to `SampleWorkerOptions` and bind them with `AddBoundOptions` and a generated `[OptionsValidator]`, as the template does for `SampleWorkerOptions`, and serializes a command result with `JsonTypeInfo<T>`.
 2. Replace `SamplePollingWorker`. It receives `WorkerContext` and reads `IsEnabled` from options. Register it from `AddContosoBillingConnector`.
 3. Replace `SampleCommand`, or add another `IWorkerCommand`, and register it with `app.Commands.Add` in `Program.cs`.
 4. Point `SampleApi:BaseAddress` in `appsettings.json` at the real endpoint. `AddRestClient` registers the typed client, binds the `SampleApi` section without reflection, and reads JSON with the source-generated `SampleApiJsonContext`, so the client works with Native AOT and trimming. Add any other JSON request or response types to that context. `AddResilientJsonClient` binds custom options with reflection and is not for Native AOT or trimming. Leave `Sample:Enabled` false until the call should run.

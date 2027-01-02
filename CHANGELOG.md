@@ -19,11 +19,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A total-only HTTP timeout is allowed when retries are disabled.** When `Resilience:MaxRetryAttempts` is 0, `TotalRequestTimeoutSeconds` may be less than or equal to `AttemptTimeoutSeconds`. If the attempt timeout is longer than the total timeout, the effective attempt timeout is clamped to the total timeout. When retries are enabled, the total timeout must still be greater than the attempt timeout. The circuit-breaker sampling rule is unchanged. Configurations that were valid before remain valid.
 
+- **Connector template binds options without reflection.** The `workerkit-connector` template binds `SampleWorkerOptions` with `AddBoundOptions` and the generated `SampleWorkerOptionsValidator`, and enables `EnableConfigurationBindingGenerator`. A Native AOT publish of the generated connector reports no IL warnings.
+
 ### Added
+
+- **`AddBoundOptions<TOptions>` for Native AOT.** `AddBoundOptions<TOptions>(section, bind)` binds options with an application delegate, validates on start, reloads when configuration changes, and records the section so `check-config` lists its keys. It does not bind with reflection or validate data annotations. Pair it with the configuration binding generator and an `IValidateOptions<TOptions>`, preferably a source-generated `[OptionsValidator]`. See [doc/aot.md](doc/aot.md).
+- **AOT-safe `AddStreamingClient` overloads.** `AddStreamingClient(name, section)` registers a named streaming `HttpClient`, and `AddStreamingClient<TClient, TImplementation>(section)` registers a typed client that injects `HttpClient`. Both bind `HttpClientEndpointOptions` without reflection, keep `BaseAddress` optional, and have an overload with `configureDefaults` and `configure` callbacks.
+- **Native AOT guide and migration guide.** [doc/aot.md](doc/aot.md) lists the reflection-based public APIs and their replacements. [doc/http-client.md](doc/http-client.md#migrating-from-the-reflection-based-http-clients) describes the migration from `AddResilientJsonClient` and the generic `AddStreamingClient`.
 
 - **`WorkerWebHost.RunAsync` for ASP.NET Core hosts.** `WorkerWebHost.RunAsync(args, build, identity, cancellationToken)` runs `version` and `health` early, builds the application with the `build` callback, and dispatches the selected command through `RunWorkerKitAsync`. When `build` throws, for example during module registration or `builder.Build()`, it writes `Host configuration failed: <message>` to standard error and returns 1, instead of ending the process with an unhandled exception. With `--json`, it writes the JSON error document with code `command_failed`. `HostAbortedException` is rethrown unchanged. See [doc/aspnetcore.md](doc/aspnetcore.md).
 
 - **Experimental macOS launchd deployment.** `dotnet publish` writes `deploy/launchd/` with install, update, and uninstall scripts and plist templates. A LaunchDaemon runs as a non-privileged `UserName`. `--agent` installs a LaunchAgent for the current user. The plist passes `--instance-dir`, sets `ExitTimeOut` to 45 seconds, and restarts only after a non-zero exit. Update and uninstall keep configuration and data unless `--purge` is set. The scripts do not sign binaries or remove quarantine. The macOS installer records `DOTNET_ROOT` from the installing shell when it is set. See [doc/deploy.md](doc/deploy.md).
+
+### Deprecated
+
+- **`AddResilientJsonClient` and the generic `AddStreamingClient` are obsolete.** Both bind options with reflection and are not compatible with Native AOT or trimming. They keep working and report CS0618, and they are planned for removal before 1.0. Replace `AddResilientJsonClient` with `AddRestClient` and a source-generated `JsonSerializerContext`, or with `AddWorkerHttpClient(name, section).AddTypedClient<T>()`, and register extra options with `AddBoundOptions`. Replace the generic `AddStreamingClient` with the named or typed overload. Migration changes the injected client type unless `AddTypedClient` is used, and changes timeout and circuit-breaker exceptions from Polly exceptions to `TaskCanceledException` or `HttpRequestException`.
 
 ### Fixed
 
