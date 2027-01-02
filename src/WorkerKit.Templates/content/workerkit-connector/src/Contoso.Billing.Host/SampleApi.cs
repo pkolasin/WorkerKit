@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Contoso.Billing;
 
+// Validated by the source-generated SampleWorkerOptionsValidator, without reflection.
 public sealed class SampleWorkerOptions
 {
     public const string SectionName = "Sample";
@@ -15,6 +16,9 @@ public sealed class SampleWorkerOptions
     /// <summary>Empty skips the HTTP call. The sample endpoint stays offline until this is set and <see cref="Enabled"/> is true.</summary>
     public string ItemId { get; set; } = "";
 }
+
+[OptionsValidator]
+public sealed partial class SampleWorkerOptionsValidator : IValidateOptions<SampleWorkerOptions>;
 
 public sealed record SampleItem(string? Id, string? Name);
 
