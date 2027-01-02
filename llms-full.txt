@@ -254,7 +254,7 @@ This repository's `Program.cs` is the same shape and calls `AddExampleConnector`
 
 `services.AddValidatedOptions<T>(section)` binds and validates an options section with reflection. `services.AddBoundOptions<T>(section, bind)` binds an options section without reflection, for Native AOT. `services.AddRestClient<TClient, TImplementation>(section, jsonContext)` registers an AOT-compatible typed REST client with the standard resilience handler and a source-generated `JsonSerializerContext`. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed `HttpClient` and binds custom options with reflection; it is not for Native AOT or trimming. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql stay outside that tier because of external reflection dependencies. A Native AOT connector binds options with `AddBoundOptions` and the configuration binding generator, and serializes a command result with `JsonTypeInfo<T>`.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. The SQL packages for PostgreSQL and SQLite are AOT-compatible with the [SQL caveats](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql): queue payloads need a source-generated `JsonTypeInfo<T>`, and a Native AOT publish that uses bulk copy currently reports IL2078. WorkerKit.Logging.Serilog, WorkerKit.Soap, and WorkerKit.Sql.SqlServer stay outside that tier because of external reflection dependencies. A Native AOT connector binds options with `AddBoundOptions` and the configuration binding generator, and serializes a command result with `JsonTypeInfo<T>`.
 
 ### Add a worker
 
@@ -1518,6 +1518,16 @@ WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerK
 
 See [Migrating from the reflection-based HTTP clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md#migrating-from-the-reflection-based-http-clients).
 
+### SQL
+
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite set `IsAotCompatible` and are AOT-compatible with these caveats:
+
+- Queue payloads need a source-generated `JsonTypeInfo<T>`: register `AddSqlWorkQueue<T>(jsonTypeInfo, configure)`. The SQL packages do not use an object mapper such as Dapper; `BulkColumn<T>` reads values with a caller-supplied selector.
+- None of the SQL packages marks an API `RequiresUnreferencedCode` or `RequiresDynamicCode`. The constructor, `ClrType` property, and `For` method of `BulkColumn<T>` carry `DynamicallyAccessedMembers(PublicFields | PublicProperties)`, which preserves those members for the SQL Server bulk stage writer.
+- A Native AOT publish that uses bulk copy through `BulkColumn<T>` currently reports one trimming warning, IL2078, at the getter of `BulkColumn<T>.ClrType`. With warnings treated as errors, that publish fails. The library itself builds without warnings. A probe that used the SQLite queue, schema migrations, and bulk copy ran correctly under Native AOT.
+
+WorkerKit.Sql.SqlServer is outside the AOT tier because Microsoft.Data.SqlClient reports trimming and AOT warnings.
+
 ### Packages outside the AOT tier
 
 | Package | Notes |
@@ -2655,7 +2665,7 @@ builder.Services.AddWorkerKitPostgreSql();
 }
 ```
 
-WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible. WorkerKit.Sql.SqlServer is not, because it depends on Microsoft.Data.SqlClient.
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible with two caveats: queue payloads need a source-generated `JsonTypeInfo<T>`, and a Native AOT publish that uses bulk copy currently reports IL2078 at `BulkColumn<T>.ClrType`. See [Native AOT and trimming](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql). WorkerKit.Sql.SqlServer is not AOT-compatible, because it depends on Microsoft.Data.SqlClient.
 
 ### Dialect
 
@@ -2707,7 +2717,7 @@ Repository: https://github.com/pkolasin/WorkerKit
 
 ## Package WorkerKit.Sql.PostgreSql
 
-WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible and uses Npgsql 10.0.3.
+WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible with the [SQL caveats](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql) and uses Npgsql 10.0.3.
 
 `PostgreSqlOptions.Timezone` defaults to `UTC` and is applied when the connection string does not already set `Timezone`.
 
@@ -2731,7 +2741,7 @@ Repository: https://github.com/pkolasin/WorkerKit
 
 ## Package WorkerKit.Sql.Sqlite
 
-WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
+WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible with the [SQL caveats](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql) and uses Microsoft.Data.Sqlite 10.0.16.
 
 SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive. Claim SQL aliases the queue table as `target`. Insert-if-missing and bulk upserts use `ON CONFLICT`.
 
@@ -2916,6 +2926,7 @@ Rules that are easy to get wrong:
 - All workers derive from `WorkerBase`: subclass `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `BatchQueueWorker<T>`, or `ContinuousWorker` (long-running loops with `WorkerRestartPolicy` and `ActivityWatchdogOptions`, which only `ContinuousWorker` has). Take scoped services from the iteration's `IServiceProvider`, not the constructor. Every `WorkerBase` reports status and registers with `IWorkerController`, so `workers`, `workers pause|resume|restart|stop|start <name>`, and local IPC work for all five kinds.
 - For several named instances from configuration, register factories with `AddConfiguredWorkers` (the factory returns a `WorkerBase`) and list them under `Workers:Instances`. A module can list its type names in `IWorkerModule.WorkerTypes`.
 - For an in-process pipeline use `BoundedMemoryQueue<T>` (single active batch consumer; `PeekBatchAsync` supports `waitTimeout`) with `MessageRouter<T>` for fan-out; for competing consumers use `InMemoryWorkQueue<T>` or `SqlWorkQueue<T>` (enable `QueueWorkerOptions.AutoRenewLease` with `MaxRenewalDuration` for long jobs, or call `WorkQueueBatch<T>.RenewLeaseAsync` / `IWorkQueue<T>.RenewLeaseBatchAsync` manually; handlers must stay idempotent and must not renew manually when `AutoRenewLease` is on). Use `QueueWorker<T>` for per-item `IWorkItemHandler<T>` processing or `BatchQueueWorker<T>` (`AddBatchQueueWorker`) for whole-batch `ProcessBatchAsync` over either `IWorkQueue<T>` or `IBatchMessageQueue<T>` (cursor-based `AcknowledgeAsync`/`DeadLetterAsync`/`ReleaseRemainingAsync`); both support `QueueWorkerOptions.IdleTimeout`/`IdleMode` with `OnIdleAsync`.
+- For Native AOT, use WorkerKit.Sql with WorkerKit.Sql.PostgreSql or WorkerKit.Sql.Sqlite and register queue payloads with a source-generated `JsonTypeInfo<T>`. WorkerKit.Sql.SqlServer is not AOT-compatible. A Native AOT publish that uses SQL bulk copy currently reports IL2078 at `BulkColumn<T>.ClrType`.
 - Bind options with `AddBoundOptions` and the configuration binding generator, and validate them with a generated `[OptionsValidator]`, for Native AOT. Serialize a command result with `JsonTypeInfo<T>`.
 - After a command change, regenerate `doc/cli.md` and keep `CliReference.AssertUpToDate` green.
 - `run` records telemetry. Export happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.

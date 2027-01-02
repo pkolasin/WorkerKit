@@ -1,6 +1,6 @@
 # WorkerKit.Sql.PostgreSql
 
-WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible and uses Npgsql 10.0.3.
+WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible with the [SQL caveats](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql) and uses Npgsql 10.0.3.
 
 `PostgreSqlOptions.Timezone` defaults to `UTC` and is applied when the connection string does not already set `Timezone`.
 

@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **SQL Native AOT documentation is consistent.** The README no longer lists WorkerKit.Sql as outside the AOT tier. WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible: queue payloads need a source-generated `JsonTypeInfo<T>`, and a Native AOT publish that uses bulk copy currently reports IL2078 at `BulkColumn<T>.ClrType`. WorkerKit.Sql.SqlServer remains outside the AOT tier. See [doc/aot.md](doc/aot.md#sql).
+
 - **HTTP client guidance and connector template favor Native AOT.** The README and HTTP client documentation lead with `AddRestClient` and a source-generated `JsonSerializerContext`, and compare the HTTP client registrations. The `workerkit-connector` template now generates `AddRestClient` with a source-generated `JsonSerializerContext` instead of the reflection-based `AddResilientJsonClient`; its sample client reads a JSON item through `WorkerRestClient`.
 
 - **Bulk column types preserve public fields and properties.** `BulkColumn<T>.ClrType`, its constructor parameter, and `BulkColumn<T>.For<TValue>` declare the trimming requirements of the SQL Server bulk stage writer, removing IL2072.

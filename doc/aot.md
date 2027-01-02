@@ -14,6 +14,16 @@ WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerK
 
 See [Migrating from the reflection-based HTTP clients](http-client.md#migrating-from-the-reflection-based-http-clients).
 
+## SQL
+
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite set `IsAotCompatible` and are AOT-compatible with these caveats:
+
+- Queue payloads need a source-generated `JsonTypeInfo<T>`: register `AddSqlWorkQueue<T>(jsonTypeInfo, configure)`. The SQL packages do not use an object mapper such as Dapper; `BulkColumn<T>` reads values with a caller-supplied selector.
+- None of the SQL packages marks an API `RequiresUnreferencedCode` or `RequiresDynamicCode`. The constructor, `ClrType` property, and `For` method of `BulkColumn<T>` carry `DynamicallyAccessedMembers(PublicFields | PublicProperties)`, which preserves those members for the SQL Server bulk stage writer.
+- A Native AOT publish that uses bulk copy through `BulkColumn<T>` currently reports one trimming warning, IL2078, at the getter of `BulkColumn<T>.ClrType`. With warnings treated as errors, that publish fails. The library itself builds without warnings. A probe that used the SQLite queue, schema migrations, and bulk copy ran correctly under Native AOT.
+
+WorkerKit.Sql.SqlServer is outside the AOT tier because Microsoft.Data.SqlClient reports trimming and AOT warnings.
+
 ## Packages outside the AOT tier
 
 | Package | Notes |
