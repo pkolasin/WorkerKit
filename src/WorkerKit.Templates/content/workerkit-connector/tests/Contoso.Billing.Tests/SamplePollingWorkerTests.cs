@@ -11,7 +11,7 @@ public sealed class SamplePollingWorkerTests
     [Fact]
     public async Task Item_id_calls_the_sample_client_once()
     {
-        var client = new FakeSampleApiClient("payload");
+        var client = new FakeSampleApiClient(new SampleItem("demo", "Demo item"));
         await using var tester = WorkerAppTester.Create<SamplePollingWorker>(options => options.EnvPrefix = "CONTOSOBILLING")
             .ConfigureApp(app => app.ConfigureHost(builder => builder.AddContosoBillingConnector()))
             .UseSetting("Sample:ItemId", "demo")
@@ -29,11 +29,11 @@ public sealed class SamplePollingWorkerTests
         Assert.Equal(["demo"], client.Ids);
     }
 
-    private sealed class FakeSampleApiClient(string body) : ISampleApiClient
+    private sealed class FakeSampleApiClient(SampleItem body) : ISampleApiClient
     {
         public List<string> Ids { get; } = [];
 
-        public Task<string> GetAsync(string id, CancellationToken cancellationToken)
+        public Task<SampleItem> GetAsync(string id, CancellationToken cancellationToken)
         {
             Ids.Add(id);
             return Task.FromResult(body);

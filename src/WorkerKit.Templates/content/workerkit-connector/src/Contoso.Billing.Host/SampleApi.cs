@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Contoso.Billing;
 
 public sealed class SampleWorkerOptions
@@ -14,29 +16,25 @@ public sealed class SampleWorkerOptions
     public string ItemId { get; set; } = "";
 }
 
-public sealed class SampleApiOptions : HttpClientEndpointOptions
-{
-    public const string SectionName = "SampleApi";
-
-    public SampleApiOptions()
-    {
-        BaseAddress = "https://example.invalid/api/";
-        UserAgent = "Contoso.Billing/1.0";
-    }
-}
+public sealed record SampleItem(string? Id, string? Name);
 
 public interface ISampleApiClient
 {
-    Task<string> GetAsync(string id, CancellationToken cancellationToken);
+    Task<SampleItem> GetAsync(string id, CancellationToken cancellationToken);
 }
 
-public sealed class SampleApiClient(HttpClient httpClient) : ISampleApiClient
+public sealed class SampleApiClient(WorkerRestClient restClient) : ISampleApiClient
 {
-    public async Task<string> GetAsync(string id, CancellationToken cancellationToken)
+    public Task<SampleItem> GetAsync(string id, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        using var response = await httpClient.GetAsync("items/" + Uri.EscapeDataString(id), cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return restClient.GetAsync(
+            "items/" + Uri.EscapeDataString(id),
+            SampleApiJsonContext.Default.SampleItem,
+            cancellationToken);
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(SampleItem))]
+internal sealed partial class SampleApiJsonContext : JsonSerializerContext;
