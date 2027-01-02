@@ -162,7 +162,7 @@ public sealed class CommandAgentMetadataTests
         Assert.Equal(["registry", "inner", "scope-probe"], probe.Path);
         Assert.Equal("registry inner scope-probe", probe.PathText);
         Assert.Same(ScopeProbeCommand.Spec, probe.Spec);
-        Assert.True(probe.ValidateOptions);
+        Assert.False(probe.ValidateOptions);
         Assert.False(probe.EnableTelemetry);
 
         Assert.NotNull(telemetry);

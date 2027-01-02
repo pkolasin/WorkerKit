@@ -26,11 +26,23 @@ public interface IWorkerCommand
     static abstract CommandSpec Spec { get; }
 
     /// <summary>
-    /// When true, invalid options are reported and <see cref="ExecuteAsync"/> is not called.
-    /// Set this to false when the command reports configuration errors itself.
+    /// When true, every <c>IStartupValidator</c> runs before <see cref="ExecuteAsync"/>.
+    /// If any fails, the failures are reported and <see cref="ExecuteAsync"/> is not called.
     /// </summary>
-    /// <remarks>The default implementation returns <see langword="true"/>.</remarks>
-    static virtual bool ValidateOptions => true;
+    /// <remarks>
+    /// <para>
+    /// The default implementation returns <see langword="false"/>: the command validates the options it uses when it resolves them,
+    /// for example through <c>IOptions&lt;T&gt;.Value</c>, which runs the validators registered for that options type.
+    /// Options of other parts of the host do not stop the command.
+    /// </para>
+    /// <para>
+    /// Set this to <see langword="true"/> when the command must not start unless the whole host configuration is valid.
+    /// <c>run</c> and <c>check-config</c> always run every startup validator.
+    /// A command that reads configuration directly instead of through options, and writes data based on it,
+    /// should resolve its options or set this to <see langword="true"/> before it writes.
+    /// </para>
+    /// </remarks>
+    static virtual bool ValidateOptions => false;
 
     /// <summary>
     /// When true, every invocation records traces and metrics with the same pipeline as <c>run</c>.
