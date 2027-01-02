@@ -241,7 +241,7 @@ return await app.RunAsync();
 
 This repository's `Program.cs` is the same shape and calls `AddExampleConnector`. `ConfigureHost` callbacks run in registration order after the instance, Windows/systemd integration, and health checks, and before file logging and telemetry. A callback can register `ILogFileLocation` to replace the built-in file provider. `builder.GetInstance()` returns the `IInstanceContext`, including from a test that uses `WorkerHostBuilder`. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `help` and `version` do not build a host. `check-config` accepts `--telemetry` and ignores it.
 
-`services.AddValidatedOptions<T>(section)` binds and validates an options section. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed HTTP client with the standard resilience handler. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+`services.AddValidatedOptions<T>(section)` binds and validates an options section. `services.AddRestClient<TClient, TImplementation>(section, jsonContext)` registers an AOT-compatible typed REST client with the standard resilience handler and a source-generated `JsonSerializerContext`. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed `HttpClient` and binds custom options with reflection; it is not for Native AOT or trimming. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
 WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql stay outside that tier because of external reflection dependencies. A Native AOT connector binds a concrete options type in the application project and serializes a command result with `JsonTypeInfo<T>`.
 
@@ -353,16 +353,50 @@ Locally, `command` is `dotnet` and `args` are `["run", "--project", "samples/Exa
 
 ## Add a REST client
 
-1. Add an interface and options that extend `HttpClientEndpointOptions` in the connector (framework options live in `WorkerKit.Abstractions`).
-2. Implement the client with the `HttpClient` constructor parameter only. Do not call `new HttpClient()`.
+Use `AddRestClient` from `WorkerKit.Hosting.Http` for a REST client. It works with Native AOT and trimming.
+
+1. Define the response type and add it to a source-generated `JsonSerializerContext`.
+2. Implement the client with the injected `WorkerRestClient`. Do not call `new HttpClient()`.
 3. Register it:
 
 ```csharp
-services.AddResilientJsonClient<IMyClient, MyClient, MyClientOptions>(
+using System.Text.Json.Serialization;
+using WorkerKit.Hosting.Http;
+
+services.AddRestClient<IMyClient, MyClient>(
+    configuration.GetSection("MyClient"),
+    MyJsonContext.Default);
+
+public interface IMyClient
+{
+    Task<MyResponse> GetAsync(string id, CancellationToken cancellationToken);
+}
+
+public sealed class MyClient(WorkerRestClient restClient) : IMyClient
+{
+    public Task<MyResponse> GetAsync(string id, CancellationToken cancellationToken) =>
+        restClient.GetAsync(
+            "items/" + Uri.EscapeDataString(id),
+            MyJsonContext.Default.MyResponse,
+            cancellationToken);
+}
+
+public sealed record MyResponse(string Id, string Name);
+
+[JsonSerializable(typeof(MyResponse))]
+internal sealed partial class MyJsonContext : JsonSerializerContext;
+```
+
+`AddRestClient` binds the section to `HttpClientEndpointOptions` (in `WorkerKit.Abstractions`) without reflection and validates it on start. Set default values such as `BaseAddress` with its `configureDefaults` callback; configured values override them. For a custom options type that derives from `HttpClientEndpointOptions`, a non-AOT application can use the reflection-based convenience:
+
+```csharp
+services.AddResilientJsonClient<IMyClient, MyHttpClient, MyClientOptions>(
     configuration.GetSection(MyClientOptions.SectionName));
 ```
 
-`AddResilientJsonClient` binds the options section, validates it on start, and attaches `Microsoft.Extensions.Http.Resilience`'s standard handler. Retry uses exponential backoff with jitter. Per-attempt timeout, total timeout, and the circuit breaker come from the `Resilience` object on that client, so two clients can differ. `HttpClient.Timeout` is `InfiniteTimeSpan` because the resilience handler owns both timeouts; the default 100 second client timeout would race them. With `Resilience:Enabled` set to `false`, `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`.
+`AddResilientJsonClient` binds `MyClientOptions` with reflection and injects an `HttpClient` into `TImplementation`, which handles JSON itself. **It is not for Native AOT or trimming.** See [HTTP and AOT REST clients](doc/http-client.md) to compare all four client registrations.
+
+Both methods validate the options on start and attach `Microsoft.Extensions.Http.Resilience`'s standard handler. Retry uses exponential backoff with jitter. Per-attempt timeout, total timeout, and the circuit breaker come from the `Resilience` object on that client, so two clients can differ. `Resilience:TotalRequestTimeoutSeconds` covers the request until its response body has been read, whether `Resilience:Enabled` is `true` or `false`. When retries are disabled with `Resilience:MaxRetryAttempts` set to `0`, the total timeout may be less than or equal to the attempt timeout; the effective attempt timeout is then limited to the total timeout. `HttpClient.Timeout` is `InfiniteTimeSpan` because WorkerKit and the resilience handler own the timeouts; the default 100 second client timeout would race them. With `Resilience:Enabled` set to `false`, `HttpClient.Timeout` is `TotalRequestTimeoutSeconds`.
 
 The Open-Meteo client (`GET https://api.open-meteo.com/v1/forecast?latitude=&longitude=&current=temperature_2m`) is the sample. It needs no API key. Latitude and longitude are optional; the worker skips the call when either is missing.
 
@@ -409,7 +443,7 @@ protected override ScheduleWindow? Window => Nightly;
 
 The hosted loop waits until the next occurrence before each iteration, including the first. `RunIterationAsync` does not wait. A spring-forward gap moves to the first valid minute. An ambiguous local time uses the earlier offset, then the later one.
 
-`AddStreamingClient` registers an `HttpClient` for a large download. It does not add the standard resilience handler, because that handler buffers the body. `HttpClient.Timeout` is infinite. `SendStreamingAsync` uses `HttpCompletionOption.ResponseHeadersRead`. An empty `BaseAddress` leaves `HttpClient.BaseAddress` unset so the caller can pass an absolute URL. `AutomaticDecompression` defaults to true; set it false to receive the raw compressed bytes. `AddResilientJsonClient` still requires `BaseAddress`.
+`AddStreamingClient` registers an `HttpClient` for a large download. It does not add the standard resilience handler, because that handler buffers the body. `HttpClient.Timeout` is infinite. `SendStreamingAsync` uses `HttpCompletionOption.ResponseHeadersRead`. An empty `BaseAddress` leaves `HttpClient.BaseAddress` unset so the caller can pass an absolute URL. `AutomaticDecompression` defaults to true; set it false to receive the raw compressed bytes. `AddRestClient`, `AddWorkerHttpClient`, and `AddResilientJsonClient` require `BaseAddress`. `AddStreamingClient` binds its options with reflection, so it is not for Native AOT or trimming.
 
 ## Outbound MQTT and SMS
 
