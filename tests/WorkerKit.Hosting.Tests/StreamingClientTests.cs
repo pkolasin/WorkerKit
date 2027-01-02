@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // These tests cover the obsolete reflection-based HTTP registrations until they are removed.
+
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;

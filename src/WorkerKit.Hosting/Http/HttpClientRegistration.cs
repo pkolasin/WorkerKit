@@ -383,6 +383,7 @@ public static class HttpClientRegistration
     /// </remarks>
     [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator.")]
     [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]
+    [Obsolete("AddResilientJsonClient binds options with reflection and is not compatible with Native AOT or trimming. Use AddRestClient with a source-generated JsonSerializerContext, and register extra options with AddBoundOptions. To keep injecting HttpClient, use AddWorkerHttpClient(name, section).AddTypedClient<T>().")]
     public static IHttpClientBuilder AddResilientJsonClient<
         TClient,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation,
@@ -480,6 +481,7 @@ public static class HttpClientRegistration
     /// </remarks>
     [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator.")]
     [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]
+    [Obsolete("The generic AddStreamingClient binds options with reflection and is not compatible with Native AOT or trimming. Use AddStreamingClient(name, section) with AddTypedClient, or AddStreamingClient<TClient, TImplementation>(section).")]
     public static IHttpClientBuilder AddStreamingClient<
         TClient,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation,
