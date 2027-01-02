@@ -200,7 +200,7 @@ public sealed class WorkerCommandCatalogTests
     }
 
     [Fact]
-    public async Task Invalid_options_stop_a_connector_command_before_execute()
+    public async Task Invalid_options_stop_a_connector_command_that_opts_in_before_execute()
     {
         ProbeCommand.Reset();
         var previous = Environment.GetEnvironmentVariable("Health__PublisherPeriodSeconds");
@@ -251,6 +251,9 @@ public sealed class WorkerCommandCatalogTests
         };
 
         public static CommandSpec Spec { get; } = new("probe", "Print one value.") { NameOption };
+
+        // Opts in to full startup validation, which custom commands skip by default.
+        public static bool ValidateOptions => true;
 
         private readonly IInstanceContext _instance;
         private readonly ICommandOutput _output;
