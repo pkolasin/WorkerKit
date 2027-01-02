@@ -524,6 +524,153 @@ public static class HttpClientRegistration
     }
 
     /// <summary>
+    /// Registers an AOT-compatible named <see cref="HttpClient"/> for a large download.
+    /// The client does not use the standard resilience handler, because that handler buffers the body so a retry can send it again.
+    /// <see cref="HttpClient.Timeout"/> is infinite. The caller cancels with the request token.
+    /// Connect timeout is <see cref="HttpResilienceOptions.AttemptTimeoutSeconds"/> from <paramref name="section"/>.
+    /// Call <see cref="SendStreamingAsync"/> or <see cref="HttpClient.GetStreamAsync(string, CancellationToken)"/> so the body is not buffered.
+    /// When <see cref="HttpClientEndpointOptions.BaseAddress"/> is null, empty, or white space, <see cref="HttpClient.BaseAddress"/> stays unset
+    /// and the caller passes an absolute URL. <see cref="HttpClientEndpointOptions.AutomaticDecompression"/> defaults to true.
+    /// Resolve the client with <c>IHttpClientFactory.CreateClient(name)</c>, or add a typed client with <c>AddTypedClient</c>.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/> without reflection.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    /// <remarks>
+    /// Options are bound to named <see cref="HttpClientEndpointOptions"/> for <paramref name="name"/>, so they are separate from the options of REST clients.
+    /// Extra properties of a derived options type are not bound; register them with <see cref="OptionsRegistrationExtensions.AddBoundOptions{TOptions}(IServiceCollection, IConfiguration, Action{TOptions, IConfiguration})"/>.
+    /// </remarks>
+    public static IHttpClientBuilder AddStreamingClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section) =>
+        AddStreamingClient(services, name, section, configureDefaults: null, configure: null);
+
+    /// <summary>
+    /// Registers an AOT-compatible named <see cref="HttpClient"/> for a large download, with callbacks that adjust the bound options.
+    /// The client does not use the standard resilience handler, <see cref="HttpClient.Timeout"/> is infinite, and <see cref="HttpClientEndpointOptions.BaseAddress"/> is optional.
+    /// </summary>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="name">Logical client name.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/> without reflection.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <paramref name="name"/>. Resolve the client with <c>IHttpClientFactory.CreateClient(name)</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty, or whitespace.</exception>
+    public static IHttpClientBuilder AddStreamingClient(
+        this IServiceCollection services,
+        string name,
+        IConfiguration section,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(section);
+
+        if (section is IConfigurationSection { Path: { Length: > 0 } path })
+        {
+            services.RememberSection(path);
+        }
+
+        var optionsBuilder = services.AddOptions<StreamingClientEndpointOptions>(name);
+        if (configureDefaults is not null)
+        {
+            optionsBuilder.Configure(configureDefaults);
+        }
+
+        optionsBuilder
+            .Configure(options => HttpClientEndpointOptionsBinder.Bind(section, options))
+            .ValidateOnStart();
+        if (configure is not null)
+        {
+            optionsBuilder.PostConfigure(configure);
+        }
+
+        services.AddSingleton<IOptionsChangeTokenSource<StreamingClientEndpointOptions>>(
+            new ConfigurationChangeTokenSource<StreamingClientEndpointOptions>(name, section));
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<StreamingClientEndpointOptions>>(
+                new StreamingEndpointOptionsValidator()));
+
+        var builder = services.AddHttpClient(name, (serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptionsMonitor<StreamingClientEndpointOptions>>().Get(name);
+            ConfigureClientBase(client, options, requireBaseAddress: false);
+        });
+
+        builder.ConfigurePrimaryHttpMessageHandler(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptionsMonitor<StreamingClientEndpointOptions>>().Get(name);
+            var logger = serviceProvider.GetService<ILoggerFactory>()?.CreateLogger("WorkerKit.Hosting.Http.Tls");
+            return HttpClientTlsHelper.CreatePrimaryHandler(options, logger, name);
+        });
+
+        builder.AddHttpMessageHandler(serviceProvider =>
+        {
+            var monitor = serviceProvider.GetRequiredService<IOptionsMonitor<StreamingClientEndpointOptions>>();
+            return new HttpClientAuthHandler(() => monitor.Get(name));
+        });
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Registers an AOT-compatible typed client <typeparamref name="TClient"/> backed by <typeparamref name="TImplementation"/> for a large download.
+    /// <typeparamref name="TImplementation"/> injects <see cref="HttpClient"/>. The client name is <c>typeof(TClient).Name</c>.
+    /// The client does not use the standard resilience handler, <see cref="HttpClient.Timeout"/> is infinite, and <see cref="HttpClientEndpointOptions.BaseAddress"/> is optional.
+    /// Options are bound from <paramref name="section"/> without reflection.
+    /// </summary>
+    /// <typeparam name="TClient">Client interface or type resolved by callers.</typeparam>
+    /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>. Its constructor receives the named <see cref="HttpClient"/>.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/> without reflection.</param>
+    /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    public static IHttpClientBuilder AddStreamingClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(
+        this IServiceCollection services,
+        IConfiguration section)
+        where TClient : class
+        where TImplementation : class, TClient =>
+        AddStreamingClient<TClient, TImplementation>(services, section, configureDefaults: null, configure: null);
+
+    /// <summary>
+    /// Registers an AOT-compatible typed client <typeparamref name="TClient"/> backed by <typeparamref name="TImplementation"/> for a large download,
+    /// with callbacks that adjust the bound options.
+    /// <typeparamref name="TImplementation"/> injects <see cref="HttpClient"/>. The client name is <c>typeof(TClient).Name</c>.
+    /// </summary>
+    /// <typeparam name="TClient">Client interface or type resolved by callers.</typeparam>
+    /// <typeparam name="TImplementation">Implementation registered for <typeparamref name="TClient"/>. Its constructor receives the named <see cref="HttpClient"/>.</typeparam>
+    /// <param name="services">Service collection to update.</param>
+    /// <param name="section">Configuration section bound to <see cref="HttpClientEndpointOptions"/> without reflection.</param>
+    /// <param name="configureDefaults">Optional callback applied before <paramref name="section"/> is bound, so configured values override it. It runs again on every configuration reload.</param>
+    /// <param name="configure">Optional callback applied after <paramref name="section"/> is bound and before validation.</param>
+    /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
+    public static IHttpClientBuilder AddStreamingClient<
+        TClient,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(
+        this IServiceCollection services,
+        IConfiguration section,
+        Action<HttpClientEndpointOptions>? configureDefaults,
+        Action<HttpClientEndpointOptions>? configure)
+        where TClient : class
+        where TImplementation : class, TClient
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(section);
+
+        var builder = services.AddStreamingClient(typeof(TClient).Name, section, configureDefaults, configure);
+        return builder.AddTypedClient<TClient, TImplementation>();
+    }
+
+    /// <summary>
     /// Sends <paramref name="request"/> and returns the response before the body is read.
     /// The completion option is <see cref="HttpCompletionOption.ResponseHeadersRead"/>, so a large download is not buffered.
     /// The caller disposes the response, which disposes the body stream.
