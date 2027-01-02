@@ -39,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Bulk column CLR type has no IL2078 trimming warning.** `BulkColumn<T>.ClrType` reads from an explicit backing field with the same `DynamicallyAccessedMembers` annotation, because the compiler does not copy the annotation of an auto-property to its backing field. A Native AOT publish with SQLite or PostgreSQL bulk copy no longer reports IL2078. The public API is unchanged.
+
 - **Deterministic queue idle test.** The test for a failing OnIdleAsync callback now runs each iteration with a controlled clock and observes the degraded state before the next successful iteration clears it.
 
 ## [0.4.0-preview] - 2026-12-30
