@@ -6,7 +6,10 @@ public static partial class ContosoBillingConnectorExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         var configuration = builder.Configuration;
-        builder.Services.AddValidatedOptions<SampleWorkerOptions>(configuration.GetSection(SampleWorkerOptions.SectionName));
+        builder.Services.AddBoundOptions<SampleWorkerOptions>(
+            configuration.GetSection(SampleWorkerOptions.SectionName),
+            static (options, section) => section.Bind(options));
+        builder.Services.AddSingleton<IValidateOptions<SampleWorkerOptions>, SampleWorkerOptionsValidator>();
         builder.Services.AddRestClient<ISampleApiClient, SampleApiClient>(
             configuration.GetSection("SampleApi"),
             SampleApiJsonContext.Default,

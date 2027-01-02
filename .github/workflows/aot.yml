@@ -1,0 +1,50 @@
+name: AOT
+
+# Native AOT publish check. Warnings, including IL warnings, fail the job.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  aot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Install the Native AOT toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Publish samples
+        run: |
+          dotnet publish samples/IngestGateway/WorkerKit.Samples.IngestGateway.csproj -c Release -r linux-x64 -p:PublishAot=true --self-contained true -warnaserror -o "$RUNNER_TEMP/aot-ingest" --nologo
+          dotnet publish samples/SpectreDashboard/WorkerKit.Samples.SpectreDashboard.csproj -c Release -r linux-x64 -p:PublishAot=true --self-contained true -warnaserror -o "$RUNNER_TEMP/aot-spectre" --nologo
+          "$RUNNER_TEMP/aot-ingest/WorkerKit.Samples.IngestGateway" version
+          "$RUNNER_TEMP/aot-spectre/WorkerKit.Samples.SpectreDashboard" version
+      - name: Pack the libraries and the connector template
+        run: |
+          for project in WorkerKit.Abstractions WorkerKit.Hosting WorkerKit.Mcp WorkerKit.Testing WorkerKit.Templates; do
+            dotnet pack "src/$project/$project.csproj" -c Release -o "$RUNNER_TEMP/template-feed" --nologo
+          done
+          dotnet new install "$RUNNER_TEMP"/template-feed/WorkerKit.Templates.*.nupkg
+      - name: Publish the generated connector
+        run: |
+          for framework in net10.0 net8.0; do
+            out="$RUNNER_TEMP/connector-$framework"
+            dotnet new workerkit-connector -n Contoso.Billing --framework "$framework" -o "$out"
+            grep -q '<EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>' "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj"
+            # Add the packages built in this run to the generated nuget.config, so restore uses them instead of nuget.org.
+            dotnet nuget add source "$RUNNER_TEMP/template-feed" --name workerkit-local --configfile "$out/nuget.config"
+            grep -q 'workerkit-local' "$out/nuget.config"
+            dotnet publish "$out/src/Contoso.Billing.Host/Contoso.Billing.Host.csproj" -c Release -r linux-x64 -p:PublishAot=true --self-contained true -warnaserror -o "$RUNNER_TEMP/aot-connector-$framework" --nologo
+            "$RUNNER_TEMP/aot-connector-$framework/Contoso.Billing.Host" check-config
+          done
+      - name: Uninstall the connector template
+        if: always()
+        run: dotnet new uninstall WorkerKit.Templates || true

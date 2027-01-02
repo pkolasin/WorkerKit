@@ -26,6 +26,7 @@ internal static partial class LlmsFullGenerator
         "doc/pipeline-and-control.md",
         "doc/cli.md",
         "doc/http-client.md",
+        "doc/aot.md",
         "doc/logging.md",
         "doc/deploy.md",
         "doc/aspnetcore.md",

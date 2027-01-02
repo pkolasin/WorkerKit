@@ -11,7 +11,70 @@
 | JSON | `WorkerRestClient` serializes and deserializes with an explicit `JsonTypeInfo<T>` or the registered source-generated `JsonSerializerContext`. | None built in. Handle JSON yourself, with `JsonTypeInfo<T>` for AOT. | None built in, despite the name. Handle JSON yourself. | None built in. Read the body stream with `SendStreamingAsync` or `GetStreamAsync`. |
 | Resilience and buffering | Standard resilience: retries, attempt and total timeouts, circuit breaker, rate limiting. `WorkerRestClient` reads the whole body. The total timeout covers reading the body. | Same standard resilience pipeline. The resilience handler buffers the body; the default HttpClient call reads it fully. The total timeout covers reading the body. | Same standard resilience pipeline. The resilience handler buffers the body; the default HttpClient call reads it fully. The total timeout covers reading the body. | No resilience handler: no retries, circuit breaker, or total timeout. The body is not buffered when read as a stream. Only the connection timeout applies. |
 | Exception on timeout | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | Polly `TimeoutRejectedException` when resilience is enabled. `TaskCanceledException` with an inner `TimeoutException` when it is disabled. | No total-timeout exception. The caller cancels with the request token. A connection timeout from `AttemptTimeoutSeconds` surfaces as the underlying `HttpClient` error. |
-| When to use | Default choice for JSON REST APIs, including Native AOT. | Custom or non-JSON clients that need the shared pipeline, or extra message handlers. | Existing non-AOT clients, or clients that bind a custom options type. | Large downloads and long transfers. |
+| When to use | Default choice for JSON REST APIs, including Native AOT. | Custom or non-JSON clients that need the shared pipeline, or extra message handlers. | Existing non-AOT clients, or clients that bind a custom options type. | Large downloads and long transfers. The generic overload is obsolete; use the named or typed overloads. |
+
+## Migrating from the reflection-based HTTP clients
+
+`AddResilientJsonClient<TClient, TImplementation, TOptions>` and the generic `AddStreamingClient<TClient, TImplementation, TOptions>` are obsolete since 0.5 and are planned for removal before 1.0. They keep working in 0.5 and report the compiler warning CS0618. Their exception behavior is unchanged while they are obsolete.
+
+### `AddResilientJsonClient` to `AddRestClient`
+
+Before:
+
+```csharp
+services.AddResilientJsonClient<IPartnerClient, PartnerClient, PartnerOptions>(
+    configuration.GetSection("Partner"));
+```
+
+After, with a typed client that injects `WorkerRestClient`:
+
+```csharp
+services.AddRestClient<IPartnerClient, RestPartnerClient>(
+    configuration.GetSection("Partner"),
+    PartnerJsonContext.Default);
+```
+
+To keep injecting `HttpClient`, register a named client and add the typed client:
+
+```csharp
+services.AddWorkerHttpClient("partner", configuration.GetSection("Partner"))
+    .AddTypedClient<IPartnerClient, PartnerClient>();
+```
+
+Differences:
+
+- **Injected type.** `AddResilientJsonClient` injects `HttpClient`. Typed `AddRestClient` injects `WorkerRestClient`, which also exposes `WorkerRestClient.HttpClient`. `AddWorkerHttpClient(...).AddTypedClient<TClient, TImplementation>()` keeps `HttpClient` injection.
+- **Exceptions.** `AddResilientJsonClient` throws the Polly exceptions `TimeoutRejectedException`, `BrokenCircuitException`, and `RateLimiterRejectedException` while resilience is enabled. `AddRestClient` and `AddWorkerHttpClient` translate them: a timeout becomes `TaskCanceledException` with an inner `TimeoutException`, and an open circuit or a rejected rate-limiter lease becomes `HttpRequestException` with the Polly exception in the inner chain. Callers that catch Polly exceptions must change their `catch` blocks.
+- **Options type.** `AddRestClient` and `AddWorkerHttpClient` bind only `HttpClientEndpointOptions`. When `TOptions` adds properties, register the derived type separately with [`AddBoundOptions`](aot.md#binding-options-without-reflection). The configuration keys stay the same when the same section is used. The client injects `IOptionsMonitor<TOptions>` to read the extra properties.
+
+```csharp
+services.AddBoundOptions<PartnerOptions>(
+    configuration.GetSection("Partner"),
+    static (options, section) => section.Bind(options));
+services.AddSingleton<IValidateOptions<PartnerOptions>, PartnerOptionsValidator>();
+services.AddSingleton<IValidateOptions<PartnerOptions>>(
+    new HttpClientEndpointOptionsValidator<PartnerOptions>(requireBaseAddress: true));
+```
+
+- **JSON.** Neither registration serializes JSON. `WorkerRestClient` adds helpers that take a source-generated `JsonTypeInfo<T>`.
+
+### Generic `AddStreamingClient` to the named or typed overloads
+
+The named `AddStreamingClient(name, section)` and the typed `AddStreamingClient<TClient, TImplementation>(section)` bind `HttpClientEndpointOptions` without reflection. They keep the streaming behavior: no resilience handler, infinite `HttpClient.Timeout`, optional `BaseAddress`, TLS, and authentication. Both have an overload with `configureDefaults` and `configure` callbacks.
+
+```csharp
+// Named client, resolved with IHttpClientFactory.CreateClient("download").
+services.AddStreamingClient("download", configuration.GetSection("Download"));
+
+// Named client with a typed client that injects HttpClient.
+services.AddStreamingClient("download", configuration.GetSection("Download"))
+    .AddTypedClient<IDownloadClient, DownloadClient>();
+
+// Typed client named typeof(IDownloadClient).Name.
+services.AddStreamingClient<IDownloadClient, DownloadClient>(configuration.GetSection("Download"));
+```
+
+The new overloads store named `HttpClientEndpointOptions`, separate from the named options of REST clients, so a streaming client without `BaseAddress` stays valid when REST clients are registered too. Extra properties of a derived streaming options type move to `AddBoundOptions`.
 
 ## Native AOT registration (`AddRestClient`)
 

@@ -26,7 +26,7 @@ public static class PipelineShutdownServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.RememberSection(WorkerShutdownOptions.SectionName);
-        services.AddBoundOptions<WorkerShutdownOptions>(
+        OptionsBinding.AddOptionsWithBinder<WorkerShutdownOptions>(services,
             configuration.GetSection(WorkerShutdownOptions.SectionName),
             WorkerShutdownOptionsBinding.Bind);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<WorkerShutdownOptions>, WorkerShutdownOptionsValidator>());

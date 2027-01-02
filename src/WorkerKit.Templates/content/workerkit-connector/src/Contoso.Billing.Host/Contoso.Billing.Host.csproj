@@ -5,6 +5,8 @@
     <Product>Contoso.Billing</Product>
     <UserSecretsId>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</UserSecretsId>
     <WorkerKitEnvPrefix>CONTOSOBILLING</WorkerKitEnvPrefix>
+    <!-- Generates the configuration.Bind calls, so options binding works with Native AOT and trimming. -->
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
   </PropertyGroup>
   <ItemGroup Condition="'$(UseLocalWorkerKit)' == ''">
     <PackageReference Include="WorkerKit.Hosting" />

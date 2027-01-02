@@ -252,9 +252,9 @@ return await app.RunAsync();
 
 This repository's `Program.cs` is the same shape and calls `AddExampleConnector`. `ConfigureHost` callbacks run in registration order after the instance, Windows/systemd integration, and health checks, and before file logging and telemetry. A callback can register `ILogFileLocation` to replace the built-in file provider. `builder.GetInstance()` returns the `IInstanceContext`, including from a test that uses `WorkerHostBuilder`. `run` always records telemetry. A connector command records it when `EnableTelemetry` is true or the invocation passes `--telemetry`. `help` and `version` do not build a host. `check-config` accepts `--telemetry` and ignores it.
 
-`services.AddValidatedOptions<T>(section)` binds and validates an options section. `services.AddRestClient<TClient, TImplementation>(section, jsonContext)` registers an AOT-compatible typed REST client with the standard resilience handler and a source-generated `JsonSerializerContext`. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed `HttpClient` and binds custom options with reflection; it is not for Native AOT or trimming. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+`services.AddValidatedOptions<T>(section)` binds and validates an options section with reflection. `services.AddBoundOptions<T>(section, bind)` binds an options section without reflection, for Native AOT. `services.AddRestClient<TClient, TImplementation>(section, jsonContext)` registers an AOT-compatible typed REST client with the standard resilience handler and a source-generated `JsonSerializerContext`. `services.AddResilientJsonClient<TClient, TImplementation, TOptions>(section)` registers a typed `HttpClient` and binds custom options with reflection; it is not for Native AOT or trimming. `services.AddQueueWorker<TWorker, TPayload, THandler>(configuration, name)` registers named queue options, a scoped handler, and the hosted worker. `services.AddScheduledWorker<TWorker>(configuration, name)` registers named `ScheduledWorkerOptions` from `Scheduled:{name}` and the hosted worker. Register `IWorkQueue<T>` first, or call `AddInMemoryQueueWorker` for the sample queue. `builder.AddTelemetrySource(name)` adds an `ActivitySource` and meter. `AddActivitySource` and `AddMeter` register those names separately, including after `AddWorkerDefaults`. Telemetry subscribes to those names, and exports them when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
-WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. WorkerKit.Logging.Serilog, WorkerKit.Soap, and current WorkerKit.Sql stay outside that tier because of external reflection dependencies. A Native AOT connector binds a concrete options type in the application project and serializes a command result with `JsonTypeInfo<T>`.
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing set `IsAotCompatible` and must build with zero IL2xxx/IL3xxx warnings. The [SQL packages](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql) for PostgreSQL and SQLite are AOT-compatible, including bulk copy. Queue payloads need a source-generated `JsonTypeInfo<T>`. WorkerKit.Logging.Serilog, WorkerKit.Soap, and WorkerKit.Sql.SqlServer stay outside that tier because of external reflection dependencies. A Native AOT connector binds options with `AddBoundOptions` and the configuration binding generator, and serializes a command result with `JsonTypeInfo<T>`.
 
 ### Add a worker
 
@@ -1159,7 +1159,70 @@ Instance options, `--telemetry`, and `--json` are recursive on the root command,
 | JSON | `WorkerRestClient` serializes and deserializes with an explicit `JsonTypeInfo<T>` or the registered source-generated `JsonSerializerContext`. | None built in. Handle JSON yourself, with `JsonTypeInfo<T>` for AOT. | None built in, despite the name. Handle JSON yourself. | None built in. Read the body stream with `SendStreamingAsync` or `GetStreamAsync`. |
 | Resilience and buffering | Standard resilience: retries, attempt and total timeouts, circuit breaker, rate limiting. `WorkerRestClient` reads the whole body. The total timeout covers reading the body. | Same standard resilience pipeline. The resilience handler buffers the body; the default HttpClient call reads it fully. The total timeout covers reading the body. | Same standard resilience pipeline. The resilience handler buffers the body; the default HttpClient call reads it fully. The total timeout covers reading the body. | No resilience handler: no retries, circuit breaker, or total timeout. The body is not buffered when read as a stream. Only the connection timeout applies. |
 | Exception on timeout | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | `TaskCanceledException` with an inner `TimeoutException`, whether resilience is enabled or disabled. | Polly `TimeoutRejectedException` when resilience is enabled. `TaskCanceledException` with an inner `TimeoutException` when it is disabled. | No total-timeout exception. The caller cancels with the request token. A connection timeout from `AttemptTimeoutSeconds` surfaces as the underlying `HttpClient` error. |
-| When to use | Default choice for JSON REST APIs, including Native AOT. | Custom or non-JSON clients that need the shared pipeline, or extra message handlers. | Existing non-AOT clients, or clients that bind a custom options type. | Large downloads and long transfers. |
+| When to use | Default choice for JSON REST APIs, including Native AOT. | Custom or non-JSON clients that need the shared pipeline, or extra message handlers. | Existing non-AOT clients, or clients that bind a custom options type. | Large downloads and long transfers. The generic overload is obsolete; use the named or typed overloads. |
+
+### Migrating from the reflection-based HTTP clients
+
+`AddResilientJsonClient<TClient, TImplementation, TOptions>` and the generic `AddStreamingClient<TClient, TImplementation, TOptions>` are obsolete since 0.5 and are planned for removal before 1.0. They keep working in 0.5 and report the compiler warning CS0618. Their exception behavior is unchanged while they are obsolete.
+
+#### `AddResilientJsonClient` to `AddRestClient`
+
+Before:
+
+```csharp
+services.AddResilientJsonClient<IPartnerClient, PartnerClient, PartnerOptions>(
+    configuration.GetSection("Partner"));
+```
+
+After, with a typed client that injects `WorkerRestClient`:
+
+```csharp
+services.AddRestClient<IPartnerClient, RestPartnerClient>(
+    configuration.GetSection("Partner"),
+    PartnerJsonContext.Default);
+```
+
+To keep injecting `HttpClient`, register a named client and add the typed client:
+
+```csharp
+services.AddWorkerHttpClient("partner", configuration.GetSection("Partner"))
+    .AddTypedClient<IPartnerClient, PartnerClient>();
+```
+
+Differences:
+
+- **Injected type.** `AddResilientJsonClient` injects `HttpClient`. Typed `AddRestClient` injects `WorkerRestClient`, which also exposes `WorkerRestClient.HttpClient`. `AddWorkerHttpClient(...).AddTypedClient<TClient, TImplementation>()` keeps `HttpClient` injection.
+- **Exceptions.** `AddResilientJsonClient` throws the Polly exceptions `TimeoutRejectedException`, `BrokenCircuitException`, and `RateLimiterRejectedException` while resilience is enabled. `AddRestClient` and `AddWorkerHttpClient` translate them: a timeout becomes `TaskCanceledException` with an inner `TimeoutException`, and an open circuit or a rejected rate-limiter lease becomes `HttpRequestException` with the Polly exception in the inner chain. Callers that catch Polly exceptions must change their `catch` blocks.
+- **Options type.** `AddRestClient` and `AddWorkerHttpClient` bind only `HttpClientEndpointOptions`. When `TOptions` adds properties, register the derived type separately with [`AddBoundOptions`](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#binding-options-without-reflection). The configuration keys stay the same when the same section is used. The client injects `IOptionsMonitor<TOptions>` to read the extra properties.
+
+```csharp
+services.AddBoundOptions<PartnerOptions>(
+    configuration.GetSection("Partner"),
+    static (options, section) => section.Bind(options));
+services.AddSingleton<IValidateOptions<PartnerOptions>, PartnerOptionsValidator>();
+services.AddSingleton<IValidateOptions<PartnerOptions>>(
+    new HttpClientEndpointOptionsValidator<PartnerOptions>(requireBaseAddress: true));
+```
+
+- **JSON.** Neither registration serializes JSON. `WorkerRestClient` adds helpers that take a source-generated `JsonTypeInfo<T>`.
+
+#### Generic `AddStreamingClient` to the named or typed overloads
+
+The named `AddStreamingClient(name, section)` and the typed `AddStreamingClient<TClient, TImplementation>(section)` bind `HttpClientEndpointOptions` without reflection. They keep the streaming behavior: no resilience handler, infinite `HttpClient.Timeout`, optional `BaseAddress`, TLS, and authentication. Both have an overload with `configureDefaults` and `configure` callbacks.
+
+```csharp
+// Named client, resolved with IHttpClientFactory.CreateClient("download").
+services.AddStreamingClient("download", configuration.GetSection("Download"));
+
+// Named client with a typed client that injects HttpClient.
+services.AddStreamingClient("download", configuration.GetSection("Download"))
+    .AddTypedClient<IDownloadClient, DownloadClient>();
+
+// Typed client named typeof(IDownloadClient).Name.
+services.AddStreamingClient<IDownloadClient, DownloadClient>(configuration.GetSection("Download"));
+```
+
+The new overloads store named `HttpClientEndpointOptions`, separate from the named options of REST clients, so a streaming client without `BaseAddress` stays valid when REST clients are registered too. Extra properties of a derived streaming options type move to `AddBoundOptions`.
 
 ### Native AOT registration (`AddRestClient`)
 
@@ -1433,6 +1496,81 @@ Configure `Tls` under the same endpoint section:
 
 - `samples/OpenMeteo`: typed AOT REST client (`OpenMeteoClient`) using `OpenMeteoJsonContext`, `AddRestClient`, and structured query parameters.
 - `samples/Outbound`: `TwilioSmsSender` using `AddRestClient`, `Auth` (`Basic`), and `WorkerRestClient.PostFormAsync`, with `Sms:Http` `Auth` and `Tls` configuration in `appsettings.json`.
+
+
+---
+
+<!-- source: doc/aot.md -->
+
+## Native AOT and trimming
+
+WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Mcp, WorkerKit.Sql, WorkerKit.Sql.PostgreSql, WorkerKit.Sql.Sqlite, and WorkerKit.Testing set `IsAotCompatible`. A few public APIs in these packages still use reflection. They are annotated with `RequiresUnreferencedCode` and `RequiresDynamicCode`, so a Native AOT publish reports IL2026 and IL3050 at each call. This page lists them and their replacements.
+
+### Reflection-based public APIs
+
+| API | Package | Status | Replacement |
+| --- | --- | --- | --- |
+| `AddValidatedOptions<TOptions>` | WorkerKit.Hosting | Reflection binding and data-annotation validation | `AddBoundOptions<TOptions>` with an application bind delegate and an `IValidateOptions<TOptions>` |
+| `AddResilientJsonClient<TClient, TImplementation, TOptions>` | WorkerKit.Hosting | Obsolete since 0.5. Reflection options binding | `AddRestClient` with a source-generated `JsonSerializerContext`; extra options through `AddBoundOptions` |
+| `AddStreamingClient<TClient, TImplementation, TOptions>` | WorkerKit.Hosting | Obsolete since 0.5. Reflection options binding | `AddStreamingClient(name, section)` with `AddTypedClient`, or `AddStreamingClient<TClient, TImplementation>(section)` |
+
+`ReflectionOptionsBinder` is internal and is used only by `AddValidatedOptions`.
+
+See [Migrating from the reflection-based HTTP clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md#migrating-from-the-reflection-based-http-clients).
+
+### SQL
+
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite set `IsAotCompatible` and are AOT-compatible, including bulk copy:
+
+- Queue payloads need a source-generated `JsonTypeInfo<T>`: register `AddSqlWorkQueue<T>(jsonTypeInfo, configure)`. The SQL packages do not use an object mapper such as Dapper; `BulkColumn<T>` reads values with a caller-supplied selector.
+- None of the SQL packages marks an API `RequiresUnreferencedCode` or `RequiresDynamicCode`. The constructor, `ClrType` property, and `For` method of `BulkColumn<T>` carry `DynamicallyAccessedMembers(PublicFields | PublicProperties)`, which preserves those members for the SQL Server bulk stage writer.
+
+WorkerKit.Sql.SqlServer is outside the AOT tier because Microsoft.Data.SqlClient reports trimming and AOT warnings.
+
+### Packages outside the AOT tier
+
+| Package | Notes |
+| --- | --- |
+| WorkerKit.Hosting.AspNetCore | `IsAotCompatible` is not set. |
+| WorkerKit.Logging.Serilog | External reflection dependencies in Serilog configuration. |
+| WorkerKit.Soap | Not documented as AOT-compatible. |
+| WorkerKit.Sql.SqlServer | Not AOT-compatible because of Microsoft.Data.SqlClient. |
+| WorkerKit.Templates | Template package, not a runtime library. |
+
+### Binding options without reflection
+
+`AddBoundOptions<TOptions>` calls the bind delegate, validates on start, reloads when configuration changes, and records the section so `check-config` lists its keys. It does not validate data annotations by itself. Register an `IValidateOptions<TOptions>`, preferably a source-generated `[OptionsValidator]` partial class, and enable the configuration binding generator in the application project:
+
+```xml
+<PropertyGroup>
+  <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+</PropertyGroup>
+```
+
+```csharp
+services.AddBoundOptions<PartnerOptions>(
+    configuration.GetSection("Partner"),
+    static (options, section) => section.Bind(options));
+services.AddSingleton<IValidateOptions<PartnerOptions>, PartnerOptionsValidator>();
+
+[OptionsValidator]
+public sealed partial class PartnerOptionsValidator : IValidateOptions<PartnerOptions>;
+```
+
+Without the binding generator, `configuration.Bind(options)` itself uses reflection and reports IL2026 and IL3050.
+
+The generated validator reports SYSLIB1212 when a member type has validation annotations and the member has no `[ValidateObjectMembers]`, for example `HttpClientEndpointOptions.Resilience`. This is a compiler warning, not an IL warning. Endpoint rules are already checked by `HttpClientEndpointOptionsValidator<TOptions>`, which a derived HTTP options type can register as well:
+
+```csharp
+services.AddSingleton<IValidateOptions<PartnerOptions>>(
+    new HttpClientEndpointOptionsValidator<PartnerOptions>(requireBaseAddress: true));
+```
+
+The `workerkit-connector` template binds `SampleWorkerOptions` this way and enables the binding generator.
+
+### AOT publish check
+
+The `AOT` workflow publishes the generated connector template, `samples/IngestGateway`, and `samples/SpectreDashboard` for linux-x64 with Native AOT and treats warnings as errors. The manual macOS workflow publishes `samples/IngestGateway` for osx-arm64.
 
 
 ---
@@ -2297,7 +2435,7 @@ The same shape is used by the samples in the repository, for example [samples/Ex
 - **Hosting and operations:** instance directories, single-instance lock, Windows Service and systemd integration, health checks, the loopback health endpoint and `/status`, and `health.json` / `workers.json` in the instance directory.
 - **Logging and telemetry:** Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`), and OpenTelemetry traces, metrics, and logs. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Optional Serilog writers are in `WorkerKit.Logging.Serilog`.
 - **HTTP:** the AOT-compatible `AddRestClient` (`WorkerRestClient`, with a source-generated `JsonSerializerContext`) and `AddWorkerHttpClient`. `AddResilientJsonClient` and `AddStreamingClient` bind options with reflection and are not for Native AOT or trimming.
-- **Options:** `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project. This package sets `IsAotCompatible`.
+- **Options:** `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT application uses `AddBoundOptions` with the configuration binding generator and a generated `[OptionsValidator]`. `AddResilientJsonClient` and the generic `AddStreamingClient` are obsolete; see the [Native AOT guide](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md). This package sets `IsAotCompatible`.
 - **Deploy:** `dotnet publish` of a connector copies `deploy/` scripts and writes `workerkit.app.json` (opt out with `-p:WorkerKitDeployScripts=false`).
 
 ### Target frameworks
@@ -2526,7 +2664,7 @@ builder.Services.AddWorkerKitPostgreSql();
 }
 ```
 
-WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible. WorkerKit.Sql.SqlServer is not, because it depends on Microsoft.Data.SqlClient.
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible, including bulk copy. Queue payloads need a source-generated `JsonTypeInfo<T>`. See [Native AOT and trimming](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql). WorkerKit.Sql.SqlServer is not AOT-compatible, because it depends on Microsoft.Data.SqlClient.
 
 ### Dialect
 
@@ -2578,7 +2716,7 @@ Repository: https://github.com/pkolasin/WorkerKit
 
 ## Package WorkerKit.Sql.PostgreSql
 
-WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is AOT-compatible and uses Npgsql 10.0.3.
+WorkerKit.Sql.PostgreSql is the PostgreSQL provider for WorkerKit.Sql, including the durable `SqlWorkQueue<T>`. Call `AddWorkerKitPostgreSql` from the connector. The package is [AOT-compatible](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql), including bulk copy, and uses Npgsql 10.0.3.
 
 `PostgreSqlOptions.Timezone` defaults to `UTC` and is applied when the connection string does not already set `Timezone`.
 
@@ -2602,7 +2740,7 @@ Repository: https://github.com/pkolasin/WorkerKit
 
 ## Package WorkerKit.Sql.Sqlite
 
-WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is AOT-compatible and uses Microsoft.Data.Sqlite 10.0.16.
+WorkerKit.Sql.Sqlite is the SQLite provider for WorkerKit.Sql, including a local durable `SqlWorkQueue<T>` on single-node disk. Call `AddWorkerKitSqlite` from the connector. The package is [AOT-compatible](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql), including bulk copy, and uses Microsoft.Data.Sqlite 10.0.16.
 
 SQLite is single-writer. Use it for a local disk on one node or an edge connector. Do not put the database file on a shared network drive. Claim SQL aliases the queue table as `target`. Insert-if-missing and bulk upserts use `ON CONFLICT`.
 
@@ -2787,7 +2925,8 @@ Rules that are easy to get wrong:
 - All workers derive from `WorkerBase`: subclass `PeriodicWorker`, `ScheduledWorker`, `QueueWorker<T>`, `BatchQueueWorker<T>`, or `ContinuousWorker` (long-running loops with `WorkerRestartPolicy` and `ActivityWatchdogOptions`, which only `ContinuousWorker` has). Take scoped services from the iteration's `IServiceProvider`, not the constructor. Every `WorkerBase` reports status and registers with `IWorkerController`, so `workers`, `workers pause|resume|restart|stop|start <name>`, and local IPC work for all five kinds.
 - For several named instances from configuration, register factories with `AddConfiguredWorkers` (the factory returns a `WorkerBase`) and list them under `Workers:Instances`. A module can list its type names in `IWorkerModule.WorkerTypes`.
 - For an in-process pipeline use `BoundedMemoryQueue<T>` (single active batch consumer; `PeekBatchAsync` supports `waitTimeout`) with `MessageRouter<T>` for fan-out; for competing consumers use `InMemoryWorkQueue<T>` or `SqlWorkQueue<T>` (enable `QueueWorkerOptions.AutoRenewLease` with `MaxRenewalDuration` for long jobs, or call `WorkQueueBatch<T>.RenewLeaseAsync` / `IWorkQueue<T>.RenewLeaseBatchAsync` manually; handlers must stay idempotent and must not renew manually when `AutoRenewLease` is on). Use `QueueWorker<T>` for per-item `IWorkItemHandler<T>` processing or `BatchQueueWorker<T>` (`AddBatchQueueWorker`) for whole-batch `ProcessBatchAsync` over either `IWorkQueue<T>` or `IBatchMessageQueue<T>` (cursor-based `AcknowledgeAsync`/`DeadLetterAsync`/`ReleaseRemainingAsync`); both support `QueueWorkerOptions.IdleTimeout`/`IdleMode` with `OnIdleAsync`.
-- Bind a concrete options type by hand for Native AOT. Serialize a command result with `JsonTypeInfo<T>`.
+- For Native AOT, use WorkerKit.Sql with WorkerKit.Sql.PostgreSql or WorkerKit.Sql.Sqlite, including for bulk copy, and register queue payloads with a source-generated `JsonTypeInfo<T>`. WorkerKit.Sql.SqlServer is not AOT-compatible.
+- Bind options with `AddBoundOptions` and the configuration binding generator, and validate them with a generated `[OptionsValidator]`, for Native AOT. Serialize a command result with `JsonTypeInfo<T>`.
 - After a command change, regenerate `doc/cli.md` and keep `CliReference.AssertUpToDate` green.
 - `run` records telemetry. Export happens only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 

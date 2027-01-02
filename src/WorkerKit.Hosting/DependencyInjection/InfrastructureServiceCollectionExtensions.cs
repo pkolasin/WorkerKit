@@ -51,19 +51,19 @@ public static class InfrastructureServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.RememberSection(HealthOptions.SectionName);
-        services.AddBoundOptions<HealthOptions>(configuration.GetSection(HealthOptions.SectionName), OptionsBinding.Bind);
+        OptionsBinding.AddOptionsWithBinder<HealthOptions>(services, configuration.GetSection(HealthOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<HealthOptions>, HealthOptionsValidator>();
         services.RememberSection(DataOptions.SectionName);
-        services.AddBoundOptions<DataOptions>(configuration.GetSection(DataOptions.SectionName), OptionsBinding.Bind);
+        OptionsBinding.AddOptionsWithBinder<DataOptions>(services, configuration.GetSection(DataOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<DataOptions>, DataOptionsValidator>();
         services.RememberSection(LogFileOptions.SectionName);
-        services.AddBoundOptions<LogFileOptions>(configuration.GetSection(LogFileOptions.SectionName), OptionsBinding.Bind);
+        OptionsBinding.AddOptionsWithBinder<LogFileOptions>(services, configuration.GetSection(LogFileOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<LogFileOptions>, LogFileOptionsValidator>();
         services.RememberSection(InstanceOptions.SectionName);
-        services.AddBoundOptions<InstanceOptions>(configuration.GetSection(InstanceOptions.SectionName), OptionsBinding.Bind);
+        OptionsBinding.AddOptionsWithBinder<InstanceOptions>(services, configuration.GetSection(InstanceOptions.SectionName), OptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<InstanceOptions>, InstanceOptionsValidator>();
         services.RememberSection(IpcOptions.SectionName);
-        services.AddBoundOptions<IpcOptions>(configuration.GetSection(IpcOptions.SectionName), IpcOptionsBinding.Bind);
+        OptionsBinding.AddOptionsWithBinder<IpcOptions>(services, configuration.GetSection(IpcOptions.SectionName), IpcOptionsBinding.Bind);
         services.AddSingleton<IValidateOptions<IpcOptions>, IpcOptionsValidator>();
 
         services.AddSingleton(TimeProvider.System);
