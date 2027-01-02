@@ -39,8 +39,8 @@ public sealed class SamplePollingWorker : PeriodicWorker
         }
 
         var client = services.GetRequiredService<ISampleApiClient>();
-        var body = await client.GetAsync(id.Trim(), cancellationToken).ConfigureAwait(false);
-        Logger.LogInformation("Sample fetched {Id} ({Length} characters)", id.Trim(), body.Length);
+        var item = await client.GetAsync(id.Trim(), cancellationToken).ConfigureAwait(false);
+        Logger.LogInformation("Sample fetched {Id} ({Name})", id.Trim(), item.Name);
         return 1;
     }
 }

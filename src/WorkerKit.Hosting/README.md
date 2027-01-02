@@ -84,7 +84,7 @@ The same shape is used by the samples in the repository, for example [samples/Ex
 - **CLI:** built-in `run`, `check-config`, `health`, `modules`, `workers`, `version`, and `help`. Commands implement `IWorkerCommand` with a static `CommandSpec`, which is mapped to System.CommandLine without reflection. `--json` writes one document to standard output. Agent exposure is opt-in through `CommandSpec.ForAgents`.
 - **Hosting and operations:** instance directories, single-instance lock, Windows Service and systemd integration, health checks, the loopback health endpoint and `/status`, and `health.json` / `workers.json` in the instance directory.
 - **Logging and telemetry:** Microsoft.Extensions.Logging console provider, built-in compact JSON file logger (`LogFile`), and OpenTelemetry traces, metrics, and logs. Export stays off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Optional Serilog writers are in `WorkerKit.Logging.Serilog`.
-- **HTTP:** `AddResilientJsonClient`, `AddStreamingClient`, and the AOT-compatible `AddRestClient` (`WorkerRestClient`).
+- **HTTP:** the AOT-compatible `AddRestClient` (`WorkerRestClient`, with a source-generated `JsonSerializerContext`) and `AddWorkerHttpClient`. `AddResilientJsonClient` and `AddStreamingClient` bind options with reflection and are not for Native AOT or trimming.
 - **Options:** `AddValidatedOptions` binds an arbitrary options type with reflection. A Native AOT application binds a concrete options type in the application project. This package sets `IsAotCompatible`.
 - **Deploy:** `dotnet publish` of a connector copies `deploy/` scripts and writes `workerkit.app.json` (opt out with `-p:WorkerKitDeployScripts=false`).
 

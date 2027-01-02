@@ -371,8 +371,15 @@ public static class HttpClientRegistration
     /// <returns>The HTTP client builder for <typeparamref name="TClient"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="section"/> is null.</exception>
     /// <remarks>
+    /// <para>
+    /// This method is not compatible with Native AOT or trimming.
     /// Options binding uses <see cref="OptionsRegistrationExtensions.AddValidatedOptions{TOptions}"/>, which reflects over <typeparamref name="TOptions"/>.
-    /// For Native AOT without reflection, use <see cref="AddRestClient(IServiceCollection, string, IConfiguration, JsonSerializerContext?)"/>.
+    /// </para>
+    /// <para>
+    /// Use <see cref="AddRestClient(IServiceCollection, string, IConfiguration, JsonSerializerContext?)"/> or
+    /// <see cref="AddRestClient{TClient, TImplementation}(IServiceCollection, IConfiguration, JsonSerializerContext?)"/>
+    /// with a source-generated <see cref="JsonSerializerContext"/> instead.
+    /// </para>
     /// </remarks>
     [RequiresUnreferencedCode("Binding and data-annotation validation reflect over TOptions. For Native AOT, bind a concrete options type in the application with the configuration binding generator.")]
     [RequiresDynamicCode("Binding configuration to an arbitrary options type may require runtime code generation.")]

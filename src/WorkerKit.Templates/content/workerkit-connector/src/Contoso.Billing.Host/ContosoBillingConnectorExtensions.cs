@@ -7,8 +7,15 @@ public static partial class ContosoBillingConnectorExtensions
         ArgumentNullException.ThrowIfNull(builder);
         var configuration = builder.Configuration;
         builder.Services.AddValidatedOptions<SampleWorkerOptions>(configuration.GetSection(SampleWorkerOptions.SectionName));
-        builder.Services.AddResilientJsonClient<ISampleApiClient, SampleApiClient, SampleApiOptions>(
-            configuration.GetSection(SampleApiOptions.SectionName));
+        builder.Services.AddRestClient<ISampleApiClient, SampleApiClient>(
+            configuration.GetSection("SampleApi"),
+            SampleApiJsonContext.Default,
+            configureDefaults: static options =>
+            {
+                options.BaseAddress = "https://example.invalid/api/";
+                options.UserAgent = "Contoso.Billing/1.0";
+            },
+            configure: null);
         builder.Services.AddHostedService<SamplePollingWorker>();
         builder.Services.AddScoped<SampleHandler>();
         AddSampleQueue(builder);
