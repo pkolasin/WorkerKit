@@ -178,9 +178,9 @@ docker run --rm -v D:\ws\instance:/instance -e WORKERKITEXAMPLE_INSTANCE=east wo
 
 A named volume inherits the image ownership (uid 1654). A bind mount keeps the host directory's ownership, so that directory has to be writable by uid 1654. One container is one instance. The `run` lock also stops two containers from sharing a volume on a local disk; `flock` is not reliable on SMB or NFS. `docker run workerkit-example check-config` overrides the image `CMD` and prints the instance directory.
 
-#### Windows Service and systemd
+#### Windows Service, systemd, and macOS
 
-`dotnet publish` writes `workerkit.app.json` and `deploy/` next to the app. The scripts read every name from that file. For this example the service is `WorkerKitExample`, the Windows install path is `C:\Program Files\WorkerKitExample`, and the Linux install path is `/opt/worker-kit-example`. Install, update, uninstall, `-HealthListenUrl`, and the virtual-account URL reservation are in [doc/deploy.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md). `-p:WorkerKitDeployScripts=false` skips the copy.
+`dotnet publish` writes `workerkit.app.json` and `deploy/` next to the app. The scripts read every name from that file. For this example the service is `WorkerKitExample`, the Windows install path is `C:\Program Files\WorkerKitExample`, and the Linux install path is `/opt/worker-kit-example`. Install, update, uninstall, `-HealthListenUrl`, and the virtual-account URL reservation are in [doc/deploy.md](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md). Experimental macOS launchd scripts are in the same document. `-p:WorkerKitDeployScripts=false` skips the copy.
 
 `AddWindowsService` registers the SCM lifetime when the process is started by the Service Control Manager. The binary path includes `run`. With no command the executable also starts the host. The Windows service name is `WorkerKitExample` for instance `default` and `WorkerKitExample-<name>` otherwise.
 
@@ -1656,6 +1656,51 @@ sudo systemctl daemon-reload
 ```
 
 `--install-dir` on `install.sh` and `update.sh` overrides the manifest path. `install.sh --dry-run` prints the `useradd` and `systemctl` steps.
+
+### macOS (experimental)
+
+macOS support is experimental until it has been verified on a real Mac. The manual macOS workflow (.github/workflows/macos.yml) runs the build, tests, publishing, and launchd smoke tests on a macOS runner. `dotnet publish` also writes `deploy/launchd/`: `install.sh`, `update.sh`, `uninstall.sh`, `workerkit-app.sh`, and two plist templates named after the kebab name. The scripts are written for the Bash 3.2 that ships with macOS. They read names from `workerkit.app.json`. macOS has no separate manifest paths, so the install directory defaults to `linuxInstallPath` (`/opt/<kebab>`) and named instances default to `linuxInstancesRoot` (`/var/lib/<kebab>`). The runtime default instances root on macOS is the same Linux path. The plist always passes `--instance-dir`, so the job does not depend on the process working directory.
+
+launchd has no readiness protocol like systemd `Type=notify`. The process stays in the foreground, and launchd stops it with `SIGTERM`. The host lifetime already handles `SIGTERM`. The generated plist sets `ExitTimeOut` to 45 seconds, which is longer than the default `HostOptions:ShutdownTimeout` of 30 seconds. If you raise `ShutdownTimeout`, raise `ExitTimeOut` above it. `RunAtLoad` starts the job when it is loaded. `KeepAlive` with `SuccessfulExit` false restarts the job after a non-zero exit, and not after exit code 0.
+
+A LaunchDaemon in `/Library/LaunchDaemons` starts at boot, before anyone logs in. It runs as the user in `UserName`, which must be an existing non-privileged account. The scripts refuse `--user root`. A LaunchAgent in `~/Library/LaunchAgents` is for development: it starts when that user logs in and stops when the user logs out. Pass `--agent` for that mode.
+
+Publish for Apple silicon. A framework-dependent publish needs the .NET runtime on the Mac. launchd does not inherit the environment of your shell. If .NET is not in the default location, run the installer with DOTNET_ROOT set to that directory; install.sh writes it into the plist. With sudo, pass it explicitly, for example sudo DOTNET_ROOT=/path/to/dotnet ./deploy/launchd/install.sh --user worker-kit-example. The service account must be able to read and execute files in that directory. A self-contained publish does not. Native AOT for `osx-arm64` must be published on a Mac, because Native AOT cannot cross-compile to another operating system. ExampleHost includes SQL Server and reflection-based configuration binding and is not a Native AOT host. An AOT-compatible sample is `samples/IngestGateway/WorkerKit.Samples.IngestGateway.csproj`.
+
+```bash
+dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained true -o /tmp/workerkit-example
+sudo /tmp/workerkit-example/deploy/launchd/install.sh --publish-dir /tmp/workerkit-example --user worker-kit-example
+```
+
+Create the service account before installing the daemon. `install.sh` without `--publish-dir` expects the binaries to already be in the install directory. `--install-dir` and `--instances-root` override the manifest paths. `--instance ares` installs a named instance. `--dry-run` prints the planned steps and the rendered plist, and does not call `launchctl`.
+
+```bash
+./deploy/launchd/install.sh --agent --install-dir "$HOME/worker-kit-example" --dry-run
+sudo ./deploy/launchd/install.sh --instance ares --user worker-kit-example
+```
+
+The default instance stores configuration, logs, and data in the install directory. A named instance stores them in `<instances-root>/<instance>`. The plist writes launchd stdout and stderr to `<instance>/logs/launchd-stdout.log` and `launchd-stderr.log`. Those files are not rotated by launchd. The rolling WorkerKit log remains `<instance>/logs/worker-YYYYMMDD.json`. `Umask` is 23 (octal 027), so new files are not world-readable.
+
+For a LaunchDaemon, the install directory and its binaries are owned by root. The default instance creates its lock file, PID file, control socket, and status files directly in that directory, so `install.sh` adds a macOS ACL that lets the service account create those files and delete the files it creates. The service account cannot delete or replace the application files. The logs, data, and temp directories and `appsettings*.json` are owned by the service account, and `update.sh` keeps their owners.
+
+Update copies a new publish directory over the install directory, keeps `appsettings*.json`, `logs`, `data`, and `temp`, and reloads jobs that were loaded. It refuses instance `default` unless `--default-instance` is set, matching the systemd update script.
+
+```bash
+sudo /opt/worker-kit-example/deploy/launchd/update.sh /tmp/workerkit-example --default-instance
+```
+
+Uninstall unloads the job and removes its plist. Configuration and data stay unless `--purge` is set.
+
+```bash
+sudo ./deploy/launchd/uninstall.sh --instance ares
+sudo ./deploy/launchd/uninstall.sh --purge
+```
+
+The scripts may check a code signature with `codesign --verify`. They do not sign the app, do not replace a signature with an ad-hoc signature, and do not remove the quarantine attribute. Sign every native binary with a Developer ID certificate, enable the hardened runtime, and notarize the archive before distribution. A download that is still quarantined is checked by Gatekeeper. Approve it through the normal macOS prompt, or build it locally.
+
+Docker on a Mac runs Linux containers in a virtual machine. That is useful when the same image is used on Linux, but the container does not see a model server bound to `127.0.0.1` on the Mac, and GPU access stays on the host. For a long-running worker next to a local model, prefer the native launchd job. Put instance data on a mounted volume when using Docker, as described for Linux containers.
+
+Verified on a macOS CI runner: Bash 3.2, `plutil -lint` on the rendered plist, framework-dependent and Native AOT `osx-arm64` publishing, and installing, stopping with `SIGTERM`, and uninstalling a LaunchAgent and a default-instance LaunchDaemon, including a LaunchDaemon update. Still unverified on a real Mac: LaunchDaemon start before login, LaunchAgent start after login, named instances, restart after a non-zero exit, forced termination after `ExitTimeOut`, signing, notarization, and Gatekeeper.
 
 
 ---

@@ -11,7 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Bulk column types preserve public fields and properties.** `BulkColumn<T>.ClrType`, its constructor parameter, and `BulkColumn<T>.For<TValue>` declare the trimming requirements of the SQL Server bulk stage writer, removing IL2072.
+
 - **A total-only HTTP timeout is allowed when retries are disabled.** When `Resilience:MaxRetryAttempts` is 0, `TotalRequestTimeoutSeconds` may be less than or equal to `AttemptTimeoutSeconds`. If the attempt timeout is longer than the total timeout, the effective attempt timeout is clamped to the total timeout. When retries are enabled, the total timeout must still be greater than the attempt timeout. The circuit-breaker sampling rule is unchanged. Configurations that were valid before remain valid.
+
+### Added
+
+- **Experimental macOS launchd deployment.** `dotnet publish` writes `deploy/launchd/` with install, update, and uninstall scripts and plist templates. A LaunchDaemon runs as a non-privileged `UserName`. `--agent` installs a LaunchAgent for the current user. The plist passes `--instance-dir`, sets `ExitTimeOut` to 45 seconds, and restarts only after a non-zero exit. Update and uninstall keep configuration and data unless `--purge` is set. The scripts do not sign binaries or remove quarantine. The macOS installer records `DOTNET_ROOT` from the installing shell when it is set. See [doc/deploy.md](doc/deploy.md).
+
+### Fixed
+
+- **Deterministic queue idle test.** The test for a failing OnIdleAsync callback now runs each iteration with a controlled clock and observes the degraded state before the next successful iteration clears it.
 
 ## [0.4.0-preview] - 2026-12-30
 

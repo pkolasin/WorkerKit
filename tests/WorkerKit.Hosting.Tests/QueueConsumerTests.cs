@@ -135,7 +135,10 @@ public sealed class QueueConsumerTests
         var tempDir = CreateTempDir("wk-qidle-once-");
         try
         {
-            var queue = new InMemoryWorkQueue<string>(TimeProvider.System, "idle-once");
+            // Drive each iteration explicitly so that a later successful iteration cannot clear
+            // the degraded state before the test observes it.
+            var time = new ControllableTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+            var queue = new InMemoryWorkQueue<string>(time, "idle-once");
             var idleCount = 0;
             var failNextIdle = false;
             var processed = new ConcurrentBag<string>();
@@ -144,6 +147,7 @@ public sealed class QueueConsumerTests
             builder.Services.AddSingleton<IInstanceContext>(new TempInstanceContext(tempDir));
             builder.Services.AddSingleton(WorkerKit.Abstractions.Identity.WorkerAppIdentity.FromAssembly(typeof(QueueConsumerTests).Assembly));
             builder.Services.AddWorkerKitInfrastructure(builder.Configuration, httpHealthListener: false);
+            builder.Services.AddSingleton<TimeProvider>(time);
             builder.Services.Configure<IpcOptions>(o => o.Enabled = false);
             builder.Services.AddSingleton<IWorkQueue<string>>(queue);
             builder.Services.AddScoped<IWorkItemHandler<string>>(_ => new RecordingHandler(processed));
@@ -162,37 +166,64 @@ public sealed class QueueConsumerTests
                 sp.GetRequiredService<IOptionsMonitor<QueueWorkerOptions>>(),
                 (_, _) =>
                 {
-                    Interlocked.Increment(ref idleCount);
-                    if (Volatile.Read(ref failNextIdle))
+                    idleCount++;
+                    if (failNextIdle)
                     {
-                        Volatile.Write(ref failNextIdle, false);
+                        failNextIdle = false;
                         throw new InvalidOperationException("Keep-alive ping failed");
                     }
 
                     return Task.CompletedTask;
                 }));
-            builder.Services.AddHostedService(sp => sp.GetRequiredService<IdleProbeQueueWorker>());
 
             using var host = builder.Build();
             var statusRegistry = host.Services.GetRequiredService<IWorkerStatusRegistry>();
-            await host.StartAsync();
+            var worker = host.Services.GetRequiredService<IdleProbeQueueWorker>();
+            Assert.Same(time, host.Services.GetRequiredService<WorkerContext>().Time);
+
+            async Task RunSuccessAsync()
+            {
+                var result = await worker.RunIterationAsync();
+                Assert.Equal(WorkerIterationStatus.Succeeded, result.Status);
+            }
 
             // Fires exactly once during first idle period
-            await WaitUntilAsync(() => Volatile.Read(ref idleCount) == 1, TimeSpan.FromSeconds(5));
-            await Task.Delay(200);
-            Assert.Equal(1, Volatile.Read(ref idleCount));
+            await RunSuccessAsync();
+            Assert.Equal(0, idleCount);
+            time.Advance(TimeSpan.FromMilliseconds(59));
+            await RunSuccessAsync();
+            Assert.Equal(0, idleCount);
+            time.Advance(TimeSpan.FromMilliseconds(1));
+            await RunSuccessAsync();
+            Assert.Equal(1, idleCount);
+            time.Advance(TimeSpan.FromMilliseconds(200));
+            await RunSuccessAsync();
+            Assert.Equal(1, idleCount);
 
             // Enqueue work -> resets idle period; next idle fires once and throws -> Degraded
-            Volatile.Write(ref failNextIdle, true);
+            failNextIdle = true;
             queue.Enqueue("wake-up");
-            await WaitUntilAsync(() => processed.Contains("wake-up"), TimeSpan.FromSeconds(5));
+            await RunSuccessAsync();
+            Assert.Contains("wake-up", processed);
+            Assert.Equal(1, idleCount);
 
-            await WaitUntilAsync(() => Volatile.Read(ref idleCount) == 2, TimeSpan.FromSeconds(5));
-            await WaitUntilAsync(
-                () => statusRegistry.TryGet("idle-once", out var s) && s.ConsecutiveFailures > 0,
-                TimeSpan.FromSeconds(5));
+            await RunSuccessAsync();
+            time.Advance(TimeSpan.FromMilliseconds(60));
+            var failed = await worker.RunIterationAsync();
+            Assert.Equal(2, idleCount);
+            Assert.Equal(WorkerIterationStatus.Failed, failed.Status);
+            Assert.True(statusRegistry.TryGet("idle-once", out var degraded));
+            Assert.Equal(1, degraded.ConsecutiveFailures);
+            Assert.Equal(WorkerState.Degraded, degraded.State);
+            Assert.Equal("Keep-alive ping failed", degraded.LastError);
 
-            await host.StopAsync();
+            // The next successful iteration recovers, without firing another idle callback
+            time.Advance(TimeSpan.FromMilliseconds(200));
+            await RunSuccessAsync();
+            Assert.Equal(2, idleCount);
+            Assert.True(statusRegistry.TryGet("idle-once", out var recovered));
+            Assert.Equal(0, recovered.ConsecutiveFailures);
+            Assert.Equal(WorkerState.Running, recovered.State);
         }
         finally
         {

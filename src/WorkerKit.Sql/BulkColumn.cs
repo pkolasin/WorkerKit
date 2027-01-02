@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace WorkerKit.Sql;
 
 /// <summary>Maps one property of <typeparamref name="T"/> onto a staging column.</summary>
@@ -10,7 +12,7 @@ public sealed class BulkColumn<T>
     /// <param name="value">Reads the column value from one row. Null is written as a database null.</param>
     /// <exception cref="ArgumentNullException"><paramref name="name"/>, <paramref name="clrType"/>, or <paramref name="value"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
-    public BulkColumn(string name, Type clrType, Func<T, object?> value)
+    public BulkColumn(string name, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] Type clrType, Func<T, object?> value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(clrType);
@@ -24,6 +26,7 @@ public sealed class BulkColumn<T>
     public string Name { get; }
 
     /// <summary>CLR type used to choose the provider type.</summary>
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
     public Type ClrType { get; }
 
     /// <summary>Reads the column value from one row.</summary>
@@ -57,7 +60,7 @@ public sealed class BulkColumn<T>
     /// <returns>The column map.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> or <paramref name="value"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty or white space.</exception>
-    public static BulkColumn<T> For<TValue>(string name, Func<T, TValue> value)
+    public static BulkColumn<T> For<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TValue>(string name, Func<T, TValue> value)
     {
         ArgumentNullException.ThrowIfNull(value);
         return new BulkColumn<T>(name, typeof(TValue), row => value(row));

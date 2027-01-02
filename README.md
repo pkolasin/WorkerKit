@@ -167,9 +167,9 @@ docker run --rm -v D:\ws\instance:/instance -e WORKERKITEXAMPLE_INSTANCE=east wo
 
 A named volume inherits the image ownership (uid 1654). A bind mount keeps the host directory's ownership, so that directory has to be writable by uid 1654. One container is one instance. The `run` lock also stops two containers from sharing a volume on a local disk; `flock` is not reliable on SMB or NFS. `docker run workerkit-example check-config` overrides the image `CMD` and prints the instance directory.
 
-### Windows Service and systemd
+### Windows Service, systemd, and macOS
 
-`dotnet publish` writes `workerkit.app.json` and `deploy/` next to the app. The scripts read every name from that file. For this example the service is `WorkerKitExample`, the Windows install path is `C:\Program Files\WorkerKitExample`, and the Linux install path is `/opt/worker-kit-example`. Install, update, uninstall, `-HealthListenUrl`, and the virtual-account URL reservation are in [doc/deploy.md](doc/deploy.md). `-p:WorkerKitDeployScripts=false` skips the copy.
+`dotnet publish` writes `workerkit.app.json` and `deploy/` next to the app. The scripts read every name from that file. For this example the service is `WorkerKitExample`, the Windows install path is `C:\Program Files\WorkerKitExample`, and the Linux install path is `/opt/worker-kit-example`. Install, update, uninstall, `-HealthListenUrl`, and the virtual-account URL reservation are in [doc/deploy.md](doc/deploy.md). Experimental macOS launchd scripts are in the same document. `-p:WorkerKitDeployScripts=false` skips the copy.
 
 `AddWindowsService` registers the SCM lifetime when the process is started by the Service Control Manager. The binary path includes `run`. With no command the executable also starts the host. The Windows service name is `WorkerKitExample` for instance `default` and `WorkerKitExample-<name>` otherwise.
 

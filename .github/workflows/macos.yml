@@ -1,0 +1,229 @@
+name: macOS
+
+# Manual verification of WorkerKit on Apple silicon. macOS support is experimental.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build
+        id: build
+        run: dotnet build WorkerKit.sln --nologo -warnaserror
+      - name: Test
+        id: test
+        run: dotnet test WorkerKit.sln --nologo -warnaserror --no-build
+      - name: Publish framework-dependent osx-arm64
+        id: fd
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet publish samples/ExampleHost/ExampleHost.csproj -c Release -r osx-arm64 --self-contained false -o "$RUNNER_TEMP/fd" --nologo
+      # ExampleHost includes SQL Server and reflection-based configuration, which are not Native AOT compatible.
+      - name: Publish Native AOT osx-arm64
+        id: aot
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet publish samples/IngestGateway/WorkerKit.Samples.IngestGateway.csproj -c Release -r osx-arm64 -p:PublishAot=true --self-contained true -o "$RUNNER_TEMP/aot" --nologo
+      - name: Run version and check-config
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' && steps.aot.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/fd/ExampleHost" version
+          "$RUNNER_TEMP/fd/ExampleHost" check-config
+          "$RUNNER_TEMP/aot/WorkerKit.Samples.IngestGateway" version
+          "$RUNNER_TEMP/aot/WorkerKit.Samples.IngestGateway" check-config
+      - name: Lint generated plists and dry-run launchd scripts
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          pub="$RUNNER_TEMP/fd"
+          ls -l "$pub/deploy/launchd"
+          echo "Bash ${BASH_VERSION}"
+          /bin/bash --version | head -n 1
+          for f in "$pub"/deploy/launchd/*.sh; do /bin/bash -n "$f"; done
+          /bin/bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run > "$RUNNER_TEMP/install-dry-run.txt"
+          awk '/^dry-run: rendered plist follows$/{p=1;next} p{print} /^<\/plist>$/{p=0}' "$RUNNER_TEMP/install-dry-run.txt" > "$RUNNER_TEMP/rendered.plist"
+          plutil -lint "$RUNNER_TEMP/rendered.plist"
+          /bin/bash "$pub/deploy/launchd/install.sh" --user "$(id -un)" --dry-run
+          /bin/bash "$pub/deploy/launchd/install.sh" --agent --install-dir "$RUNNER_TEMP/agent-install" --dry-run
+          /bin/bash "$pub/deploy/launchd/update.sh" "$pub" --default-instance --dry-run
+          /bin/bash "$pub/deploy/launchd/uninstall.sh" --dry-run
+      - name: LaunchAgent smoke test
+        if: ${{ !cancelled() && steps.fd.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          install="$RUNNER_TEMP/agent-install"
+          mkdir -p "$install"
+          cp -R "$RUNNER_TEMP/fd/." "$install/"
+          label="worker-kit-example"
+          domain="gui/$(id -u)"
+          if ! launchctl print "$domain" >/dev/null 2>&1; then
+            domain="user/$(id -u)"
+          fi
+          dump_logs() {
+            for f in "$install"/logs/*; do
+              if [ -f "$f" ]; then echo "--- $f"; tail -n 40 "$f" || true; fi
+            done
+          }
+          if ! launchctl print "$domain" >/dev/null 2>&1; then
+            echo "launchd user domains are not available; falling back to a direct SIGTERM check."
+            "$install/ExampleHost" run --instance-dir "$install" --instance default &
+            pid=$!
+            sleep 5
+            kill -0 "$pid"
+            kill -TERM "$pid"
+            wait "$pid"
+            echo "Direct SIGTERM check passed."
+            exit 0
+          fi
+
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              launchctl print "$domain/$label" || true
+              dump_logs
+            fi
+            launchctl bootout "$domain/$label" >/dev/null 2>&1 || true
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          plist="$HOME/Library/LaunchAgents/$label.plist"
+          if [ "$domain" = "gui/$(id -u)" ]; then
+            /bin/bash "$install/deploy/launchd/install.sh" --agent --install-dir "$install"
+          else
+            echo "gui domain is not available; bootstrapping the rendered plist into $domain."
+            mkdir -p "$install/logs"
+            /bin/bash -c 'source "$1/deploy/launchd/workerkit-app.sh"; workerkit_render_plist "$1/deploy/launchd/worker-kit-example.plist.template" "$1/agent.plist" worker-kit-example "$1" ExampleHost default "$1" "" "" 1' _ "$install"
+            plist="$install/agent.plist"
+            launchctl bootstrap "$domain" "$plist"
+          fi
+          plutil -lint "$plist"
+
+          job_pid() { launchctl print "$domain/$label" 2>/dev/null | awk '/^[[:space:]]*pid = /{print $3; exit}'; }
+          pid=""
+          for i in $(seq 1 30); do
+            pid="$(job_pid || true)"
+            if [ -n "$pid" ] && [ -f "$install/instance.pid" ]; then break; fi
+            sleep 1
+          done
+          if [ -z "$pid" ] || [ ! -f "$install/instance.pid" ]; then
+            echo "LaunchAgent did not start." >&2
+            exit 1
+          fi
+          echo "LaunchAgent started in $domain with pid $pid."
+
+          launchctl kill SIGTERM "$domain/$label"
+          for i in $(seq 1 40); do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "LaunchAgent did not stop after SIGTERM." >&2
+            exit 1
+          fi
+          sleep 1
+          launchctl print "$domain/$label"
+          launchctl print "$domain/$label" | grep -E 'last exit code = 0([[:space:]]|$)'
+          test ! -f "$install/instance.pid"
+
+          if [ "$domain" = "gui/$(id -u)" ]; then
+            /bin/bash "$install/deploy/launchd/uninstall.sh" --agent
+            test ! -f "$plist"
+          else
+            launchctl bootout "$domain/$label"
+          fi
+          if launchctl print "$domain/$label" >/dev/null 2>&1; then
+            echo "Job is still loaded after uninstall." >&2
+            exit 1
+          fi
+          test -f "$install/appsettings.json"
+          echo "LaunchAgent smoke test finished."
+      - name: LaunchDaemon permission smoke test
+        if: ${{ !cancelled() && steps.aot.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          install="/Users/Shared/workerkit-daemon-test"
+          pub="$RUNNER_TEMP/aot"
+          user="$(id -un)"
+          target="system/worker-kit-ingest-gateway"
+          scripts="$pub/deploy/launchd"
+          sudo rm -rf "$install"
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              sudo launchctl print "$target" || true
+              sudo ls -lae "$install" || true
+              for f in "$install"/logs/launchd-*.log; do
+                if sudo test -f "$f"; then echo "--- $f"; sudo tail -n 40 "$f" || true; fi
+              done
+            fi
+            sudo launchctl bootout "$target" >/dev/null 2>&1 || true
+            sudo rm -f /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+            sudo rm -rf "$install"
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          wait_started() {
+            pid=""
+            for i in $(seq 1 30); do
+              pid="$(sudo launchctl print "$target" 2>/dev/null | awk '/^[[:space:]]*pid = /{print $3; exit}' || true)"
+              if [ -n "$pid" ] && [ "$(sudo cat "$install/instance.pid" 2>/dev/null || true)" = "$pid" ]; then
+                test "$(ps -p "$pid" -o user= | tr -d ' ')" = "$user"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "LaunchDaemon did not start." >&2
+            return 1
+          }
+
+          cp samples/IngestGateway/appsettings.json "$pub/appsettings.json"
+          echo protected > "$pub/wk-protection-check"
+          sudo /bin/bash "$scripts/install.sh" --publish-dir "$pub" --install-dir "$install" --user "$user"
+          sudo plutil -lint /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+          wait_started
+          echo "LaunchDaemon started with pid $pid as $user."
+          test "$(stat -f '%Su' "$install/WorkerKit.Samples.IngestGateway")" = root
+          if rm "$install/wk-protection-check" 2>/dev/null; then
+            echo "The service account could delete an application file." >&2
+            exit 1
+          fi
+
+          sudo /bin/bash "$scripts/update.sh" "$pub" --install-dir "$install" --default-instance
+          wait_started
+          test "$(stat -f '%Su' "$install/appsettings.json")" = "$user"
+          test "$(stat -f '%Su' "$install/WorkerKit.Samples.IngestGateway")" = root
+          if rm "$install/wk-protection-check" 2>/dev/null; then
+            echo "The service account could delete an application file after update." >&2
+            exit 1
+          fi
+          echo "LaunchDaemon restarted after update with pid $pid."
+
+          sudo launchctl kill SIGTERM "$target"
+          for i in $(seq 1 40); do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "LaunchDaemon did not stop after SIGTERM." >&2
+            exit 1
+          fi
+          sleep 1
+          sudo launchctl print "$target" | grep -E 'last exit code = 0([[:space:]]|$)'
+          sudo test ! -f "$install/instance.pid"
+
+          sudo /bin/bash "$scripts/uninstall.sh" --install-dir "$install"
+          sudo test ! -f /Library/LaunchDaemons/worker-kit-ingest-gateway.plist
+          sudo test -f "$install/appsettings.json"
+          echo "LaunchDaemon smoke test finished."

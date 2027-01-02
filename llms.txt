@@ -22,7 +22,7 @@ Packages: WorkerKit.Abstractions, WorkerKit.Hosting, WorkerKit.Hosting.AspNetCor
 - [CLI reference](https://github.com/pkolasin/WorkerKit/blob/main/doc/cli.md): `help --markdown` of the example host
 - [HTTP and AOT REST clients](https://github.com/pkolasin/WorkerKit/blob/main/doc/http-client.md)
 - [Logging](https://github.com/pkolasin/WorkerKit/blob/main/doc/logging.md)
-- [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): Windows Service and systemd
+- [Deploy](https://github.com/pkolasin/WorkerKit/blob/main/doc/deploy.md): Windows Service, systemd, and experimental macOS launchd
 - [ASP.NET Core](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspnetcore.md)
 - [Aspire](https://github.com/pkolasin/WorkerKit/blob/main/doc/aspire.md)
 - [Spectre.Console](https://github.com/pkolasin/WorkerKit/blob/main/doc/spectre.md)
