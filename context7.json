@@ -13,6 +13,6 @@
     "Use BoundedMemoryQueue<T> for a single-consumer in-process pipeline and InMemoryWorkQueue<T> or SqlWorkQueue<T> when several consumers compete for items.",
     "For JSON REST APIs, register HTTP clients with AddRestClient and a source-generated JsonSerializerContext, especially for Native AOT or trimming; AddResilientJsonClient uses reflection and is not AOT-compatible. Use the named AddStreamingClient(name, section) or the typed AddStreamingClient<TClient, TImplementation>(section) for large downloads; the generic AddStreamingClient is obsolete.",
     "Bind options with AddBoundOptions, the configuration binding generator, and a generated [OptionsValidator], and serialize JSON with a source-generated JsonTypeInfo<T> when the connector is published with Native AOT.",
-    "For Native AOT, use WorkerKit.Sql with WorkerKit.Sql.PostgreSql or WorkerKit.Sql.Sqlite and register SQL queue payloads with a source-generated JsonTypeInfo<T>; WorkerKit.Sql.SqlServer is not AOT-compatible because of Microsoft.Data.SqlClient. A Native AOT publish that uses SQL bulk copy currently reports IL2078 at BulkColumn<T>.ClrType."
+    "For Native AOT, use WorkerKit.Sql with WorkerKit.Sql.PostgreSql or WorkerKit.Sql.Sqlite, including for bulk copy, and register SQL queue payloads with a source-generated JsonTypeInfo<T>; WorkerKit.Sql.SqlServer is not AOT-compatible because of Microsoft.Data.SqlClient."
   ]
 }

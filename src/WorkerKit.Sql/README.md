@@ -17,7 +17,7 @@ builder.Services.AddWorkerKitPostgreSql();
 }
 ```
 
-WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible with two caveats: queue payloads need a source-generated `JsonTypeInfo<T>`, and a Native AOT publish that uses bulk copy currently reports IL2078 at `BulkColumn<T>.ClrType`. See [Native AOT and trimming](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql). WorkerKit.Sql.SqlServer is not AOT-compatible, because it depends on Microsoft.Data.SqlClient.
+WorkerKit.Sql, WorkerKit.Sql.PostgreSql, and WorkerKit.Sql.Sqlite are AOT-compatible, including bulk copy. Queue payloads need a source-generated `JsonTypeInfo<T>`. See [Native AOT and trimming](https://github.com/pkolasin/WorkerKit/blob/main/doc/aot.md#sql). WorkerKit.Sql.SqlServer is not AOT-compatible, because it depends on Microsoft.Data.SqlClient.
 
 ## Dialect
 
