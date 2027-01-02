@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`WorkerWebHost.RunAsync` for ASP.NET Core hosts.** `WorkerWebHost.RunAsync(args, build, identity, cancellationToken)` runs `version` and `health` early, builds the application with the `build` callback, and dispatches the selected command through `RunWorkerKitAsync`. When `build` throws, for example during module registration or `builder.Build()`, it writes `Host configuration failed: <message>` to standard error and returns 1, instead of ending the process with an unhandled exception. With `--json`, it writes the JSON error document with code `command_failed`. `HostAbortedException` is rethrown unchanged. See [doc/aspnetcore.md](doc/aspnetcore.md).
+
 - **Experimental macOS launchd deployment.** `dotnet publish` writes `deploy/launchd/` with install, update, and uninstall scripts and plist templates. A LaunchDaemon runs as a non-privileged `UserName`. `--agent` installs a LaunchAgent for the current user. The plist passes `--instance-dir`, sets `ExitTimeOut` to 45 seconds, and restarts only after a non-zero exit. Update and uninstall keep configuration and data unless `--purge` is set. The scripts do not sign binaries or remove quarantine. The macOS installer records `DOTNET_ROOT` from the installing shell when it is set. See [doc/deploy.md](doc/deploy.md).
 
 ### Fixed

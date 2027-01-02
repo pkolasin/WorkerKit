@@ -78,6 +78,39 @@ builder.AddWorkerKitWebHost(args, options => options.Identity = identity);
 
 `help`, `--help`, `modules`, `check-config`, and application commands return `null`, because listing or running them needs the application command tree. They keep running through `app.RunWorkerKitAsync()` after `builder.Build()`.
 
+### Guarded startup with `WorkerWebHost.RunAsync`
+
+An ASP.NET Core host builds its `WebApplication` in `Main`, before WorkerKit dispatches the command. When module registration or `builder.Build()` throws there, for example because a module requires a connection string that is missing, the process ends with an unhandled exception and exit code 134. This happens even for `--help` or for a command that does not use that module. `WorkerWebHost.RunAsync` owns this startup sequence:
+
+```csharp
+public static async Task<int> Main(string[] args)
+{
+    return await WorkerWebHost.RunAsync(args, args =>
+    {
+        var builder = WorkerWebHost.CreateBuilder(args);
+        builder.AddWorkerKitWebHost(args, options => options.Identity = identity);
+        builder.AddBillingModule();
+        var app = builder.Build();
+        app.MapWorkerKitHealth();
+        return app;
+    }, identity);
+}
+```
+
+`RunAsync(args, build, identity, cancellationToken)` runs `version` and `health` early, the same way as `TryRunEarlyCommandAsync`, so those commands do not call `build`. It then calls `build` with the original arguments and passes the returned application to `RunWorkerKitAsync`. When `build` throws, it writes `Host configuration failed: <message>` to standard error and returns `1`. With `--json`, it writes `{"ok":false,"error":{"code":"command_failed","message":"Host configuration failed: <message>"}}` to standard output instead. `HostAbortedException` from `build` is rethrown unchanged, so `WebApplicationFactory<TEntryPoint>` keeps working. Exceptions from `RunWorkerKitAsync` are not changed.
+
+A `WorkerApp` host does not need this: its `ConfigureHost` callbacks run inside the command, and a registration failure is already reported with exit code `1`.
+
+### Missing configuration in module registration
+
+Guarding startup makes a registration failure readable, but `--help` and unrelated commands still fail, because the command tree is built together with the application. Modules should not throw during service registration because configuration is missing:
+
+- Register the setting as options with a validator, and add `ValidateOnStart()` so `run` and `check-config` still fail fast.
+- Read the setting when the service is created or used, for example in the factory of a database context, and throw the same message there only when the service is needed.
+- A command that needs the setting resolves it through `IOptions<T>.Value` or the service, and reports the failure itself.
+
+Then `--help`, `modules`, and commands of other modules keep working, and a command that needs the missing setting reports it with exit code `1`.
+
 ### Console logs and `LogFile:Scope` for CLI commands
 
 `AddWorkerKitWebHost` classifies the arguments before the host is built. For every command other than `run`, console logs go to standard error, the same as `WorkerApp`. When `--json` is present, console log output is suppressed, so standard output contains only the JSON document. File logging and OTLP log export are not affected. With `LogFile:Scope=Run`, CLI commands do not write `logs/worker-*.json` or create `logs/worker-.lock`.
